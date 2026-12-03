@@ -9,6 +9,7 @@ const { Hub } = require('./hub');
 const { mask } = require('./mask');
 const { makeLog } = require('./log');
 const { ensureReplyHook, removeReplyHook } = require('./replyhook');
+const { wireReview } = require('./review');
 
 const log = makeLog(cfg.stateDir);
 
@@ -453,7 +454,10 @@ function hook() {
 }
 
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  // Feedback pins capture the app's own page and copy their list.
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) =>
+    cb(!!win && wc === win.webContents && (perm === 'display-capture' || perm === 'clipboard-sanitized-write')),
+  );
   protocol.handle('cm-att', serveAttachment);
   log('start', { session: cfg.session, stateDir: cfg.stateDir, dev: !!cfg.devUrl, version: app.getVersion() });
   // The hook is shared by every copy of the app: its "rules sent" folder is
@@ -462,6 +466,7 @@ app.whenReady().then(() => {
   else removeReplyHook(cfg.claudeHome, log);
   hub = new Hub(cfg, send, log);
   wireIpc();
+  wireReview({ stateDir: cfg.stateDir, log, handle, session: session.defaultSession, getWin: () => win });
   createWindow();
   hub.boot();
   hook();
