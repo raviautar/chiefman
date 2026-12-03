@@ -3,11 +3,11 @@ import { api, Ask, Box, Draft, Item, MAX_SEND, Menu, Result, tooLong, type TurnN
 import { Arrow, Check, Icon } from './icons';
 import { Markdown, More, PictureOpen, Unfolded, useFold } from './Markdown';
 import { FindBar, findAll, paint, unpaint } from './Find';
-import { Bundle, choiceOf, compose, currentRow, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
+import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { NowFailed, NowLine, nowText, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
-import { CardData, CardKeys, Cards, inferActions, isDismissed } from './Blocks';
+import { CardData, CardKeys, Cards, inferActions, isDismissed, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
@@ -56,9 +56,12 @@ export function answerLine(text: string, asks?: Ask[]) {
 
 // How a reply's questions closed: answered by number from the card (by:
 // each answer), in his own words, or skipped.
+// again: the questions a newer reply asked again (all of them: how is
+// 'again').
 interface Closed {
-  how: 'answered' | 'words' | 'skipped';
+  how: 'answered' | 'words' | 'skipped' | 'again';
   by?: Record<number, string>;
+  again?: string[];
 }
 
 // His messages sent with a card's "In your words", as the log will keep
@@ -91,6 +94,72 @@ export function keepOwnWords(text: string) {
   } catch {}
 }
 
+// Messages a card's button sent (Done, Do it for me, Check now, an action),
+// as the log will keep them: the item the card sits under (at), the card
+// (`${at}:${index}`, `${at}:asks`), its kind and the button's words. Such a
+// message folds only its own card; every other card stays as it was. The
+// newest 300 are kept across restarts.
+export type SentKind = 'asks' | 'turn' | 'actions' | 'waiting' | 'fix';
+interface CardSent {
+  t: string;
+  at: string;
+  card: string;
+  kind: SentKind;
+  label: string;
+}
+const SENT = 'cm-card-sent';
+const cardSent: CardSent[] = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SENT) || '[]');
+    return Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string' && typeof x.at === 'string' && typeof x.card === 'string') : [];
+  } catch {
+    return [];
+  }
+})();
+export function keepCardSent(text: string, at: string, card: string, kind: SentKind, label: string) {
+  const t = plainWords(text);
+  if (!t) return;
+  cardSent.push({ t, at, card, kind, label });
+  if (cardSent.length > 300) cardSent.splice(0, cardSent.length - 300);
+  try {
+    localStorage.setItem(SENT, JSON.stringify(cardSent));
+  } catch {}
+}
+
+// Which of his messages (and of those still waiting to go) a card sent: a
+// message whose words a card sent, after that card's item and after his own
+// last message (a card sends only while it is open).
+export function cardSends(items: Item[], pending: Pending[] = []) {
+  const out = new Map<string, CardSent>();
+  if (!cardSent.length) return out;
+  const index = new Map(items.map((x, i) => [x.id, i]));
+  let own = -1;
+  const look = (t: string, j: number) => {
+    const w = plainWords(t);
+    for (let k = cardSent.length - 1; k >= 0; k--) {
+      const e = cardSent[k];
+      if (e.t !== w) continue;
+      const i = index.get(e.at);
+      if (i != null && i > own && i < j) return e;
+    }
+    return null;
+  };
+  items.forEach((x, j) => {
+    if (x.k === 'work' && x.id.startsWith('u:')) own = j;
+    if (x.k !== 'you') return;
+    const e = look(x.t, j);
+    if (e) out.set(x.id, e);
+    else own = j;
+  });
+  for (const p of pending) {
+    if (p.skill) continue;
+    const e = look(p.t, items.length);
+    if (e) out.set(p.id, e);
+    else break;
+  }
+  return out;
+}
+
 // His message quotes a piece of the reply (its "> " lines).
 function quotes(msg: string, reply: string) {
   const q = plainWords(
@@ -109,20 +178,34 @@ function quotes(msg: string, reply: string) {
 // number from the card (answered), or in his own words (words) when he used
 // the card's "In your words" or quoted the reply. Any other message, a skill
 // run, a command, a shell line or a newer reply with questions of its own
-// moves past them (skipped). next: what waits to go, first in line.
-export function askState(items: Item[], next?: Pending) {
+// moves past them (skipped). A message another card sent (Do it for me on a
+// your-turn card) leaves them open. pending: what waits to go, in line.
+export function askState(items: Item[], pending: Pending[] = []) {
   const answers: Record<string, string> = {};
   const closed: Record<string, Closed> = {};
   let live: string | null = null;
+  const sends = cardSends(items, pending);
   const turn = (i: Item) => i.k === 'you' || (i.k === 'work' && i.id.startsWith('u:'));
   const asks = (i: Item) => i.k === 'box' && !!i.asks?.length;
   const said = (t: string) => !/^\s*[/!]/.test(t);
   const own = (t: string, reply: Item) => said(t) && (ownWords.includes(plainWords(t)) || quotes(t, reply.t));
+  // His You decide's closing words show on the card, not as his bubble.
+  const rest = (t: string) => t.replace(DECIDE_TAIL, '').trim();
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (!asks(it)) continue;
-    const after = items.slice(i + 1).find((x) => turn(x) || asks(x));
-    if (after && !turn(after)) closed[it.id] = { how: 'skipped' };
+    const other = (id: string) => {
+      const s = sends.get(id);
+      return !!s && s.card !== `${it.id}:asks`;
+    };
+    const after = items.slice(i + 1).find((x) => (turn(x) && !other(x.id)) || asks(x));
+    const next = pending.find((p) => !other(p.id));
+    if (after && !turn(after)) {
+      // A newer reply that asks the same again: those rows say so.
+      const later = new Set(after.asks!.map((a) => plainWords(a.q)));
+      const again = it.asks!.map((a) => plainWords(a.q)).filter((q) => later.has(q));
+      closed[it.id] = { how: again.length === it.asks!.length ? 'again' : 'skipped', again };
+    }
     else if (!after) {
       const a = next?.answer ? answerLine(next.t, it.asks!) : null;
       if (!next) live = it.id;
@@ -131,7 +214,7 @@ export function askState(items: Item[], next?: Pending) {
     } else {
       const a = after.k === 'you' ? answerLine(after.t, it.asks!) : null;
       if (a) {
-        answers[after.id] = a.rest;
+        answers[after.id] = rest(a.rest);
         closed[it.id] = { how: 'answered', by: a.by };
       } else closed[it.id] = { how: after.k === 'you' && own(after.t, it) ? 'words' : 'skipped' };
     }
@@ -146,7 +229,7 @@ function askRows(id: string, asks: Ask[], bundle: Bundle, closed?: Closed): QRow
   return asks.map((a) => {
     const key = `${id}:${a.n}`;
     const e = closed ? undefined : bundle[key];
-    const done = !closed ? undefined : closed.how === 'words' ? 'in your words' : closed.by?.[a.n] || 'skipped';
+    const done = !closed ? undefined : closed.how === 'words' ? 'in your words' : closed.again?.includes(plainWords(a.q)) ? 'asked again' : closed.by?.[a.n] || 'skipped';
     const choices = (a.options as unknown[]).map(choiceOf);
     const rec = !closed && !e && a.kind !== 'words' && a.kind !== 'text' ? choices.find((c) => c.recommended) : undefined;
     return { key, n: a.n, q: a.q, kind: a.kind as Kind, choices, picks: e?.picks ?? (rec ? [rec.label] : []), words: e?.words ?? '', done };
@@ -165,23 +248,51 @@ function withPicked(bundle: Bundle, rows: QRow[]): Bundle {
 }
 
 // How each of the box's replies shows: its text, and the cards under it.
-// The cards are open (live) until he sends something after the reply; a
-// waiting card also closes when the box says more. A last line shaped
-// 'Reply "X" to …' on the newest reply becomes a button. A block not closed
-// yet shows only once the box is done. owner: the reply whose newest open
-// card takes the keys.
-function replyViews(items: Item[], open: boolean, busy: boolean) {
+// The cards are open (live) until he sends something of his own after the
+// reply; a card's own button folds only that card (shut: by its index, the
+// message it sent). A waiting card also closes when the box says more. A
+// last line shaped 'Reply "X" to …' on the newest reply becomes a button. A
+// block not closed yet shows only once the box is done. owner: the reply
+// whose newest open card takes the keys. after: his own next message.
+interface ReplyView {
+  text: string;
+  cards: CardData[];
+  live: boolean;
+  waitLive: boolean;
+  shut: Map<number, string>;
+  after?: string;
+}
+function replyViews(items: Item[], open: boolean, busy: boolean, pending: Pending[], sends: Map<string, CardSent>) {
   let lastTurn = -1;
   let lastReply = -1;
+  const shutBy = new Map<string, Map<number, string>>();
+  const shutOne = (id: string, text: string) => {
+    const s = sends.get(id);
+    const n = s ? Number(s.card.slice(s.at.length + 1)) : NaN;
+    if (!s || !Number.isInteger(n)) return;
+    if (!shutBy.has(s.at)) shutBy.set(s.at, new Map());
+    shutBy.get(s.at)!.set(n, text);
+  };
   items.forEach((x, i) => {
-    if (x.k === 'you' || (x.k === 'work' && x.id.startsWith('u:'))) lastTurn = i;
+    if ((x.k === 'you' && !sends.has(x.id)) || (x.k === 'work' && x.id.startsWith('u:'))) lastTurn = i;
     if (x.k === 'box' && !x.mono && !x.id.startsWith('o:')) lastReply = i;
+    if (x.k === 'you') shutOne(x.id, x.t);
   });
-  const views = new Map<string, { text: string; cards: CardData[]; live: boolean; waitLive: boolean }>();
+  for (const p of pending) shutOne(p.id, p.t);
+  if (pending.some((p) => !sends.has(p.id))) open = false;
+  // His own next message after each place.
+  const next: (string | undefined)[] = new Array(items.length);
+  for (let i = items.length - 1, t: string | undefined; i >= 0; i--) {
+    next[i] = t;
+    const x = items[i];
+    if (x.k === 'you' && !sends.has(x.id)) t = x.t;
+  }
+  const views = new Map<string, ReplyView>();
   let owner: string | null = null;
   items.forEach((m, i) => {
     if (m.k !== 'box' || m.mono) return;
     const live = open && i > lastTurn;
+    const shut = shutBy.get(m.id) ?? new Map<number, string>();
     const cards: CardData[] = [...(m.cards ?? [])];
     let text = m.t;
     const inferred = live && i === lastReply && !m.asks?.length && !cards.some((c) => c.kind === 'actions') && !isDismissed(`${m.id}:${cards.length}`) ? inferActions(m.t) : null;
@@ -192,8 +303,8 @@ function replyViews(items: Item[], open: boolean, busy: boolean) {
     // A block still being written shows nothing until the turn ends.
     if (m.tail && !(busy && i > lastTurn)) text = [text, m.tail].filter(Boolean).join('\n\n');
     if (!cards.length && text === m.t) return;
-    views.set(m.id, { text, cards, live, waitLive: live && i === lastReply });
-    if (live && cards.length) owner = m.id;
+    views.set(m.id, { text, cards, live, waitLive: live && i === lastReply, shut, after: next[i] });
+    if (live && cards.some((_c, n) => !shut.has(n))) owner = m.id;
   });
   return { views, owner };
 }
@@ -482,11 +593,12 @@ export function ChatView({
   const history = [...items.filter((i) => i.k === 'you').map((i) => i.t), ...pending.filter((p) => !p.skill).map((p) => p.t)];
   // His messages that Claude's rewind menu lists: no commands, no shell lines.
   const earlier = items.filter((i) => i.k === 'you' && !/^[/!]/.test(i.t));
-  const asked = askState(items, pending[0]);
+  const asked = askState(items, pending);
   // The cards under the replies; the newest open one takes the keys.
   const cardKeys = useRef<CardKeys | null>(null);
   const [, setCardTick] = useState(0);
-  const replies = replyViews(items, !pending.length && !closed, box.status === 'working');
+  const sends = cardSends(items, pending);
+  const replies = replyViews(items, !closed, box.status === 'working', pending, sends);
   const liveItem = asked.live ? items.find((i) => i.id === asked.live) : undefined;
   // The live card's own "In your words" waits under this key.
   const ownKey = liveItem ? `${liveItem.id}:words` : '';
@@ -544,12 +656,14 @@ export function ChatView({
     setBundle((b) => ({ ...b, [quoteKey()]: { text: reply, quote } }));
   }
 
-  // A card's button sends its words as his message; Change on a draft
-  // quotes it, and his words go in the message field.
-  function sendCard(text: string) {
+  // A card's button sends its words as his message, kept as that card's own
+  // so no other card folds; Change on a draft quotes it, and his words go in
+  // the message field.
+  const sendCard = (at: string) => (text: string, s?: CardSend) => {
+    if (s) keepCardSent(text, at, `${at}:${s.card}`, s.kind, s.label);
     stick.current = true;
     return onSend(text);
-  }
+  };
   function quoteCard(quote: string) {
     keepQuote(quote, '');
     input.current?.focus();
@@ -601,6 +715,7 @@ export function ChatView({
     setBundle((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !keys.has(k))));
     stick.current = true;
     if (bundle[ownKey]?.text.trim()) keepOwnWords(answers);
+    if (liveItem) keepCardSent(answers, liveItem.id, `${liveItem.id}:asks`, 'asks', 'Send');
     const ok = await onSend(answers, { answer: true });
     if (!ok && alive.current) setBundle((b) => ({ ...was, ...b }));
   }
@@ -617,6 +732,7 @@ export function ChatView({
     setBundle((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !keys.has(k))));
     stick.current = true;
     if (own) keepOwnWords(text);
+    if (liveItem) keepCardSent(text, liveItem.id, `${liveItem.id}:asks`, 'asks', 'You decide');
     const ok = await onSend(text, { answer: true });
     if (!ok && alive.current) setBundle((b) => ({ ...was, ...b }));
   }
@@ -1173,6 +1289,11 @@ export function ChatView({
     if (t.k === 'work' && t.turn && r.k === 'box' && !r.mono && (!folds[r.id] || unfolded.has(r.id))) under.set(r.id, t);
   }
   const taken = new Set([...under.values()].map((t) => t.id));
+  // An agent that still runs shows once: on the line above the message box
+  // while its turn is the last one, else on its own turn's line.
+  const turns = items.filter((i) => i.k === 'work' && !!i.turn);
+  const lastTurn = turns[turns.length - 1];
+  const olderAgents = new Set(turns.slice(0, -1).flatMap((i) => (i.turn!.agents || []).map((a) => a.id)));
   // The row Cmd+F is on: the item itself, or the reply whose turn it is.
   let holder: string | null = null;
   if (findNow) {
@@ -1248,7 +1369,9 @@ export function ChatView({
       item={t}
       paneId={box.paneId ?? box.lastPane ?? null}
       canAsk={!blocked}
+      last={t.id === lastTurn?.id}
       onAsk={(x) => {
+        keepCardSent(x, t.id, `${t.id}:fix`, 'fix', 'Ask it to fix');
         stick.current = true;
         onSend(x);
       }}
@@ -1294,6 +1417,15 @@ export function ChatView({
                 <YouText text={asked.answers[m.id]} attachDir={attachDir} onOpen={onOpen} />
               </div>
             ) : null;
+          // A card's button press: its card says what happened (your turn),
+          // or a small tag of the button on his side; its words on hover.
+          const byCard = m.k === 'you' ? sends.get(m.id) : undefined;
+          if (byCard && byCard.kind !== 'asks')
+            return byCard.kind === 'turn' ? null : (
+              <div key={m.id} className={'tag' + (isFresh && !quiet.has(m.id) ? ' rise' : '')} title={m.t}>
+                {byCard.label}
+              </div>
+            );
           if (m.k === 'you')
             return (
               <div key={m.id} className={'you' + (isFresh && !quiet.has(m.id) ? ' sent' : '')}>
@@ -1315,7 +1447,7 @@ export function ChatView({
               </div>
             );
           // A turn's one line of facts; a click opens what it did.
-          if (m.k === 'work' && m.turn) return <div key={m.id} className="reply-group">{turnCard(m)}</div>;
+          if (m.k === 'work' && m.turn) return <div key={m.id} className="reply-group wide">{turnCard(m)}</div>;
           // Claude Code's own question or plan, answered: its rows,
           // "question · answer".
           if (m.k === 'work' && m.asked)
@@ -1352,13 +1484,14 @@ export function ChatView({
             );
           const isLive = m.id === asked.live && !closed;
           return (
-            <div key={m.id} className={'reply-group' + (cards ? ' has-cards' : '') + (isFresh ? ' rise' : '')} data-item={m.id}>
+            <div key={m.id} className={'reply-group wide' + (cards ? ' has-cards' : '') + (isFresh ? ' rise' : '')} data-item={m.id}>
               {text.trim() && (
                 <div className="say" data-quote="">
                   <Markdown text={text} />
                 </div>
               )}
-              {!!m.asks?.length && (
+              {/* Questions a newer reply asked again show there only. */}
+              {!!m.asks?.length && asked.closed[m.id]?.how !== 'again' && (
                 <QuestionCard
                   rows={isLive ? liveRows : askRows(m.id, m.asks, bundle, asked.closed[m.id])}
                   live={isLive}
@@ -1379,8 +1512,10 @@ export function ChatView({
                   live={cards.live}
                   waitLive={cards.waitLive}
                   since={m.ts ? Date.parse(m.ts) : null}
+                  shut={cards.shut}
+                  after={cards.after}
                   keys={m.id === replies.owner ? cardKeys : undefined}
-                  onSend={sendCard}
+                  onSend={sendCard(m.id)}
                   onQuote={quoteCard}
                   onDismiss={() => setCardTick((n) => n + 1)}
                 />
@@ -1398,8 +1533,16 @@ export function ChatView({
             <span className="queued">Waiting to send</span>
           </div>
         )}
-        {pending.map((p) =>
-          p.skill ? (
+        {pending.map((p) => {
+          const byCard = sends.get(p.id);
+          if (byCard && byCard.kind !== 'asks')
+            return byCard.kind === 'turn' && !p.queued ? null : (
+              <div key={p.id} className="tag" title={p.t}>
+                {byCard.label}
+                {p.queued && <span className="queued">queued</span>}
+              </div>
+            );
+          return p.skill ? (
             <div key={p.id} className="tag rise">
               {p.t}
               {p.queued && <span className="queued">queued</span>}
@@ -1409,7 +1552,7 @@ export function ChatView({
             // them are a bubble.
             (() => {
               const a = answerLine(p.t);
-              const rest = a ? a.rest : p.t;
+              const rest = a ? a.rest.replace(DECIDE_TAIL, '').trim() : p.t;
               if (!rest && !p.queued) return null;
               return (
                 <div key={p.id} className="pending">
@@ -1429,8 +1572,8 @@ export function ChatView({
               </div>
               {p.queued && <span className="queued">queued</span>}
             </div>
-          ),
-        )}
+          );
+        })}
         {menu && menu.perm && <PermCard key={menuKey} menu={menu} busy={menuBusy} onPick={choose} onDeny={dismiss} />}
         {menu && menu.plan !== undefined && <PlanCard key={menuKey} menu={menu} busy={menuBusy || sending} onPick={choose} onKeep={dismiss} />}
         {menuRow && menu && (
@@ -1556,7 +1699,7 @@ export function ChatView({
           if (e.dataTransfer.files.length) attach(e.dataTransfer.files);
         }}
       >
-        {!pop && !closed && <LiveDock box={box} />}
+        {!pop && !closed && <LiveDock box={box} hide={olderAgents} />}
         {pop && (
           <div className="pop-list" role="listbox" aria-label={popTitle}>
             <div className="pop-title">{popTitle}</div>

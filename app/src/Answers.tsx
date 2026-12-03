@@ -94,7 +94,8 @@ const choicesOf = (r: QRow) => (r.kind === 'yesno' ? (r.choices.length ? r.choic
 const shown = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 // An open question he gave an answer to, not sent yet.
 export const given = (r: QRow) => r.done == null && (r.picks.length > 0 || !!r.words.trim());
-const counts = (r: QRow) => (r.done != null ? r.done !== 'skipped' : given(r));
+const unanswered = (r: QRow) => r.done === 'skipped' || r.done === 'asked again';
+const counts = (r: QRow) => (r.done != null ? !unanswered(r) : given(r));
 
 // The question the keys go to: the first open one without an answer, else
 // the last open one.
@@ -169,7 +170,7 @@ function Row({
           <Markdown text={r.q} fold={false} />
         </div>
         {!live ? (
-          gave && <span className={'q-ans' + (r.done === 'skipped' ? ' skipped' : '')}>{gave}</span>
+          gave && <span className={'q-ans' + (unanswered(r) ? ' skipped' : '')}>{gave}</span>
         ) : choices.length ? (
           <span className={'q-chips' + (keys ? ' keys' : '')} role="group" aria-label={`Answers to ${r.n}`}>
             {choices.map((c, i) => {
