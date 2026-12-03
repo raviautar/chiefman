@@ -453,14 +453,20 @@ class Hub {
   // The box's state as its tmux tab shows it: working, limit, asks (it asked
   // him something and waits), waiting (on something outside it), done, and
   // compacting over all of them. Its window's @claude_state and @compacting
-  // options decide, so the app and the tab bar never disagree. Where they
+  // options decide, so the app and the tab bar agree, but for an agent of
+  // its own that still runs (his rule: it is working). Where they
   // are not set, the app reads the screen and the log in the same order: a
   // turn that runs or an agent it started that still runs is working, then
   // a question, then a background command or watch that still runs.
   tabOf(b, sc, live) {
     const t = this.tabs.get(b.paneId) || {};
     if (t.compacting) return 'compacting';
-    if (TAB_STATES[t.state]) return TAB_STATES[t.state];
+    // An agent of its own that still runs keeps a box working, also when
+    // its tab went pink or green (the agent waits on a shell of its own, or
+    // the box said it waits); a limit or a question for him still shows.
+    const own = TAB_STATES[t.state];
+    if (live && live.agents && (own === 'waiting' || own === 'done')) return 'working';
+    if (own) return own;
     const turn = this.working.has(b.paneId);
     if (turn && /^compacting\b/i.test(sc.activity || '')) return 'compacting';
     if (turn || (live && live.agents)) return 'working';
