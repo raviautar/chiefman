@@ -2,16 +2,13 @@
    a box made (Live.tsx, Approve.tsx, Made.tsx). Only the named values at
    the top of styles.css; colour only for a state. ---- */
 
-/* Waiting: its turn is over, something it started still runs. */
-.av-dot.waiting,
-.dot.waiting {
-  background: var(--waiting);
-}
-.mark.crown.waiting {
-  color: var(--waiting);
-}
-
 /* ---- above the message box: what runs, the todo list ---- */
+
+/* Its line starts with a dot in the box's state colour. */
+.live-line .dot {
+  margin-right: 7px;
+  vertical-align: 1px;
+}
 
 .live-dock {
   display: flex;
@@ -89,10 +86,21 @@
   color: var(--t2);
   font-variant-numeric: tabular-nums;
 }
+/* Done: a tick on a green disc. */
 .live-tick {
   flex: none;
   display: inline-flex;
-  color: var(--done);
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-full);
+  background: var(--done);
+  color: var(--on-done);
+}
+.live-tick svg {
+  width: 12px;
+  height: 12px;
 }
 .live-bad {
   flex: none;
@@ -143,9 +151,6 @@
   flex: none;
   display: inline-flex;
   color: var(--t3);
-}
-.todo-completed .todo-box {
-  color: var(--done);
 }
 .todo-in_progress .todo-box {
   color: var(--working);
@@ -202,6 +207,24 @@
 }
 
 /* ---- a sidebar row at a glance ---- */
+
+/* Its state: the word on the state's colour. */
+.st-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  background: var(--st);
+  color: var(--on-st);
+  font-weight: var(--bold);
+  line-height: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .st-chip.flick-off {
+    background: transparent;
+    color: var(--working-off);
+    box-shadow: inset 0 0 0 1.5px var(--working-off);
+  }
+}
 
 .peek {
   position: fixed;

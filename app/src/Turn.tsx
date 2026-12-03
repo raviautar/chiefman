@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, type Item, type StepDetail, type Turn, type TurnNow } from './api';
+import { api, type Item, type State, type StepDetail, type Turn, type TurnNow } from './api';
 import { Card, CardBtn, Fold } from './Card';
-import { Icon } from './icons';
+import { Icon, StateDot } from './icons';
+import { mins, useAgentRuns, useNow } from './Live';
 import { Markdown, Unfolded } from './Markdown';
 import './turn.css';
 
@@ -16,17 +17,24 @@ export function took(ms: number | null | undefined) {
 
 const Out = () => <Icon name="out" className="turn-out" />;
 
-// The facts of the line; a failure count in red.
-function Facts({ text }: { text: string }) {
+// The facts of the line; a failure count in red. While an agent the turn
+// started still runs, its count has the working mark and its minutes.
+function Facts({ text, since, state }: { text: string; since?: number | null; state?: State | null }) {
   const parts = text.split(' · ');
   return (
     <>
-      {parts.map((p, i) => (
-        <span key={i} className={/^(\d+ failed$|Failed: )/.test(p) ? 'turn-bad' : undefined}>
-          {i > 0 && ' · '}
-          {p}
-        </span>
-      ))}
+      {parts.map((p, i) => {
+        const live = since != null && /^\d+ agents?$/.test(p);
+        const time = live ? mins(since!) : '';
+        return (
+          <span key={i} className={/^(\d+ failed$|Failed: )/.test(p) ? 'turn-bad' : live ? 'turn-live' : undefined}>
+            {i > 0 && ' · '}
+            {live && <StateDot state={state || 'working'} />}
+            {p}
+            {live && ` running${time ? ` · ${time}` : ''}`}
+          </span>
+        );
+      })}
     </>
   );
 }
@@ -200,6 +208,13 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   }, [found]);
   const t = item.turn!;
   const writes = (w: string) => (w === 'draft' ? 'draft' : w === 'sent' ? 'sent' : undefined);
+  // Its agents that still run after the turn ended, and since when the
+  // first of them runs; the minutes tick while one does.
+  const box = useAgentRuns(paneId);
+  const runs = box?.runs;
+  const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
+  const since = live.size ? Math.min(...[...live].map((id) => runs![id])) : null;
+  useNow(live.size ? 15000 : 0);
   return (
     <Card
       className="turn"
@@ -210,7 +225,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
       icon={<Icon name="steps" />}
       title={
         <span className="turn-facts">
-          <Facts text={item.t} />
+          <Facts text={item.t} since={since} state={box?.tab} />
         </span>
       }
       state={open ? took(t.ms) : undefined}
@@ -248,7 +263,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
       {!!t.agents?.length && (
         <Section title="Agents">
           {t.agents.map((a) => (
-            <StepRow key={a.id} s={a} paneId={paneId} small={false} />
+            <StepRow key={a.id} s={live.has(a.id) ? { ...a, running: true } : a} paneId={paneId} small={false} />
           ))}
         </Section>
       )}
@@ -283,9 +298,10 @@ function running(since: number | null) {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-// What the box does right now, in plain words, quiet grey with a soft pulse,
-// and how long the turn has run ("Running the tests · 2m").
-export function NowLine({ text, since }: { text: string; since?: number | null }) {
+// What the box does right now, in plain words, quiet grey after a mark in
+// the box's state colour, and how long the turn has run ("Running the tests
+// · 2m"). Starting and coming back have a grey mark that flickers.
+export function NowLine({ text, since, state }: { text: string; since?: number | null; state?: State | null }) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!since) return;
@@ -295,7 +311,7 @@ export function NowLine({ text, since }: { text: string; since?: number | null }
   const time = running(since ?? null);
   return (
     <div className="now rise" role="status" aria-live="polite">
-      <span className="now-pulse" aria-hidden="true" />
+      {state ? <StateDot state={state} /> : <span className="dot flicker" aria-hidden="true" />}
       <span className="now-t">{text}</span>
       {time && <span className="now-time">· {time}</span>}
     </div>

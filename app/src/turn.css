@@ -9,6 +9,11 @@
 .turn-facts {
   font-weight: var(--regular);
 }
+/* An agent the turn started that still runs: the working mark before it. */
+.turn-live .dot {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
 .turn-body {
   display: flex;
   flex-direction: column;
@@ -191,7 +196,7 @@
   background: var(--failed);
 }
 
-/* ---- while it works: the newest step in grey, a quiet pulse ---- */
+/* ---- while it works: the newest step in grey after the working mark ---- */
 
 .now {
   display: flex;
@@ -211,25 +216,6 @@
   flex-shrink: 0;
   color: var(--t3);
   font-variant-numeric: tabular-nums;
-}
-.now-pulse {
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-full);
-  background: var(--t3);
-  animation: now-pulse var(--pulse) ease-in-out infinite;
-}
-@keyframes now-pulse {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
 }
 
 .now-failed {
@@ -316,7 +302,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .now-pulse,
   .jump {
     animation: none;
   }

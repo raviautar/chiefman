@@ -1,20 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type Box, type LiveItem, type LiveSum, type Todo } from './api';
-import { Card, type Tone } from './Card';
+import { Card } from './Card';
 import { Markdown } from './Markdown';
-import { AgentIcon, Check, RunsIcon, ShellIcon, StepIcon, TodoIcon, WatchIcon } from './icons';
+import { AgentIcon, Check, RunsIcon, ShellIcon, StateDot, STATE_WORD, stateClass, StepIcon, TodoIcon, WatchIcon } from './icons';
 import { meterOf } from './Actions';
 import { waitingOn } from './plain';
 import './live.css';
 
-// Re-renders every `ms`, for the minutes on screen.
-function useNow(ms: number) {
+// Re-renders every `ms`, for the minutes on screen; never with 0.
+export function useNow(ms: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    if (!ms) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(t);
   }, [ms]);
   return now;
+}
+
+// The agents each box started that still run, by pane: the id of the call
+// that started each and since when, and the box's state. The turn whose
+// line counts an agent shows it running from this, in the box's colour.
+type AgentRuns = { tab: Box['tab']; runs: Record<string, number> };
+let agentRuns: Record<string, AgentRuns> = {};
+const agentSubs = new Set<() => void>();
+export function keepAgentRuns(boxes: Box[]) {
+  const next: Record<string, AgentRuns> = {};
+  for (const b of boxes)
+    if (b.paneId && b.live?.agentRuns?.length) next[b.paneId] = { tab: b.tab, runs: Object.fromEntries(b.live.agentRuns.map((a) => [a.id, a.since])) };
+  if (JSON.stringify(next) === JSON.stringify(agentRuns)) return;
+  agentRuns = next;
+  agentSubs.forEach((f) => f());
+}
+export function useAgentRuns(paneId: string | null) {
+  return useSyncExternalStore(
+    (f) => {
+      agentSubs.add(f);
+      return () => agentSubs.delete(f);
+    },
+    () => (paneId ? agentRuns[paneId] : undefined),
+  );
 }
 
 // How long since: "4m", "1h 5m"; nothing under a minute.
@@ -39,6 +65,23 @@ const inLine = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.sl
 export function waitText(l: LiveSum, now = Date.now()) {
   const time = mins(l.since, now);
   return `${waitingOn(inLine(l.on))}${l.more ? ` and ${l.more} more` : ''}${time ? ` · ${time}` : ''}`;
+}
+
+// The line under a box that works on an agent it started: "Check the
+// links · 4m".
+export function runText(l: LiveSum, now = Date.now()) {
+  const time = mins(l.since, now);
+  return `${l.on}${l.more ? ` and ${l.more} more` : ''}${time ? ` · ${time}` : ''}`;
+}
+
+// The line under a limit, waiting or compacting box's name: "Limit · <its
+// words>", "Waiting · <its words>", "Compacting"; null for any other.
+export function stateLine(b: Box, now = Date.now()) {
+  if (b.tab === 'compacting') return 'Compacting';
+  if (b.tab === 'limit') return b.wait ? `Limit · ${b.wait}` : 'Limit';
+  if (b.tab !== 'waiting') return null;
+  if (b.wait) return waitingOn(b.wait);
+  return b.live ? waitText(b.live, now) : 'Waiting';
 }
 
 const KIND_ICON = { agent: <AgentIcon />, command: <ShellIcon />, watch: <WatchIcon /> };
@@ -77,12 +120,13 @@ function RunRow({ it, now }: { it: LiveItem; now: number }) {
   );
 }
 
-// "2 agents · 1 command · 4m", one quiet line above the message box while
-// things run in the open box. A click opens each one.
-function RunsCard({ paneId, sum }: { paneId: string; sum: LiveSum }) {
+// "● 2 agents · 1 command running · 4m", one quiet line above the message
+// box while things run in the open box, its dot in the box's state colour,
+// the minutes live. A click opens each one.
+function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state: Box['tab'] }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LiveItem[] | null>(null);
-  const now = useNow(open ? 5000 : 20000);
+  const now = useNow(open ? 5000 : 15000);
   const key = `${sum.agents}.${sum.commands}.${sum.watches}.${sum.since}`;
   useEffect(() => {
     if (!open) return;
@@ -108,7 +152,12 @@ function RunsCard({ paneId, sum }: { paneId: string; sum: LiveSum }) {
       open={open}
       onOpen={setOpen}
       icon={<RunsIcon />}
-      line={time ? `${what} · ${time}` : what}
+      line={
+        <span className="live-line">
+          <StateDot state={state} />
+          {what} running{time ? ` · ${time}` : ''}
+        </span>
+      }
       title={what}
       state={open ? time : undefined}
       hint={open ? undefined : 'What runs now'}
@@ -143,22 +192,15 @@ function TodoCard({ todo }: { todo: Todo }) {
 export function LiveDock({ box }: { box: Box }) {
   const l = box.live;
   // A list left half done when the box stopped says nothing new.
-  const t = box.status === 'working' || box.tab === 'waiting' || box.menu ? box.todo : null;
+  const t = box.status === 'working' || box.tab === 'working' || box.tab === 'waiting' || box.menu ? box.todo : null;
   if ((!l || !box.paneId) && !t) return null;
   return (
     <div className="live-dock">
-      {l && box.paneId && <RunsCard paneId={box.paneId} sum={l} />}
+      {l && box.paneId && <RunsCard paneId={box.paneId} sum={l} state={box.tab} />}
       {t && <TodoCard todo={t} />}
     </div>
   );
 }
-
-const WORD: Record<string, [string, Tone | undefined]> = {
-  working: ['Working', 'working'],
-  asks: ['Asks you', 'asks'],
-  waiting: ['Waiting', 'waiting'],
-  done: ['Done', 'passed'],
-};
 
 function ago(at: number, now: number) {
   const m = Math.floor((now - at) / 60000);
@@ -168,27 +210,47 @@ function ago(at: number, now: number) {
   return `${Math.floor(m / 1440)}d ago`;
 }
 
-// A sidebar row at a glance, on hover: its state, what it asks or waits on,
-// what its last turn did, what it cost and how full its context is.
+// The words of what a limit or waiting box waits on, for under its state:
+// "Waiting · the tests" reads "The tests", "Waiting for CI" stays.
+function waitWords(box: Box, now: number) {
+  const t = box.wait ? (box.tab === 'waiting' ? waitingOn(box.wait) : box.wait) : box.tab === 'waiting' && box.live ? waitText(box.live, now) : null;
+  if (!t) return null;
+  const s = t.replace(/^Waiting · /, '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// A sidebar row at a glance, on hover: its state in its colour, what it
+// asks or waits on, what its last turn did, what it cost and how full its
+// context is.
 export function Peek({ box, top, left, hint }: { box: Box; top: number; left: number; hint?: string }) {
   const now = Date.now();
   const gone = box.status === 'off' || box.status === 'ended' || box.status === 'failed' || !!box.ended;
-  // A box at rest says nothing: no dot and no word mean idle.
-  const [word, tone] = box.tab ? WORD[box.tab] : gone ? ['Ended', undefined] : box.status === 'starting' || box.status === 'resuming' ? ['Starting', undefined] : [undefined, undefined];
+  // A box at rest says nothing: no colour and no word mean idle.
+  const state = box.tab ? (
+    <span className={'st-chip' + stateClass(box.tab)}>{STATE_WORD[box.tab]}</span>
+  ) : gone ? (
+    'Ended'
+  ) : box.status === 'starting' || box.status === 'resuming' ? (
+    'Starting'
+  ) : undefined;
   const perm = box.menu?.perm;
   const permLine = perm ? perm.say + (perm.what ? `: ${perm.what.split('\n')[0]}` : '') : null;
   const asks = box.menu ? permLine || (box.menu.plan !== undefined ? 'Approve its plan' : box.menu.question.split('\n')[0]) : box.tab === 'asks' ? box.said?.line : null;
   const lines: { k: string; t: string; c?: string; when?: string }[] = [];
   if (asks) lines.push({ k: 'asks', t: asks, c: 'peek-asks' });
-  if (box.live && box.tab === 'waiting') lines.push({ k: 'wait', t: waitText(box.live, now) });
-  else if (box.live) lines.push({ k: 'runs', t: `${runsText(box.live)} running` });
+  const wait = box.tab === 'limit' || box.tab === 'waiting' ? waitWords(box, now) : null;
+  if (wait) lines.push({ k: 'wait', t: wait });
+  if (box.live && !(box.tab === 'waiting' && wait && !box.wait)) {
+    const time = mins(box.live.since, now);
+    lines.push({ k: 'runs', t: `${runsText(box.live)} running${time ? ` · ${time}` : ''}` });
+  }
   if (box.status === 'working' && box.activity) lines.push({ k: 'now', t: box.activity });
   if (box.todo) lines.push({ k: 'todo', t: `${box.todo.done} of ${box.todo.total} done${box.todo.now ? ` · ${box.todo.now}` : ''}` });
   if (box.last) lines.push({ k: 'last', t: box.last.line, c: 'peek-last', when: ago(box.last.at, now) });
   const meter = [meterOf(box), hint].filter(Boolean).join(' · ');
   return (
     <div className="peek" style={{ top, left }} role="tooltip">
-      <Card className="peek-card" title={box.name} state={word} tone={tone} fixed float>
+      <Card className="peek-card" title={box.name} state={state} fixed float>
         <div className="peek-lines">
           {lines.map((l) => (
             <div key={l.k} className={'peek-line ' + (l.c || '')}>

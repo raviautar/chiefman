@@ -1474,7 +1474,7 @@ export function ChatView({
         {/* The turn that runs: a failure shows at once, in red; then what it
             does now, in plain words. */}
         {chat?.now && chat.now.failed.length > 0 && !closed && <NowFailed now={chat.now} />}
-        {working && <NowLine text={nowText(chat?.now)} since={chat?.now?.since ? Date.parse(chat.now.since) : box.since} />}
+        {working && <NowLine text={nowText(chat?.now)} since={chat?.now?.since ? Date.parse(chat.now.since) : box.since} state={box.tab || 'working'} />}
       </div>
     );
 

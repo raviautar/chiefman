@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, Box, BoxSpec, Draft, Drill, EFFORTS, HubEvent, Item, MODELS, PhaseInfo, PlanInfo, Recent, Result, Snapshot } from './api';
-import { Avatar, Check, Icon } from './icons';
+import { Avatar, Check, Icon, stateClass } from './icons';
 import { plainText } from './plain';
 import { Picker } from './Picker';
 import { Action, Confirm, costOf, meterOf, MoreMenu, Palette, RenameSheet } from './Actions';
@@ -10,7 +10,7 @@ import { TerminalView } from './Terminal';
 import { DrillPanel } from './Drill';
 import { inferName, lookFor, resumeName, ResumeList } from './NewBox';
 import { copyLink, RemoteButton } from './Remote';
-import { Peek, waitText } from './Live';
+import { keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 
@@ -82,18 +82,22 @@ function ago(at: number, now: number) {
   return `${Math.floor(m / 1440)}d`;
 }
 
-// The quiet grey line under a box's name in the sidebar: what it does now,
-// what it asks, or the last line it said.
+// The quiet line under a box's name in the sidebar: what it does now, what
+// it asks, what stops it ("Limit · …", "Waiting · …", "Compacting"), or the
+// last line it said.
 function lineOf(b: Box) {
   if (b.status === 'starting') return 'Starting…';
   if (b.status === 'resuming') return 'Coming back…';
   if (b.status === 'failed') return "Didn't start";
   if (b.ended || b.status === 'ended') return 'Ended';
+  const stops = stateLine(b);
+  if (stops && b.tab === 'compacting') return stops;
   if (b.menu?.perm) return `Asks to ${b.menu.perm.say.charAt(0).toLowerCase()}${b.menu.perm.say.slice(1)}`;
   if (b.menu && b.menu.plan !== undefined) return 'Asks to approve its plan';
   if (b.menu) return plainText(b.menu.question.split('\n')[0]) || 'Asks you';
+  if (stops) return stops;
   if (b.status === 'working' && b.activity) return b.activity;
-  if (b.tab === 'waiting' && b.live) return waitText(b.live);
+  if (b.tab === 'working' && b.live?.agents) return runText(b.live);
   return plainText(b.said?.line || '');
 }
 
@@ -278,6 +282,8 @@ export function App() {
       mq.removeEventListener('change', onWidth);
     };
   }, []);
+
+  useEffect(() => keepAgentRuns(boxes), [boxes]);
 
   // Drafts reach the disk 300 ms after the last change.
   function keepDrafts() {
@@ -875,14 +881,14 @@ export function App() {
   const remoteLink = (b: Box) =>
     copyLink(b, (t) => show(t, true)).then((url) => url && b.paneId && setLinkCopied({ pane: b.paneId, url }));
   // The menu a click on the box's name opens.
-  // A row he rests the mouse on shows its card after a short wait; moving on
-  // takes it away.
+  // A row he rests the mouse on shows its card after a short wait (150 ms,
+  // the longest any hover waits); moving on takes it away.
   function showPeek(name: string, el: HTMLElement, hint: string) {
     if (peekTimer.current) clearTimeout(peekTimer.current);
     peekTimer.current = setTimeout(() => {
       const r = el.getBoundingClientRect();
       setPeek({ name, hint, left: r.right + 10, top: Math.max(8, Math.min(r.top - 4, window.innerHeight - 240)) });
-    }, 450);
+    }, 150);
   }
   function hidePeek() {
     if (peekTimer.current) clearTimeout(peekTimer.current);
@@ -1183,13 +1189,13 @@ export function App() {
           {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
             const on = !newConv && box?.name === b.name;
             const line = lineOf(b);
-            const when = b.status !== 'working' && b.said?.at ? ago(b.said.at, now) : '';
+            const when = b.status !== 'working' && b.tab !== 'working' && b.said?.at ? ago(b.said.at, now) : '';
             const cost = costOf(b);
             const off = b.status === 'off' || b.status === 'failed' || b.status === 'ended' || !!b.ended;
             return (
               <button
                 key={b.id}
-                className={'row' + (on ? ' on' : '') + (off ? ' off' : '')}
+                className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(b.tab)}
                 onClick={() => {
                   hidePeek();
                   goTo(b.name);
@@ -1205,7 +1211,7 @@ export function App() {
                     {cost && <span className="row-cost">{cost}</span>}
                     {when && <time className="when">{when}</time>}
                   </span>
-                  {line && <span className={'pv' + (b.menu || b.tab === 'asks' ? ' need' : '')}>{line}</span>}
+                  {line && <span className={'pv' + (b.menu ? ' need' : '')}>{line}</span>}
                 </span>
               </button>
             );
