@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from 'react';
 import type { Box, State } from './api';
 import { startFlicker } from './flicker';
 
@@ -5,7 +6,7 @@ startFlicker();
 
 // Every icon in the app: drawn on a 24 grid, shown at 16px, one line weight.
 // Colour comes from the text around it (currentColor), so the stylesheet
-// sets it.
+// sets it. The boxes' tiles and the cards' kind tiles are filled, in colour.
 const W = 2;
 
 export const ICON: Record<string, string> = {
@@ -66,14 +67,94 @@ export function BoxIcon({ icon }: { icon: string }) {
   return <Svg d={ICON[icon] || ICON.doc} />;
 }
 
-// The chief's crown, filled, as in the logo.
+// The chief's crown in gold, as in the logo.
 function Crown() {
   return (
-    <svg width="16" height="16" viewBox="28 6 44 44" aria-hidden="true">
-      <path d="M30 41 L35 21 L44 31 L50 16 L56 31 L65 21 L70 41 Z" fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+    <svg className="av-g" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="av-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff3c4" />
+          <stop offset="0.45" stopColor="#ffcc45" />
+          <stop offset="1" stopColor="#e38d14" />
+        </linearGradient>
+        <linearGradient id="av-band" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd768" />
+          <stop offset="1" stopColor="#c2700c" />
+        </linearGradient>
+      </defs>
+      <path d="M4.4 15.6L3.6 8.4l4.1 3.5L12 5.8l4.3 6.1l4.1-3.5l-.8 7.2z" fill="url(#av-gold)" stroke="url(#av-gold)" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="3.6" cy="7.7" r="1.6" fill="url(#av-gold)" />
+      <circle cx="12" cy="5" r="1.6" fill="url(#av-gold)" />
+      <circle cx="20.4" cy="7.7" r="1.6" fill="url(#av-gold)" />
+      <rect x="3.3" y="15" width="17.4" height="4.2" rx="1.5" fill="url(#av-band)" />
     </svg>
   );
 }
+
+// A box's icon as its tile shows it: filled white (gw, gs with a rounding
+// line), its details in the tile's own colour (gd lines, gf fills).
+const GLYPH: Record<string, ReactNode> = {
+  doc: (
+    <>
+      <path className="gw" d="M6.5 2.5h7.8L19 7.2V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path className="gd" d="M14 2.8V6.5a1 1 0 0 0 1 1h3.7 M8.5 12.5h7 M8.5 16.5h4.5" />
+    </>
+  ),
+  columns: (
+    <>
+      <path className="gs" d="M12 3l8.5 4.3v1.2h-17V7.3z M5.2 11h2.6v6.5H5.2z M10.7 11h2.6v6.5h-2.6z M16.2 11h2.6v6.5h-2.6z M3.5 19.5h17v1.5h-17z" />
+      <path className="gd" d="M12 6.2v.01" />
+    </>
+  ),
+  check: (
+    <>
+      <path className="gw" d="M12 2.5a9.5 9.5 0 1 1 0 19a9.5 9.5 0 1 1 0-19z" />
+      <path className="gd" d="M7.8 12.3l2.9 2.9l5.5-6.2" />
+    </>
+  ),
+  wrench: (
+    <>
+      <path className="gs" d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5l-2.4-.6l-.6-2.4z" />
+      <path className="gd" d="M6.4 17.6v.01" />
+    </>
+  ),
+  eye: (
+    <>
+      <path className="gw" d="M1.8 12s3.8-7 10.2-7s10.2 7 10.2 7s-3.8 7-10.2 7S1.8 12 1.8 12z" />
+      <circle className="gf" cx="12" cy="12" r="3.8" />
+      <circle className="gw" cx="13.3" cy="10.7" r="1.1" />
+    </>
+  ),
+  bubble: (
+    <>
+      <path className="gw" d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+      <path className="gd" d="M9.3 12h.01 M13 12h.01 M16.7 12h.01" />
+    </>
+  ),
+  window: (
+    <>
+      <path className="gw" d="M4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13A1.5 1.5 0 0 1 4.5 4z" />
+      <path className="gd thin" d="M3 8.6h18 M5.9 6.3h.01 M8.4 6.3h.01 M6.5 12.5h7 M6.5 15.8h4.5" />
+    </>
+  ),
+};
+
+function Glyph({ icon }: { icon: string }) {
+  return (
+    <svg className="av-g" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      {GLYPH[icon] || GLYPH.doc}
+    </svg>
+  );
+}
+
+// The small still mark a state puts on a box's tile, in its row's colours;
+// working moves the icon instead, and compacting has the row alone.
+const STATE_MARK: Partial<Record<State, string>> = {
+  done: 'M5.5 12.5l4 4L18.5 7.5',
+  asks: 'M8.6 9.2a3.4 3.4 0 1 1 4.9 3c-.9.5-1.5 1.1-1.5 2.1v.4 M12 19v.01',
+  waiting: 'M5.5 12h.01 M12 12h.01 M18.5 12h.01',
+  limit: 'M6.5 12h11',
+};
 
 // A box's state as its tmux tab shows it, in words.
 export const STATE_WORD: Record<State, string> = {
@@ -120,19 +201,31 @@ export function StateMark({ box }: { box: Box }) {
   );
 }
 
-// A sidebar row's picture: the box's icon on a grey disc (the chief's crown
-// on black). Its state is the row's own colour.
+// A sidebar row's picture: the box's icon, filled, on a tile in the box's
+// own colour (the chief's gold crown on ink). Done, asks, waiting and limit
+// put a small mark on it; while it works, the icon hops with the row's
+// flicker (styles.css).
 export function Avatar({ box }: { box: Box }) {
   const chief = box.name === 'chief';
+  const mark = box.tab ? STATE_MARK[box.tab] : undefined;
+  const tile = !chief && box.color ? ({ '--tile': box.color } as CSSProperties) : undefined;
   return (
-    <span className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '')} role="img" aria-label={saidOf(box)}>
-      {box.status === 'resuming' && !box.tab ? <Spinner /> : chief ? <Crown /> : <BoxIcon icon={box.icon} />}
+    <span className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '')} style={tile} role="img" aria-label={saidOf(box)}>
+      {box.status === 'resuming' && !box.tab ? <Spinner /> : chief ? <Crown /> : <Glyph icon={box.icon} />}
+      {mark && (
+        <span className="av-mark" aria-hidden="true">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d={mark} />
+          </svg>
+        </span>
+      )}
     </span>
   );
 }
 
-export function Check() {
-  return <Svg d={MARK.tick} />;
+// snap: a tick he just made, or a step just done, snaps in (card.css).
+export function Check({ snap }: { snap?: boolean }) {
+  return <Svg d={MARK.tick} className={snap ? 'snap' : undefined} />;
 }
 
 export function Arrow() {
@@ -168,21 +261,48 @@ export const AgentIcon = () => <Svg d="M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7
 export const ShellIcon = () => <Svg d="M5 7l5 5-5 5 M12.5 17H19" />;
 // A watch: an eye on something.
 export const WatchIcon = () => <Svg d={ICON.eye} />;
-// Several things running at once.
-export const RunsIcon = () => <Svg d="M4 6h10 M4 12h16 M4 18h7 M18 4.5v3 M16.5 6h3" />;
-// A permission he gives: a shield.
-export const ShieldIcon = () => <Svg d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5c-4.3-1.3-7.5-4.9-7.5-9.5V6z" />;
-// A plan: a sheet with lines.
-export const PlanIcon = () => <Svg d="M6 3.5h12v17H6z M9 8h6 M9 12h6 M9 16h3.5" />;
-// A todo list: ticks beside lines.
-export const TodoIcon = () => <Svg d="M4 7l1.8 1.8L9 5.5 M4 15.5l1.8 1.8L9 14 M12.5 7.5H20 M12.5 16H20" />;
-// What a box made: a box.
-export const MadeIcon = () => <Svg d="M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8" />;
+// A card's kind: its icon in white on a small tile in the kind's colour
+// (card.css). What runs now takes the box's state colour instead, and
+// flickers with it.
+export type Kind = 'ask' | 'turn' | 'waiting' | 'draft' | 'permission' | 'plan' | 'runs' | 'made';
+const KIND: Record<Kind, string> = {
+  ask: MARK.ask,
+  turn: MARK.hand,
+  waiting: MARK.clock,
+  draft: MARK.pen,
+  permission: 'M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5c-4.3-1.3-7.5-4.9-7.5-9.5V6z',
+  plan: 'M6 3.5h12v17H6z M9 8h6 M9 12h6 M9 16h3.5',
+  runs: 'M4 6h10 M4 12h16 M4 18h7 M18 4.5v3 M16.5 6h3',
+  made: 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8',
+};
+export function KindIcon({ kind, state }: { kind: Kind; state?: State | null }) {
+  return (
+    <span className={'kind kind-' + kind + stateClass(state)}>
+      <Svg d={KIND[kind]} />
+    </span>
+  );
+}
+
+// A share as a ring that fills (card.css): the todo list's steps done, a
+// run's passed share, the context used. Its colours come from --ring and
+// --ring-track; a tick in the middle once a run passed whole.
+export function Ring({ share, tick, className }: { share: number; tick?: boolean; className?: string }) {
+  const s = Math.max(0, Math.min(1, share || 0));
+  const c = 2 * Math.PI * 8.5;
+  return (
+    <svg className={'ring' + (className ? ' ' + className : '')} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <circle className="ring-track" cx="12" cy="12" r="8.5" />
+      <circle className="ring-fill" cx="12" cy="12" r="8.5" strokeDasharray={`${(s * c).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 12 12)" />
+      {tick && <path className="ring-tick" d="M8.6 12.2l2.3 2.3l4.5-4.9" />}
+    </svg>
+  );
+}
+
 // A todo step: an empty circle while left; once done, a disc in done's
-// colour with a tick in the text colour on it.
-export const StepIcon = ({ done }: { done: boolean }) =>
+// colour with a tick in the text colour on it, snapping in when it is new.
+export const StepIcon = ({ done, snap }: { done: boolean; snap?: boolean }) =>
   done ? (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={snap ? 'snap' : undefined} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="10" style={{ fill: 'var(--done)' }} />
       <path d="M8 12.5l3 3l5-6.5" fill="none" style={{ stroke: 'var(--on-done)' }} strokeWidth={W} strokeLinecap="round" strokeLinejoin="round" />
     </svg>

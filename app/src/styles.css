@@ -1,6 +1,7 @@
 /* The Mono look, set here and nowhere else: every colour, the Mac's own
    font, three sizes, two weights, three corners, one shadow, one line.
-   Black and white; colour only says a state, as the tmux tabs do. */
+   Black and white; colour says a state, as the tmux tabs do, and fills the
+   boxes' and the cards' icon tiles. */
 :root {
   --ink: #0c0c0e;
   --ink-hover: #2c2c31;
@@ -30,6 +31,20 @@
   --on-compacting: #ffffff;
   /* What failed is the limit's red. */
   --failed: var(--limit);
+  /* The cards' kinds, each a tile in its colour with a white icon on it
+     (card.css); what runs now takes the box's state colour. */
+  --k-ask: #f5883a;
+  /* Your turn is yellow with an ink icon, apart from the questions'
+     orange. */
+  --k-turn: #f5b722;
+  --on-k-turn: var(--ink);
+  --k-waiting: #e5559f;
+  --k-draft: #14a39a;
+  --k-permission: #e5484d;
+  --k-plan: #8b5cf6;
+  --k-runs: var(--t2);
+  --k-made: #5b5fe6;
+  --passed: #4caf50;
   /* The open box's edge, on both sides of its row: ink on this light
      sidebar (white on a dark one). */
   --edge: var(--ink);
@@ -203,10 +218,10 @@ svg {
 .row:active {
   background: var(--press);
 }
-/* The open box: an edge on both sides, as the tab he is in has. Its fill
-   stays. */
+/* The open box: a thin ink ring that follows the row's round shape, so the
+   edges on both sides never read as brackets. Its fill stays. */
 .row.on {
-  box-shadow: inset 3px 0 0 var(--edge), inset -3px 0 0 var(--edge);
+  box-shadow: inset 0 0 0 2px var(--edge);
 }
 .row .txt {
   flex: 1;
@@ -306,14 +321,23 @@ svg {
 .row.st .row-cost {
   opacity: 0.82;
 }
+/* On a filled row the tile keeps its colour inside a thin ring of the row's
+   text colour (white or ink), so it reads on every fill. */
 .row.st .av {
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  color: inherit;
+  box-shadow: var(--av-depth), 0 0 0 1.5px var(--on-st);
 }
 @media (prefers-reduced-motion: no-preference) {
   .row.st.flick-off {
     background: transparent;
     color: var(--working-off);
+  }
+  /* While it works, the icon hops up and lights with each flicker, a hard
+     cut, and sits still between. */
+  .row.flick-off .av-g {
+    transform: translateY(-2px);
+  }
+  .row.flick-off .av {
+    filter: brightness(1.15);
   }
 }
 /* The flicker cuts hard: nothing it touches fades. */
@@ -322,25 +346,71 @@ svg {
   transition: none;
 }
 
-/* A box's picture: its icon on a grey disc, the chief's crown on black. */
+/* A box's picture: its icon filled white on a tile in the box's own colour,
+   lit from the top; the chief's gold crown on ink. */
 .av {
+  --tile: #5b5b59;
+  --tile-deep: color-mix(in srgb, var(--tile) 82%, #000);
+  --av-depth: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(12, 12, 14, 0.22);
   position: relative;
   width: 32px;
   height: 32px;
   flex: none;
-  border-radius: var(--r-full);
-  background: var(--fill-2);
-  color: var(--ink);
+  border-radius: 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tile) 70%, #fff), var(--tile) 60%, var(--tile-deep));
+  box-shadow: var(--av-depth);
+  color: var(--white);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .av.chief {
-  background: var(--ink);
-  color: var(--white);
+  background: linear-gradient(180deg, #4a4d5c, #15161c);
+}
+.av-g {
+  filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.3));
+}
+.av .gw {
+  fill: var(--white);
+}
+.av .gs {
+  fill: var(--white);
+  stroke: var(--white);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.av .gd {
+  fill: none;
+  stroke: var(--tile-deep);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.av .gd.thin {
+  stroke-width: 1.6;
+}
+.av .gf {
+  fill: var(--tile-deep);
 }
 .av.gone {
   opacity: 0.45;
+  filter: grayscale(1);
+}
+/* A state's still mark at the tile's corner: the row's text colour with
+   the state's colour on it, ringed in the row's fill. */
+.av-mark {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  background: var(--on-st);
+  color: var(--st);
+  box-shadow: 0 0 0 2px var(--st);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* The mark before a box's name (Cmd+K): its state as a dot, grey while
@@ -578,6 +648,9 @@ svg {
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--quick) ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .head-name:hover .meter-card {
   opacity: 1;
