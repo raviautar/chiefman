@@ -12,6 +12,7 @@ import { inferName, lookFor, resumeName, ResumeList } from './NewBox';
 import { copyLink, RemoteButton } from './Remote';
 import { Peek, waitText } from './Live';
 import { madeOf, MadeSheet } from './Made';
+import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -555,6 +556,7 @@ export function App() {
       // permission ask denies on Esc only while the message field is empty,
       // which the chat sees to.
       if (e.key === 'Escape' && !e.metaKey && !overlay && !ask && !picking && !more && !newConv && view === 'chat' && box?.paneId && box.menu && !box.menu.perm) {
+        if (feedbackBusy()) return;
         const el = document.activeElement;
         if (el && (el.closest('.drill, .qcard-wrap, .quote-bubble, .quote-tray, .find-bar, [data-held]') || el.getAttribute('aria-expanded') === 'true')) return;
         e.preventDefault();
@@ -562,6 +564,7 @@ export function App() {
         return;
       }
       if (e.key === 'Escape' && !e.metaKey && !overlay && !ask && !picking && !more && !newConv && view === 'chat' && box?.paneId && box.status === 'working') {
+        if (feedbackBusy()) return;
         const el = document.activeElement;
         if (el && (el.closest('.drill, .qcard-wrap, .quote-bubble, .quote-tray, .find-bar') || el.getAttribute('aria-expanded') === 'true')) return;
         e.preventDefault();
@@ -928,6 +931,15 @@ export function App() {
   const at = listed.findIndex((b) => b.name === box?.name);
   const step = (d: number) => listed.length && goTo(listed[(at + d + listed.length) % listed.length].name, true);
 
+  const [feedback, toggleFeedback] = useFeedbackSwitch();
+  // A pin's page is "/" and its box's name.
+  function openPinned(route: string) {
+    const name = route.replace(/^\/+/, '').split(/[?#]/)[0];
+    if (!name) return;
+    if (boxes.some((b) => b.name === name)) goTo(name);
+    else show(`${name} is gone`, true);
+  }
+
   // Cmd+K: every action the app has, with its shortcut. Box actions only
   // while a box (not a new conversation) is open.
   const onBox = !!box && !newConv;
@@ -958,6 +970,7 @@ export function App() {
     ...(endedLine.length
       ? [{ label: endedLine.length === 1 ? 'Remove the ended box' : `Remove the ${endedLine.length} ended boxes`, run: () => void clearEnded(endedLine.map((b) => b.name)) }]
       : []),
+    { label: 'Feedback on the app', run: toggleFeedback },
   ];
   const hints = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
 
@@ -1344,6 +1357,7 @@ export function App() {
         </div>
       )}
       {peek && peekBox && <Peek box={peekBox} top={peek.top} left={peek.left} hint={peek.hint} />}
+      {feedback && <Feedback route={box && !newConv ? '/' + box.name : '/'} onNavigate={openPinned} />}
     </div>
   );
 }

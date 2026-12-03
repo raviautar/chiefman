@@ -10,6 +10,7 @@ import { Jump, NEW_LINE, usePlace } from './Place';
 import { CardData, CardKeys, Cards, inferActions, isDismissed } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
+import { feedbackBusy } from './Feedback';
 
 export interface ChatState {
   items: Item[];
@@ -683,6 +684,7 @@ export function ChatView({
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return;
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.key === 'Escape' && feedbackBusy()) return;
       const el = document.activeElement;
       if (el !== input.current && el && el !== document.body && el.closest('input, textarea, button, select, [role="dialog"], [role="menu"], .drill')) return;
       // Esc with a menu or sheet open closes that, never denies the ask.
