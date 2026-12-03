@@ -2,6 +2,8 @@ import type { Bundle } from './Answers';
 
 export type Status = 'working' | 'idle' | 'off' | 'resuming' | 'resumed' | 'starting' | 'failed' | 'ended';
 
+export type State = 'working' | 'limit' | 'asks' | 'waiting' | 'done' | 'compacting';
+
 export interface Box {
   id: string;
   name: string;
@@ -9,10 +11,13 @@ export interface Box {
   icon: string;
   color: string;
   status: Status;
-  // The same state as the box's tmux tab: working, asks (it asked him
-  // something), waiting (its turn is over but something it started still
-  // runs), done. Shown only as a coloured dot.
-  tab: 'working' | 'asks' | 'waiting' | 'done' | null;
+  // The same state as the box's tmux tab, shown in its colour: working (also
+  // while an agent it started still runs), limit, asks (it asked him
+  // something), waiting (on something outside it), done, and compacting
+  // over all of them.
+  tab: State | null;
+  // What a limit or waiting box waits on, in its tab's own words.
+  wait?: string | null;
   // What it started that runs on its own now; its todo list while some is
   // left; its last turn's line of facts.
   live?: LiveSum | null;
@@ -91,6 +96,8 @@ export interface LiveSum {
   on: string;
   kind: 'agent' | 'command' | 'watch';
   more: number;
+  // Each running agent: the id of the call that started it, and since when.
+  agentRuns?: { id: string; since: number }[];
 }
 
 // One of them in full: done is when it ended (with its status), report is

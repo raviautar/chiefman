@@ -163,8 +163,8 @@ function notice(boxes) {
     const now = { status: b.status, menu: !!b.menu };
     lastSeen.set(b.paneId, now);
     if (!prev) continue;
-    // A box still waiting on something it started is not done yet.
-    const done = prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting';
+    // A box still waiting on something it started, or on its own agent, is not done yet.
+    const done = prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting' && b.tab !== 'working';
     const asks = !prev.menu && now.menu;
     if (!done && !asks) continue;
     const front = win && win.isFocused() && hub && hub.watch && hub.watch.paneId === b.paneId;

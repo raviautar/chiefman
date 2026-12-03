@@ -42,6 +42,9 @@ const TRUST = /trust (the files in )?this folder/i;
 const NOT_TRUSTED = 'Its folder was not trusted.';
 // tmux names a running Claude by its version number, or claude or node.
 const CLAUDE_CMD = /^(claude|node|\d+\.\d+\.\d+)$/i;
+// A window's @claude_state as the app names it: stopping is still working,
+// an API error is red as a limit.
+const TAB_STATES = { working: 'working', stopping: 'working', limit: 'limit', error: 'limit', input: 'asks', waiting: 'waiting', done: 'done' };
 
 // A key the app refused to send: the result the button gets instead.
 class Refused extends Error {
@@ -124,10 +127,11 @@ class Hub {
     this.drill = null;
     this.term = null;
     this.working = new Map();
-    // Each pane's @claude_state tmux option, and whether the tab bar draws
-    // tabs from it.
+    // Each pane's tab: its window's @claude_state and @compacting options,
+    // and for a limit or waiting tab the words of what it waits on.
     this.tabs = new Map();
-    this.tabFormat = false;
+    // The tmux server's pid names the files those words are kept in.
+    this.serverPid = null;
     this.screens = new Map();
     this.resumedAt = new Map();
     this.starting = new Set();
@@ -207,8 +211,6 @@ class Hub {
     this.log('attached', { session: this.cfg.session, flags: 'ignore-size' });
     this.created = await this.sessionCreated();
     await this.keepWindowList();
-    const fmt = await run(['show-options', '-gv', 'window-status-format']).catch(() => '');
-    this.tabFormat = /@claude_state/.test(fmt);
     await this.scan();
     this.setPhase('ready');
     this.timers.push(setInterval(() => this.scan(), 5000));
@@ -448,20 +450,39 @@ class Hub {
     return this.livePublicBoxes().concat(gone);
   }
 
-  // The box's state as its tmux tab shows it: working, asks (it asked him
-  // something and waits) or done. Where the tab bar draws tabs from the
-  // @claude_state option that Claude's hooks set, that option decides, so
-  // the app and the tab bar never disagree. Without it, the app reads the
-  // screen: working, or a question.
-  tabOf(b, sc, tabBar) {
-    if (tabBar) {
-      const s = this.tabs.get(b.paneId) || '';
-      if (s === 'working' || s === 'stopping') return 'working';
-      if (s === 'input') return 'asks';
-      return s === 'done' ? 'done' : null;
-    }
+  // The box's state as its tmux tab shows it: working, limit, asks (it asked
+  // him something and waits), waiting (on something outside it), done, and
+  // compacting over all of them. Its window's @claude_state and @compacting
+  // options decide, so the app and the tab bar never disagree. Where they
+  // are not set, the app reads the screen and the log in the same order: a
+  // turn that runs or an agent it started that still runs is working, then
+  // a question, then a background command or watch that still runs.
+  tabOf(b, sc, live) {
+    const t = this.tabs.get(b.paneId) || {};
+    if (t.compacting) return 'compacting';
+    if (TAB_STATES[t.state]) return TAB_STATES[t.state];
+    const turn = this.working.has(b.paneId);
+    if (turn && /^compacting\b/i.test(sc.activity || '')) return 'compacting';
+    if (turn || (live && live.agents)) return 'working';
     if (sc.menu) return 'asks';
-    return this.working.has(b.paneId) ? 'working' : null;
+    return live ? 'waiting' : null;
+  }
+
+  // What a limit or waiting tab waits on, from the file Claude's tab hooks
+  // keep per pane: the state on its first line, the words on its second.
+  // Read only for a tab in that state, and used only when the file says the
+  // same state.
+  waitWords(paneId, state) {
+    if (!this.serverPid || !/^%\d+$/.test(paneId || '')) return null;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(this.cfg.claudeHome, 'hooks', 'waiting', `${this.serverPid}-${paneId.slice(1)}`), 'utf8');
+    } catch {
+      return null;
+    }
+    const [first, second] = text.split('\n');
+    const words = String(second || '').trim();
+    return first.trim() === state && words ? mask(words.slice(0, 140)) : null;
   }
 
   // What the box started that still runs on its own, its todo list and its
@@ -486,16 +507,11 @@ class Hub {
   }
 
   livePublicBoxes() {
-    const tabBar = this.tabFormat || [...this.tabs.values()].some(Boolean);
     return this.boxes.map((b) => {
       const sc = this.screens.get(b.paneId) || {};
       const lv = this.liveOf(b, sc);
-      let tab = this.tabOf(b, sc, tabBar);
-      // A menu on its screen asks him something, whatever the tab says.
-      if (sc.menu) tab = 'asks';
-      // Its screen shows no turn running, but something it started still
-      // runs: waiting.
-      else if (lv.live && tab !== 'asks' && !this.working.has(b.paneId)) tab = 'waiting';
+      const tab = this.tabOf(b, sc, lv.live);
+      const words = (this.tabs.get(b.paneId) || {}).words;
       return {
         id: b.windowId,
         name: b.name,
@@ -504,6 +520,7 @@ class Hub {
         color: b.color,
         status: this.status(b),
         tab,
+        wait: (tab === 'limit' || tab === 'waiting') && words ? words : null,
         ...lv,
         since: this.working.get(b.paneId) || null,
         activity: this.working.has(b.paneId) ? sc.activity || null : null,
@@ -1098,12 +1115,15 @@ class Hub {
       const cmds = new Map();
       const tabs = new Map();
       try {
-        const out = await run(['list-panes', '-s', '-t', `=${this.cfg.session}`, '-F', '#{pane_id}\t#{pane_current_command}\t#{@claude_state}']);
+        const out = await run(['list-panes', '-s', '-t', `=${this.cfg.session}`, '-F', '#{pane_id}\t#{pane_current_command}\t#{@claude_state}\t#{@compacting}\t#{pid}']);
         for (const line of out.split('\n')) {
-          const [p, c, st] = line.split('\t');
+          const [p, c, st, comp, pid] = line.split('\t');
           if (!p) continue;
           cmds.set(p, c || '');
-          tabs.set(p, st || '');
+          if (/^\d+$/.test(pid || '')) this.serverPid = pid;
+          const t = { state: st || '', compacting: !!comp };
+          if (!comp && (TAB_STATES[t.state] === 'limit' || t.state === 'waiting')) t.words = this.waitWords(p, t.state);
+          tabs.set(p, t);
         }
       } catch {
         return;

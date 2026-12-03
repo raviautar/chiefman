@@ -270,6 +270,9 @@ class Live {
         }
         continue;
       }
+      // An agent that stopped while its own background work still runs is
+      // still busy: the same task notifies again once that work ends.
+      if (t.kind === 'agent' && /waiting on its own background work|background work of its own still running/i.test(s)) continue;
       if (status && DONE.has(status) && !t.done) {
         const result = tagOf(s, 'result');
         if (t.kind === 'agent' && result && !t.report) t.report = mask(clip(result, 8000));
@@ -322,8 +325,12 @@ class Live {
     const { running, start } = this.batch(from, shells);
     if (!running.length) return null;
     const n = (k) => running.filter((t) => t.kind === k).length;
-    const first = running.reduce((a, b) => (b.since < a.since ? b : a));
-    return { agents: n('agent'), commands: n('command'), watches: n('watch'), since: start, on: first.say, kind: first.kind, more: running.length - 1 };
+    // A running agent keeps the box working, so its words come first.
+    const first = (n('agent') ? running.filter((t) => t.kind === 'agent') : running).reduce((a, b) => (b.since < a.since ? b : a));
+    // Each running agent by the id of the call that started it, for the
+    // line of the turn that started it.
+    const agentRuns = running.filter((t) => t.kind === 'agent').map((t) => ({ id: t.id, since: t.since }));
+    return { agents: n('agent'), commands: n('command'), watches: n('watch'), since: start, on: first.say, kind: first.kind, more: running.length - 1, agentRuns };
   }
 
   // The long form, when he opens it: each one's words, times, report and
