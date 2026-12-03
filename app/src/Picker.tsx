@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { EFFORTS, MODELS } from './api';
 
-// Quiet rows: what the box cost so far and how full its context is, which
-// model, how much effort, and for a running box its mode, which a click
-// moves on as Shift+Tab does.
+// Quiet rows: what the box cost so far and how full its context is, how
+// much of the plan is used, which model, how much effort, and for a running
+// box its mode, which a click moves on as Shift+Tab does.
 export function Picker({
   meter,
+  plan,
   model,
   effort,
   mode,
@@ -14,6 +15,7 @@ export function Picker({
   onClose,
 }: {
   meter?: string;
+  plan?: string[];
   model: string | null;
   effort: string | null;
   mode?: string;
@@ -38,7 +40,14 @@ export function Picker({
   }, [onClose]);
   return (
     <div className="picker" ref={ref} role="dialog" aria-label="Model and effort">
-      {meter && <div className="picker-meter">{meter}</div>}
+      {(meter || !!plan?.length) && (
+        <div className="picker-meter">
+          {meter && <div>{meter}</div>}
+          {plan?.map((l) => (
+            <div key={l}>{l}</div>
+          ))}
+        </div>
+      )}
       <div className="picker-row">
         {MODELS.map(([id, label]) => (
           <button key={id} className={id === model ? 'on' : ''} onClick={() => onPick('model', id)}>

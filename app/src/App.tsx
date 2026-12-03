@@ -74,15 +74,6 @@ function panelFor(narrow: boolean) {
   return (v ?? store.get('chiefman.panel')) === '1';
 }
 
-// How long ago a box last said something: now, 4m, 2h, 3d.
-function ago(at: number, now: number) {
-  const m = Math.floor((now - at) / 60000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  if (m < 1440) return `${Math.floor(m / 60)}h`;
-  return `${Math.floor(m / 1440)}d`;
-}
-
 // The quiet line under a box's name in the sidebar: what it does now, what
 // it asks, what stops it ("Limit · …", "Waiting · …", "Compacting"), or the
 // last line it said.
@@ -121,6 +112,8 @@ function until(at: number, now: number) {
   if (mins < 1440) return `${Math.floor(mins / 60)}h ${mins % 60}m`;
   return `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`;
 }
+
+const planLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Every box the app starts runs in bypass permissions, so the message box
 // names the mode only when it is another one. With no mode line under its
@@ -887,14 +880,14 @@ export function App() {
   const remoteLink = (b: Box) =>
     copyLink(b, (t) => show(t, true)).then((url) => url && b.paneId && setLinkCopied({ pane: b.paneId, url }));
   // The menu a click on the box's name opens.
-  // A row he rests the mouse on shows its card after a short wait (150 ms,
+  // A row he rests the mouse on shows its card after a short wait (100 ms,
   // the longest any hover waits); moving on takes it away.
   function showPeek(name: string, el: HTMLElement, hint: string) {
     if (peekTimer.current) clearTimeout(peekTimer.current);
     peekTimer.current = setTimeout(() => {
       const r = el.getBoundingClientRect();
       setPeek({ name, hint, left: r.right + 10, top: Math.max(8, Math.min(r.top - 4, window.innerHeight - 240)) });
-    }, 150);
+    }, 100);
   }
   function hidePeek() {
     if (peekTimer.current) clearTimeout(peekTimer.current);
@@ -937,6 +930,9 @@ export function App() {
     else if (viewing.current === 'chief') setNothing(true);
   }, [drill?.id]);
   const meter = box && live ? meterOf(box) : '';
+  // The plan's limits: in the model picker always, in the sidebar from 80%.
+  const highPlan = (planInfo.plan || []).filter((l) => l.pct >= 80);
+  const planLines = (planInfo.plan || []).map((l) => `${planLabel(l.label)} ${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`);
   // A skill the open box cannot run has no button.
   const skills: Skill[] = live ? SKILLS.filter((s) => box!.skills?.includes(s.name)) : [];
   const waiting = info.restore ? boxes.find((b) => b.menu) : undefined;
@@ -1059,7 +1055,7 @@ export function App() {
               </>
             )}
           </button>
-          {picking && <Picker meter={meter} model={box.model} effort={box.effort} mode={box.mode ?? DEFAULT_MODE} onMode={cycleMode} onPick={switchBox} onClose={() => setPicking(false)} />}
+          {picking && <Picker meter={meter} plan={planLines} model={box.model} effort={box.effort} mode={box.mode ?? DEFAULT_MODE} onMode={cycleMode} onPick={switchBox} onClose={() => setPicking(false)} />}
         </span>
       </>
     ) : null;
@@ -1071,7 +1067,7 @@ export function App() {
         {modelLabel(newPick.model)} · {newPick.effort}
         <Chevron />
       </button>
-      {picking && <Picker model={newPick.model} effort={newPick.effort} onPick={(k, v) => setNewPick((p) => ({ ...p, [k]: v }))} onClose={() => setPicking(false)} />}
+      {picking && <Picker plan={planLines} model={newPick.model} effort={newPick.effort} onPick={(k, v) => setNewPick((p) => ({ ...p, [k]: v }))} onClose={() => setPicking(false)} />}
     </span>
   );
 
@@ -1195,7 +1191,6 @@ export function App() {
           {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
             const on = !newConv && box?.name === b.name;
             const line = lineOf(b);
-            const when = b.status !== 'working' && b.tab !== 'working' && b.said?.at ? ago(b.said.at, now) : '';
             const cost = costOf(b);
             const off = b.status === 'off' || b.status === 'failed' || b.status === 'ended' || !!b.ended;
             return (
@@ -1213,9 +1208,8 @@ export function App() {
                 <span className="txt">
                   <span className="top">
                     <span className="name">{b.name}</span>
-                    {/* On hover the time gives way to what the box cost. */}
+                    {/* What the box cost, on hover. */}
                     {cost && <span className="row-cost">{cost}</span>}
-                    {when && <time className="when">{when}</time>}
                   </span>
                   {line && <span className={'pv' + (b.menu ? ' need' : '')}>{line}</span>}
                 </span>
@@ -1229,12 +1223,14 @@ export function App() {
           </div>
         )}
         <div style={{ flex: 1 }} />
-        {planInfo.plan && (
+        {/* A plan limit shows here only from 80%; below, the model picker
+            says how much is used. */}
+        {highPlan.length > 0 && (
           <div className="usage" role="group" aria-label="Plan usage">
-            {planInfo.plan.map((l) => (
-              <div key={l.label} className={'u' + (l.pct >= 80 ? ' high' : '')}>
+            {highPlan.map((l) => (
+              <div key={l.label} className="u high">
                 <div className="u-top">
-                  <b>{l.label.charAt(0).toUpperCase() + l.label.slice(1)}</b>
+                  <b>{planLabel(l.label)}</b>
                   <span>
                     {Math.round(l.pct)}%{l.resets != null ? ` · ${until(l.resets, now)} left` : ''}
                   </span>
@@ -1244,12 +1240,6 @@ export function App() {
                 </div>
               </div>
             ))}
-          </div>
-        )}
-        {planInfo.workspace && (
-          <div className="ws" title="Workspace">
-            <i>{planInfo.workspace.name.charAt(0).toUpperCase()}</i>
-            {planInfo.workspace.name}
           </div>
         )}
       </nav>

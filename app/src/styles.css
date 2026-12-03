@@ -242,21 +242,15 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.row .when,
 .row .row-cost {
   flex: none;
   font-size: var(--small);
   color: var(--t3);
   font-variant-numeric: tabular-nums;
-}
-.row .row-cost {
   display: none;
 }
 .row:hover .row-cost {
   display: inline;
-}
-.row:hover .row-cost + .when {
-  display: none;
 }
 .row .pv {
   margin-top: 1px;
@@ -312,12 +306,10 @@ svg {
 }
 .row.st .name,
 .row.st .pv,
-.row.st .when,
 .row.st .row-cost {
   color: inherit;
 }
 .row.st .pv,
-.row.st .when,
 .row.st .row-cost {
   opacity: 0.82;
 }
@@ -505,32 +497,6 @@ svg {
 .u.high .u-bar i {
   background: var(--asks);
 }
-.ws {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-top: 14px;
-  padding: 12px 8px 0;
-  border-top: 1px solid var(--line);
-  font-weight: var(--bold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ws i {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: var(--r-control);
-  background: var(--fill-2);
-  font-style: normal;
-  font-size: var(--small);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .nav-quiet {
   margin: 8px 10px 0;
   font-size: var(--small);
@@ -654,7 +620,7 @@ svg {
 }
 .head-name:hover .meter-card {
   opacity: 1;
-  transition-delay: 150ms;
+  transition-delay: var(--move);
 }
 .head-name .menu {
   top: calc(100% + 4px);
@@ -947,7 +913,7 @@ svg {
 }
 .tip:hover::after {
   opacity: 1;
-  transition-delay: 150ms;
+  transition-delay: var(--move);
 }
 .tip:active::after,
 .tip:disabled::after {
@@ -1143,13 +1109,14 @@ svg {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: var(--r-full);
   background: transparent;
-  color: var(--ink);
+  color: var(--t2);
   cursor: pointer;
 }
 .find-btn:hover {
-  background: var(--hover);
+  background: var(--fill);
+  color: var(--ink);
 }
 .find-btn:active {
   background: var(--press);
@@ -1180,6 +1147,16 @@ svg {
 }
 .reply-group > .say {
   max-width: none;
+}
+/* A reply with cards under it takes the whole reply column, whatever its
+   bubble's length: the bubble keeps its own width, every card takes the
+   column's, and a finished line keeps its own. */
+.reply-group.wide {
+  width: 100%;
+}
+.reply-group.wide > .say,
+.reply-group.wide > .wcard-line {
+  justify-self: start;
 }
 /* In a reply's column a finished line moves left instead of taking a
    negative margin, so the column counts its padding and a lone line
@@ -1534,9 +1511,9 @@ svg {
   right: 6px;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--white);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--fill);
   color: var(--t2);
   font-size: var(--small);
   cursor: pointer;
@@ -2291,7 +2268,7 @@ svg {
   flex-shrink: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: var(--r-full);
   background: transparent;
   color: var(--t3);
   font-size: var(--body);
