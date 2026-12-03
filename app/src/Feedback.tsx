@@ -28,14 +28,15 @@ export function useFeedbackSwitch() {
   return [on, toggle] as const;
 }
 
-// The toolbar's own spot, bottom right, covers Send in a narrow window. It
-// starts in the header instead; a spot he drags it to is kept.
+// The toolbar's own spot, 18 px from the bottom right corner and about 200 px
+// wide, covers Send in a narrow window. There it starts just above the
+// message box instead; a spot he drags it to is kept.
 function placeButton() {
   try {
     const key = 'reviewlution-bubble-pos';
-    const r = document.querySelector('.head-right')?.getBoundingClientRect();
-    if (localStorage.getItem(key) || !r) return;
-    localStorage.setItem(key, JSON.stringify({ x: Math.round(r.left - 216), y: Math.round(r.top + r.height / 2 - 21) }));
+    const c = document.querySelector('.composer')?.getBoundingClientRect();
+    if (localStorage.getItem(key) || !c || innerWidth - 218 > c.right + 8) return;
+    localStorage.setItem(key, JSON.stringify({ x: innerWidth - 218, y: Math.round(c.top - 54) }));
   } catch {}
 }
 
