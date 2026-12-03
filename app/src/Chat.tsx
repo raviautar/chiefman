@@ -3,7 +3,7 @@ import { api, Ask, Box, Draft, Item, MAX_SEND, Menu, Result, tooLong, type TurnN
 import { Arrow, Check, Icon } from './icons';
 import { Markdown, More, PictureOpen, Unfolded, useFold } from './Markdown';
 import { FindBar, findAll, paint, unpaint } from './Find';
-import { Bundle, choiceOf, compose, currentRow, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
+import { Bundle, choiceOf, compose, currentRow, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { NowFailed, NowLine, nowText, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
@@ -268,7 +268,7 @@ const CLIP_OVER = 8;
 function Clip({ text }: { text: string }) {
   const f = useFold();
   const found = useContext(Unfolded) != null;
-  const long = text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 64)), 0) > CLIP_OVER;
+  const long = text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 84)), 0) > CLIP_OVER;
   return (
     <>
       <div ref={f.ref} className={'you-text' + (long ? (f.open || found ? ' open' : ' cut') : '')}>
@@ -348,6 +348,9 @@ const shownOptions = (menu: Menu) => menu.options.filter((o) => o.n !== menu.fre
 
 // The question a click is made on, as the hub checks it (Hub.askOf).
 const askOf = (menu: Menu) => `${menu.question}|${menu.options.length}`;
+
+// You decide on Claude Code's own question, in its words box.
+const MENU_DECIDE = 'You decide: take your recommended choice, else your own best call, and go on.';
 
 function OptionLabel({ label }: { label: string }) {
   const [main, ...rest] = label.split(' · ');
@@ -600,6 +603,37 @@ export function ChatView({
     if (bundle[ownKey]?.text.trim()) keepOwnWords(answers);
     const ok = await onSend(answers, { answer: true });
     if (!ok && alive.current) setBundle((b) => ({ ...was, ...b }));
+  }
+
+  // You decide on a reply's questions: his own answers go, every other one
+  // back to the box by number; what he typed in the field stays there.
+  async function decideAll() {
+    if (blocked || !liveRows.length) return;
+    const keys = new Set(liveKeys);
+    const own = bundle[ownKey]?.text.trim();
+    const { list, tail } = decided(liveRows);
+    const text = [...list.map((a) => `${a.n}. ${a.text}`), ...(own ? [own] : []), ...(tail ? [tail] : [])].join('\n');
+    const was = Object.fromEntries(Object.entries(bundle).filter(([k]) => keys.has(k)));
+    setBundle((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !keys.has(k))));
+    stick.current = true;
+    if (own) keepOwnWords(text);
+    const ok = await onSend(text, { answer: true });
+    if (!ok && alive.current) setBundle((b) => ({ ...was, ...b }));
+  }
+
+  // You decide on Claude Code's own question: its words box takes it.
+  async function decideMenu() {
+    if (!box.paneId || !menu || menuBusy || closed) return;
+    setMenuBusy(true);
+    stick.current = true;
+    const r = await api().answer(box.paneId, MENU_DECIDE, askOf(menu));
+    if (!alive.current) return;
+    setMenuBusy(false);
+    if (!r.ok) onError(r.reason || 'Not sent.');
+    else {
+      clearTicks();
+      setMenuWords('');
+    }
   }
 
   // 1 to 9 pick on the newest open card's current question, Enter takes its
@@ -1334,6 +1368,7 @@ export function ChatView({
                   onPick={pickOn}
                   onField={(r, w) => setEntry(r.key, entryFor(r.n, r.kind, r.picks, w))}
                   onSend={sendAnswers}
+                  onDecide={decideAll}
                   onClear={() => liveKeys.forEach((k) => setEntry(k, null))}
                 />
               )}
@@ -1408,6 +1443,7 @@ export function ChatView({
               onWords={setMenuWords}
               onPick={(_r, p) => setMenuPicks(p)}
               onSend={() => answerQuestion(menuWords, false)}
+              onDecide={menu.free != null ? decideMenu : undefined}
               onCancel={canCancel(menu) ? dismiss : undefined}
               onClear={clearCard}
               sending={menuBusy || sending}
@@ -1421,7 +1457,7 @@ export function ChatView({
               {arrange(shownOptions(menu)).map((o) => (
                 <button
                   key={o.n}
-                  className={'chip' + (o.primary ? ' primary' : '') + (o.current ? ' current' : '')}
+                  className={'btn' + (o.primary ? ' dark' : '')}
                   aria-current={o.current ? 'true' : undefined}
                   disabled={menuBusy}
                   onClick={() => choose(o.n)}
@@ -1431,7 +1467,7 @@ export function ChatView({
                 </button>
               ))}
               {canCancel(menu) && (
-                <button className="menu-cancel" onClick={dismiss} title="Esc">
+                <button className="btn quiet" onClick={dismiss} title="Esc">
                   Cancel
                 </button>
               )}
@@ -1450,11 +1486,11 @@ export function ChatView({
             )}
             <div className="ended-line">
               {box.ended?.start && (
-                <button className="text-btn" onClick={resume} disabled={endBusy}>
+                <button className="btn dark" onClick={resume} disabled={endBusy}>
                   {typed ? 'Resume and send' : 'Resume'}
                 </button>
               )}
-              <button className="text-btn" onClick={closeEnded} disabled={endBusy}>
+              <button className="btn" onClick={closeEnded} disabled={endBusy}>
                 Remove
               </button>
             </div>
@@ -1465,7 +1501,7 @@ export function ChatView({
           <div className="ask rise">
             <div className="say">Didn't start. Claude did not come up in this window.</div>
             <div className="choices">
-              <button className="chip primary" onClick={retry} disabled={retrying}>
+              <button className="btn dark" onClick={retry} disabled={retrying}>
                 {retrying ? 'Starting…' : 'Retry'}
               </button>
             </div>

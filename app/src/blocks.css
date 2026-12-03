@@ -74,6 +74,15 @@
 .bk-tick:disabled {
   cursor: default;
 }
+/* The app types this step for him: a spinner until it did. */
+.bk-tick.wait {
+  border-color: transparent;
+  color: var(--t2);
+}
+.bk-tick.wait svg {
+  width: 16px;
+  height: 16px;
+}
 .bk-step {
   flex: 1;
   min-width: 0;

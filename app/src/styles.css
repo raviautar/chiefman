@@ -676,7 +676,8 @@ svg {
   opacity: 0.4;
 }
 
-/* Plain English, Explain and Drill down: grey chips in the message box. */
+/* Plain English, Explain and Drill down: grey chips in the message box, of
+   the one button family (.btn below). */
 .skills {
   position: relative;
   flex-shrink: 0;
@@ -686,32 +687,7 @@ svg {
   -webkit-app-region: no-drag;
 }
 .skill-btn {
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-full);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
-  font-weight: var(--bold);
   white-space: nowrap;
-  cursor: pointer;
-  color: var(--ink);
-  background: var(--fill);
-}
-.skill-btn:hover {
-  background: var(--fill-2);
-}
-.skill-btn.on {
-  background: var(--ink);
-  color: var(--white);
-}
-.skill-btn:active {
-  transform: scale(0.96);
-}
-.skill-btn:disabled {
-  opacity: 0.4;
 }
 .skill-btn.count {
   margin-left: -4px;
@@ -748,41 +724,108 @@ svg {
   box-shadow: var(--shadow);
 }
 
-/* A plain button with a thin line; .dark is the main one. */
-.btn {
-  height: 32px;
-  padding: 0 16px;
-  border-radius: var(--r-control);
-  border: 1px solid var(--line);
-  background: var(--white);
-  font: inherit;
+/* The one button family, shaped as the message box's chips: a 28px pill in
+   plain grey, no line. The main one (.dark; .main is the app's panel) and
+   a picked choice (.on) are dark, in the weight of the text they answer.
+   Quiet is grey words alone, for handing an ask back. The skill chips and
+   the model's words in the message box are of it too. */
+.btn,
+.skill-btn,
+.tool-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--fill);
   color: var(--ink);
+  font: inherit;
+  font-size: var(--body);
+  font-weight: var(--regular);
+  line-height: 18px;
+  text-align: left;
   cursor: pointer;
 }
-.btn:hover:not(:disabled) {
-  background: var(--fill);
+.btn:hover:not(:disabled),
+.skill-btn:hover:not(:disabled) {
+  background: var(--fill-2);
 }
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled),
+.skill-btn:active:not(:disabled),
+.tool-pill:active:not(:disabled) {
   background: var(--fill-2);
   transform: scale(0.97);
 }
-.btn.dark {
-  border-color: var(--ink);
+.btn.dark,
+.btn.on,
+.skill-btn.on,
+.tool-pill.mode.plan {
   background: var(--ink);
   color: var(--white);
-  font-weight: var(--bold);
 }
-.btn.dark:hover:not(:disabled) {
+.btn.dark:hover:not(:disabled),
+.btn.on:hover:not(:disabled),
+.skill-btn.on:hover:not(:disabled),
+.tool-pill.mode.plan:hover:not(:disabled) {
   background: var(--ink-hover);
+  color: var(--white);
 }
-.btn.dark:active:not(:disabled) {
+.btn.dark:active:not(:disabled),
+.btn.on:active:not(:disabled) {
   background: var(--ink);
+}
+.btn.quiet,
+.tool-pill {
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--t2);
+}
+.btn.quiet:hover:not(:disabled),
+.tool-pill:hover:not(:disabled),
+.tool-pill.open {
+  background: var(--fill);
+  color: var(--ink);
 }
 .btn.ending {
   color: var(--failed);
 }
-.btn:disabled {
+.btn:disabled,
+.skill-btn:disabled,
+.tool-pill:disabled {
   opacity: 0.4;
+}
+/* A button's number key: a small cap at its corner while its row is
+   hovered or the keyboard is in it. */
+.btn-key {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--t2);
+  font-family: var(--sans);
+  font-size: var(--small);
+  font-weight: var(--regular);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--quick) ease;
+}
+.keys:hover .btn-key,
+.keys:has(:focus-visible) .btn-key {
+  opacity: 1;
 }
 
 /* Words that act: underlined, quiet. */
@@ -876,9 +919,10 @@ svg {
   border-color: inherit;
 }
 
+/* Wide enough for a reply of about 100 characters a line. */
 .chat-col {
   width: 100%;
-  max-width: 640px;
+  max-width: 784px;
   margin: auto auto 0;
   display: flex;
   flex-direction: column;
@@ -911,10 +955,11 @@ svg {
   max-width: 340px;
 }
 
-/* His messages: black, white words, on the right. */
+/* His messages: black, white words, on the right; they widen with the
+   box's replies. */
 .you {
   align-self: flex-end;
-  max-width: 74%;
+  max-width: 80%;
   box-sizing: border-box;
   padding: 9px 14px;
   border-radius: var(--r-card);
@@ -941,11 +986,12 @@ svg {
   color: var(--white);
 }
 
-/* The box's replies: light grey on the left, about 70 characters a line
-   whatever the window's width. */
+/* The box's replies: light grey on the left, about 100 characters a line,
+   never wider than the column allows. Short links and hidden marks keep
+   long lines easy to read. */
 .say {
   align-self: flex-start;
-  max-width: min(92%, calc(31.5em + 32px));
+  max-width: min(92%, calc(46em + 32px));
   box-sizing: border-box;
   padding: 10px 16px;
   border-radius: var(--r-card);
@@ -1056,7 +1102,7 @@ svg {
   gap: 8px;
   width: fit-content;
   min-width: 0;
-  max-width: min(92%, calc(31.5em + 32px));
+  max-width: min(92%, calc(46em + 32px));
   font-size: var(--talk);
 }
 .reply-group > .say {
@@ -1100,7 +1146,7 @@ svg {
 
 .pending {
   align-self: flex-end;
-  max-width: 74%;
+  max-width: 80%;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1362,6 +1408,25 @@ svg {
 .md code.md-file {
   cursor: default;
 }
+/* One of his boxes, named in a reply as code or in bold: underlined under
+   the pointer, and a click opens it. */
+.md .md-box {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2.5px;
+  transition: text-decoration-color var(--quick) ease;
+}
+.md .md-box:hover {
+  text-decoration-color: currentColor;
+}
+.md .md-box:active {
+  opacity: 0.7;
+}
+.md .md-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 
 /* A code block: white on the grey bubble, no wrap, scrolls sideways. */
 .md-code {
@@ -1596,61 +1661,25 @@ svg {
 .q-q .md p {
   margin: 0;
 }
+/* Choices are buttons of the one family (.btn): picked ones dark. */
 .q-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.q-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-full);
-  background: var(--white);
-  color: var(--ink);
-  font: inherit;
-  line-height: 18px;
-  text-align: left;
-  cursor: pointer;
-}
-.q-chip:hover:not(:disabled) {
-  background: var(--fill);
-}
-.q-chip:active:not(:disabled) {
-  background: var(--fill-2);
-  transform: scale(0.97);
-}
-.q-chip:disabled {
-  opacity: 0.4;
-}
 .q-chip.check {
   padding-left: 6px;
 }
-/* The recommended choice is lit; Enter takes it. */
-.q-chip.rec {
-  border-color: var(--accent);
+/* The recommended choice, not picked: its words lit; Enter takes it. */
+.q-chip.rec:not(.on) {
   color: var(--accent);
-}
-.q-chip.on,
-.q-chip.on.rec {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--white);
-}
-.q-chip.on:hover:not(:disabled) {
-  border-color: var(--ink-hover);
-  background: var(--ink-hover);
 }
 .q-box {
   width: 16px;
   height: 16px;
   box-sizing: border-box;
   border: 1.5px solid var(--t3);
+  background: var(--white);
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
@@ -1721,7 +1750,7 @@ svg {
   white-space: nowrap;
 }
 
-/* Claude's other menus (permissions, the model list): a chip each, the
+/* Claude's other menus (permissions, the model list): a button each, the
    safe one dark, Cancel quiet and last. */
 .ask {
   align-self: flex-start;
@@ -1729,7 +1758,7 @@ svg {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  max-width: min(92%, calc(31.5em + 32px));
+  max-width: min(92%, calc(46em + 32px));
 }
 .ask > .say {
   white-space: pre-line;
@@ -1739,76 +1768,19 @@ svg {
   flex-wrap: wrap;
   gap: 6px;
 }
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-full);
-  background: var(--white);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--body);
-  line-height: 18px;
-  text-align: left;
-  cursor: pointer;
-}
-.chip:hover:not(:disabled) {
-  background: var(--fill);
-}
-.chip:active:not(:disabled) {
-  background: var(--fill-2);
-  transform: scale(0.97);
-}
-.chip:disabled {
-  opacity: 0.4;
-}
-.chip.primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--white);
-}
-.chip.primary:hover:not(:disabled) {
-  border-color: var(--ink-hover);
-  background: var(--ink-hover);
-}
-.chip.current {
-  border-color: var(--ink);
-}
 .opt-note {
   margin-left: 4px;
   color: var(--t3);
 }
-.chip.primary .opt-note {
+.btn.dark .opt-note {
   color: var(--on-ink-2);
 }
-.menu-cancel {
-  padding: 4px 6px;
-  border: 0;
-  border-radius: var(--r-control);
-  background: transparent;
-  font: inherit;
-  font-size: var(--body);
-  color: var(--t2);
-  cursor: pointer;
-}
-.menu-cancel:hover {
-  background: var(--fill);
-  color: var(--ink);
-}
-.menu-cancel:active {
-  background: var(--fill-2);
-}
 
-/* A box that ended: two text buttons; its row in the list says it ended. */
+/* A box that ended: Resume and Remove; its row in the list says it ended. */
 .ended-line {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
+  align-items: center;
+  gap: 6px;
   font-size: var(--body);
   color: var(--t2);
 }
@@ -1838,7 +1810,7 @@ svg {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 640px;
+  max-width: 784px;
   box-sizing: border-box;
   border-radius: var(--r-card);
   background: var(--white);
@@ -1906,36 +1878,10 @@ svg {
   padding: 4px 8px;
 }
 
-/* The model and effort (and an unusual mode): quiet words at the right. */
+/* The model and effort (and an unusual mode): quiet words at the right, of
+   the one button family. */
 .tool-pill {
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-full);
-  display: flex;
-  align-items: center;
-  background: transparent;
-  font: inherit;
-  font-size: var(--small);
-  color: var(--t2);
   white-space: nowrap;
-  cursor: pointer;
-}
-.tool-pill:hover:not(:disabled),
-.tool-pill.open {
-  background: var(--fill);
-  color: var(--ink);
-}
-.tool-pill:active:not(:disabled) {
-  background: var(--fill-2);
-}
-.tool-pill:disabled {
-  opacity: 0.4;
-}
-.tool-pill.mode.plan {
-  background: var(--ink);
-  color: var(--white);
-  font-weight: var(--bold);
 }
 .model-wrap {
   position: relative;
@@ -2030,7 +1976,7 @@ svg {
 
 /* The lists above the field: an earlier message, a search, a file. */
 .pop-list {
-  width: min(640px, 100%);
+  width: min(784px, 100%);
   box-sizing: border-box;
   margin-bottom: 8px;
   display: flex;
@@ -2129,6 +2075,19 @@ svg {
 .quote-btn:active {
   background: var(--fill-2);
   transform: scale(0.94);
+}
+/* Reply to a whole reply: a small button just outside its right edge, at
+   its top, while the pointer is on the reply or the keyboard on the button. */
+.say-reply {
+  position: absolute;
+  z-index: 11;
+  opacity: 0;
+  pointer-events: none;
+}
+.say-reply.on,
+.say-reply:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 .quote-bubble {
   position: absolute;

@@ -121,6 +121,15 @@ export function recommendedPick(r: QRow | undefined): string[] | null {
   return c ? [c.label] : null;
 }
 
+// You decide on a card: what he answered himself goes as it is; every other
+// open question goes back to the box as "n. you decide", and the tail says
+// what that means.
+export const DECIDE_TAIL = 'You decide: your recommended choice, else your best call. Then go on.';
+export function decided(rows: QRow[]) {
+  const list = rows.filter((r) => r.done == null).map((r) => ({ n: r.n, text: (given(r) && answerText(r.kind, r.picks, r.words)) || 'you decide' }));
+  return { list, tail: list.some((a) => a.text === 'you decide') ? DECIDE_TAIL : '' };
+}
+
 // One click answers once: a new card ignores clicks for its first 250 ms, so
 // the second half of a double click that sent the last one cannot answer it.
 const WAKE = 250;
@@ -129,6 +138,7 @@ function Row({
   r,
   live,
   now,
+  keys,
   onPick,
   onField,
   onEnter,
@@ -136,6 +146,8 @@ function Row({
   r: QRow;
   live: boolean;
   now: boolean;
+  // The keys 1 to 9 pick here: each choice shows its number on hover.
+  keys: boolean;
   onPick: (picks: string[]) => void;
   onField: (text: string) => void;
   onEnter: () => void;
@@ -159,7 +171,7 @@ function Row({
         {!live ? (
           gave && <span className={'q-ans' + (r.done === 'skipped' ? ' skipped' : '')}>{gave}</span>
         ) : choices.length ? (
-          <span className="q-chips" role="group" aria-label={`Answers to ${r.n}`}>
+          <span className={'q-chips' + (keys ? ' keys' : '')} role="group" aria-label={`Answers to ${r.n}`}>
             {choices.map((c, i) => {
               const on = r.picks.includes(c.label);
               const next = r.kind === 'any' ? (on ? r.picks.filter((p) => p !== c.label) : [...r.picks, c.label]) : on ? [] : [c.label];
@@ -167,15 +179,16 @@ function Row({
                 <button
                   key={c.label}
                   type="button"
-                  className={'q-chip' + (on ? ' on' : '') + (c.recommended ? ' rec' : '') + (r.kind === 'any' ? ' check' : '')}
+                  className={'btn q-chip' + (on ? ' on' : '') + (c.recommended ? ' rec' : '') + (r.kind === 'any' ? ' check' : '')}
                   aria-pressed={on}
-                  title={(c.recommended ? 'Recommended · ' : '') + `Key ${i + 1}`}
+                  title={c.recommended ? 'Recommended' : undefined}
                   onMouseEnter={() => setHover(c.label)}
                   onMouseLeave={() => setHover(null)}
                   onClick={(e) => e.detail < 2 && onPick(next)}
                 >
                   {r.kind === 'any' && <span className="q-box">{on && <Check />}</span>}
                   {r.kind === 'yesno' ? shown(c.label) : c.label}
+                  {keys && i < 9 && <kbd className="btn-key">{i + 1}</kbd>}
                 </button>
               );
             })}
@@ -215,6 +228,7 @@ export function QuestionCard({
   onPick,
   onField,
   onSend,
+  onDecide,
   onCancel,
   onClear,
   sending,
@@ -229,6 +243,8 @@ export function QuestionCard({
   onPick?: (r: QRow, picks: string[]) => void;
   onField?: (r: QRow, text: string) => void;
   onSend?: () => void;
+  // You decide: the box takes its own call on each open question.
+  onDecide?: () => void;
   onCancel?: () => void;
   onClear?: () => void;
   sending?: boolean;
@@ -276,6 +292,7 @@ export function QuestionCard({
           r={r}
           live={on}
           now={!!cur && r === cur && rows.length > 1}
+          keys={!!cur && r === cur}
           onPick={(p) => awake() && onPick?.(r, p)}
           onField={(t) => onField?.(r, t)}
           onEnter={send}
@@ -328,8 +345,9 @@ export function QuestionCard({
     );
 
   const buttons: CardButton[] = [];
-  if (on && words != null && onWords) buttons.push({ label: 'In your words', quiet: true, left: true, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
-  if (on && onCancel) buttons.push({ label: 'Cancel', quiet: true, onClick: onCancel, title: 'Esc' });
+  if (on && onDecide) buttons.push({ label: 'You decide', quiet: true, left: true, onClick: () => !sending && awake() && onDecide(), disabled: sending, title: 'It takes its recommended choice, else its own best call, and goes on' });
+  if (on && words != null && onWords) buttons.push({ label: 'In your words', left: !onDecide, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
+  if (on && onCancel) buttons.push({ label: 'Cancel', onClick: onCancel, title: 'Esc' });
   if (on && onSend) buttons.push({ label: 'Send', main: true, onClick: send, disabled: !ready || sending, title: 'Enter' });
   return (
     <div className="qcard-wrap" onKeyDown={key}>

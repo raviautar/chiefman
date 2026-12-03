@@ -2,8 +2,7 @@
 
 .wcard,
 .wcard-line,
-.wcard-only,
-.wcard-btn {
+.wcard-only {
   /* The Mono values, named at the top of styles.css. */
   --wcard-line: var(--line);
   --wcard-ink: var(--ink);
@@ -145,74 +144,24 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   padding: 0 12px 12px;
 }
 .wcard-head.still + .wcard-buttons {
   padding-top: 2px;
 }
-/* Buttons only: the row alone, under a reply. */
+/* Buttons only: the row alone, close under what it answers, on its left
+   edge. */
 .wcard-only {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  margin-top: -4px;
 }
 
-.wcard-btn {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--r-control);
-  border: 1px solid var(--wcard-line);
-  background: var(--white);
-  color: var(--wcard-ink);
-  font: inherit;
-  font-size: var(--body);
-  font-weight: var(--bold);
-  cursor: pointer;
-}
-.wcard-btn:hover:not(:disabled) {
-  background: var(--wcard-hover);
-}
-.wcard-btn:active:not(:disabled) {
-  background: var(--fill-2);
-  transform: scale(0.98);
-}
-.wcard-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.wcard-btn.wcard-main {
-  background: var(--wcard-ink);
-  border-color: var(--wcard-ink);
-  color: var(--white);
-}
-.wcard-btn.wcard-main:hover:not(:disabled) {
-  background: var(--ink-hover);
-}
-.wcard-btn.wcard-main:active:not(:disabled) {
-  background: var(--wcard-ink);
-}
-/* Quiet: grey words, a frame only under the pointer. */
-.wcard-btn.wcard-quiet {
-  padding: 0 6px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--wcard-grey);
-}
-.wcard-btn.wcard-quiet:hover:not(:disabled) {
-  background: var(--wcard-hover);
-  color: var(--wcard-ink);
-}
-.wcard-btn.wcard-quiet:active:not(:disabled) {
-  background: var(--fill-2);
-}
-.wcard-btn.wcard-left {
+.wcard-left {
   margin-right: auto;
-}
-.wcard-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 /* A finished card: one grey line in place. */

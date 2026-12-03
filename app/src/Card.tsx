@@ -8,14 +8,16 @@ export type Tone = 'failed' | 'passed' | 'asks' | 'working' | 'waiting';
 export interface CardButton {
   label: string;
   onClick: () => void;
-  // The one main button is black.
+  // The one main button is dark.
   main?: boolean;
-  // Quiet: grey words, no frame, for a choice he needs only sometimes.
+  // Quiet: grey words, no fill, for handing the ask back.
   quiet?: boolean;
   // At the row's left edge, apart from the others.
   left?: boolean;
   disabled?: boolean;
   title?: string;
+  // Its number key, shown while the row is hovered.
+  k?: string;
 }
 
 // The fold arrow: the app's 16px "right" mark, turned down when open.
@@ -23,18 +25,20 @@ export function Fold({ open }: { open: boolean }) {
   return <Icon name="right" className={'wcard-fold' + (open ? ' open' : '')} />;
 }
 
-// One button as every card draws it.
+// One button of the app's one family (styles.css, .btn).
 export function CardBtn({ b }: { b: CardButton }) {
   return (
-    <button type="button" className={'wcard-btn' + (b.main ? ' wcard-main' : '') + (b.quiet ? ' wcard-quiet' : '') + (b.left ? ' wcard-left' : '')} disabled={b.disabled} title={b.title} onClick={b.onClick}>
+    <button type="button" className={'btn' + (b.main ? ' dark' : '') + (b.quiet ? ' quiet' : '') + (b.left ? ' wcard-left' : '')} disabled={b.disabled} title={b.title} onClick={b.onClick}>
       {b.label}
+      {b.k && <kbd className="btn-key">{b.k}</kbd>}
     </button>
   );
 }
 
 function Buttons({ list, only, hint }: { list: CardButton[]; only?: boolean; hint?: string }) {
+  const keys = list.some((b) => b.k);
   return (
-    <div className={only ? 'wcard-only' : 'wcard-buttons'} title={hint}>
+    <div className={(only ? 'wcard-only' : 'wcard-buttons') + (keys ? ' keys' : '')} title={hint}>
       {list.map((b) => (
         <CardBtn key={b.label} b={b} />
       ))}
@@ -45,9 +49,10 @@ function Buttons({ list, only, hint }: { list: CardButton[]; only?: boolean; hin
 // One card for every widget: white, a thin line, 12px corners. A title row
 // (a 16px icon, the title, a state word on the right), a body that folds and
 // unfolds on a click of that row, and an optional row of buttons with the
-// main one in black. A finished card (done) is one grey line in place: a
+// main one dark. A finished card (done) is one grey line in place: a
 // click opens it, and its title row folds it back to the line.
-// Its other forms: buttons only (no title: the row of buttons alone), fixed
+// Its other forms: buttons only (no title: the row of buttons alone, close
+// under what it answers, on its left edge), fixed
 // (always open, its title row does not fold it), floating (a shadow, for a
 // card over the window), and a finished line of several lines (lines).
 export function Card({

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Drill, DrillItem } from './api';
 import { Icon } from './icons';
 import { arrange } from './Chat';
-import { answerText, Bundle, choiceOf, entryFor, given, QRow, QuestionCard, type Kind } from './Answers';
+import { answerText, Bundle, choiceOf, decided, entryFor, given, QRow, QuestionCard, type Kind } from './Answers';
 
 // An item as a card row. One with its own widget (ask) keeps it; the words
 // the chief offers ("merge it", "wait") are choices to pick one; an item
@@ -81,6 +81,22 @@ export function DrillPanel({
     });
   }
 
+  // You decide: his own answers go, every other item back to the chief.
+  async function decide() {
+    if (!open.length || sending) return;
+    const { list, tail } = decided(open);
+    setSending(true);
+    const ok = await onSend(list, [words.trim(), tail].filter(Boolean).join('\n') || undefined);
+    setSending(false);
+    if (!ok) return;
+    setWords('');
+    setBundle((b) => {
+      const next = { ...b };
+      for (const a of list) delete next[keyOf(a.n)];
+      return next;
+    });
+  }
+
   const setEntry = (r: QRow, picks: string[], text: string) =>
     setBundle((b) => {
       const next = { ...b };
@@ -109,6 +125,7 @@ export function DrillPanel({
           onPick={(r, p) => setEntry(r, p, r.words)}
           onField={(r, t) => setEntry(r, r.picks, t)}
           onSend={send}
+          onDecide={decide}
           onClear={() => {
             setWords('');
             setBundle({});

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { api, Widget } from './api';
 import { Card, type CardButton } from './Card';
-import { Markdown, shortUrl } from './Markdown';
-import { Check, Icon } from './icons';
+import { BoxLinks, Markdown, shortUrl } from './Markdown';
+import { Check, Icon, Spinner } from './icons';
 import { waitingOn } from './plain';
+import { typeFor, typingOf, useTyping, type Job } from './Typer';
 import './blocks.css';
 
 // The cards a box's blocks make under its reply (electron/blocks.js reads
@@ -89,8 +90,13 @@ interface Common {
 const enter = (keys: unknown) => (keys ? 'Enter' : undefined);
 const away = (keys: unknown) => (keys ? 'Esc puts it away' : undefined);
 
+// What each card's quiet hand-back sends: the box takes its own call.
+export const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
+const FOR_ME = 'or find a way that does not need me.';
+
 // Up to four buttons under the reply, the first the main one; a click sends
-// its words. Once he answered, his own message says it: the row goes.
+// its words. You decide hands the pick back. Once he answered, his own
+// message says it: the row goes.
 function Actions({ buttons, hint, live, keys, onDismiss, onSend }: Common & { buttons: string[]; hint?: string; onSend: (t: string) => Promise<boolean> }) {
   const { busy, go } = useSend(onSend);
   useKeys(keys, {
@@ -103,7 +109,16 @@ function Actions({ buttons, hint, live, keys, onDismiss, onSend }: Common & { bu
     dismiss: onDismiss,
   });
   if (!live) return null;
-  return <Card hint={hint} buttons={buttons.map((b, i) => ({ label: b, main: i === 0, disabled: busy, title: keys ? (i === 0 ? 'Enter' : String(i + 1)) : undefined, onClick: () => go(b) }))} />;
+  const list: CardButton[] = buttons.map((b, i) => ({
+    label: b,
+    main: i === 0,
+    disabled: busy,
+    title: keys && i === 0 ? 'Enter' : undefined,
+    k: keys ? String(i + 1) : undefined,
+    onClick: () => go(b),
+  }));
+  list.push({ label: 'You decide', quiet: true, disabled: busy, title: 'Let it pick and go on', onClick: () => go(YOU_DECIDE) });
+  return <Card hint={hint} buttons={list} />;
 }
 
 const WHERE: Record<string, string> = { slack: 'Slack', ticket: 'Ticket', pr: 'Pull request', email: 'Email', mail: 'Email', jira: 'Jira', github: 'GitHub', notion: 'Notion', linear: 'Linear', confluence: 'Confluence' };
@@ -141,11 +156,42 @@ function Draft({ where, text, live, keys, onDismiss, onQuote }: Common & { where
   );
 }
 
-// Steps only he can do: a checklist; Done says which he left.
-function Turn({ steps, live, keys, onDismiss, onSend }: Common & { steps: { text: string; url?: string }[]; onSend: (t: string) => Promise<boolean> }) {
+// "step 2", "steps 1 and 3".
+function stepsWord(ns: number[]) {
+  return ns.length === 1 ? `step ${ns[0]}` : `steps ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
+}
+
+// What Do it for me sends once the app typed its steps: what it typed, what
+// it could not, and the steps the box does itself or finds a way around.
+function forMeText(n: number, ticked: number[], jobs: { n: number; job: Job }[], left: number[]) {
+  const typed = jobs.filter((x) => x.job.state === 'typed');
+  const failed = jobs.filter((x) => x.job.state !== 'typed');
+  const back = [...left, ...failed.map((x) => x.n)].sort((a, b) => a - b);
+  const out: string[] = [];
+  if (ticked.length) out.push(`${stepsWord(ticked).replace(/^s/, 'S')} ${ticked.length === 1 ? 'is' : 'are'} done.`);
+  if (typed.length) out.push(`${back.length ? '' : 'done: '}chiefman typed ${typed.map((x) => `${x.job.text} in ${x.job.box}`).join(' and ')}.`);
+  for (const x of failed) out.push(`chiefman could not type ${x.job.text} in ${x.job.box}: ${x.job.why || 'it did not go'}.`);
+  if (back.length) out.push(`Do it for me: do ${back.length === n ? (n === 1 ? 'this step' : 'these steps') : stepsWord(back)} yourself, ${FOR_ME}`);
+  return out.join(' ');
+}
+
+// Steps only he can do: a checklist; Done says which he left. Do it for me
+// hands them back: a step that is a command or words for one of his boxes
+// the app types there itself and ticks; the rest the box does or finds a
+// way around.
+function Turn({ id, steps, live, keys, onDismiss, onSend }: Common & { id: string; steps: { text: string; url?: string }[]; onSend: (t: string) => Promise<boolean> }) {
   const [on, setOn] = useState<Set<number>>(() => new Set());
   const { busy, go } = useSend(onSend);
+  const links = useContext(BoxLinks);
+  const job = useTyping();
+  const keyOf = (i: number) => `${id}:${i}`;
+  const typed = (i: number) => job(keyOf(i))?.state === 'typed';
+  const ticked = (i: number) => on.has(i) || typed(i);
+  const pending = steps.map((_s, i) => job(keyOf(i))).find((j) => j && (j.state === 'waiting' || j.state === 'typing'));
+  const doing = busy || !!pending;
   const toggle = (i: number) =>
+    !typed(i) &&
+    !waits(i) &&
     setOn((s) => {
       const next = new Set(s);
       if (next.has(i)) next.delete(i);
@@ -154,8 +200,29 @@ function Turn({ steps, live, keys, onDismiss, onSend }: Common & { steps: { text
     });
   // Nothing ticked reads as all done; a step left unticked is named.
   const done = () => {
-    const not = steps.map((_s, i) => i + 1).filter((n) => !on.has(n - 1));
-    go(on.size && not.length ? `done, not ${not.join(', ')}` : 'done');
+    if (doing) return;
+    const not = steps.map((_s, i) => i + 1).filter((n) => !ticked(n - 1));
+    const any = steps.some((_s, i) => ticked(i));
+    go(any && not.length ? `done, not ${not.join(', ')}` : 'done');
+  };
+  // A step with a link is for a browser: never typed.
+  const typingFor = (i: number) => (steps[i].url ? null : typingOf(steps[i].text, links?.boxes ?? [], links?.here));
+  async function forMe() {
+    if (doing) return;
+    const boxes = links?.boxes ?? [];
+    const open = steps.map((_s, i) => i).filter((i) => !ticked(i));
+    const plan = open.map((i) => ({ i, t: typingFor(i) }));
+    const mine = steps.map((_s, i) => i + 1).filter((n) => on.has(n - 1));
+    const left = plan.filter((p) => !p.t).map((p) => p.i + 1);
+    const app = plan.filter((p) => p.t);
+    if (!app.length) return go(forMeText(steps.length, mine, [], left));
+    const got = await Promise.all(app.map((p) => typeFor(keyOf(p.i), p.t!, boxes).then((j) => ({ n: p.i + 1, job: j }))));
+    // Sent from here even when the card has gone: the box waits for it.
+    await onSend(forMeText(steps.length, mine, got, left));
+  }
+  const waits = (i: number) => {
+    const j = job(keyOf(i));
+    return !!j && (j.state === 'waiting' || j.state === 'typing');
   };
   useKeys(keys, {
     pick: (n) => {
@@ -167,26 +234,43 @@ function Turn({ steps, live, keys, onDismiss, onSend }: Common & { steps: { text
     dismiss: onDismiss,
   });
   const n = steps.length;
+  const count = steps.filter((_s, i) => ticked(i)).length;
   return (
     <Card
       icon={HAND}
       title="Your turn"
-      state={live ? (on.size ? `${on.size} of ${n}` : n === 1 ? '1 step' : `${n} steps`) : undefined}
+      state={live ? (pending ? `Waits for ${pending.box}` : count ? `${count} of ${n}` : n === 1 ? '1 step' : `${n} steps`) : undefined}
       tone={live ? 'asks' : undefined}
       done={!live}
       line={`Your turn · ${n === 1 ? '1 step' : `${n} steps`}`}
       hint={away(keys)}
-      buttons={live ? [{ label: 'Done', main: true, onClick: done, disabled: busy, title: enter(keys) }] : undefined}
+      buttons={
+        live
+          ? [
+              { label: 'Do it for me', quiet: true, left: true, onClick: () => void forMe(), disabled: doing, title: 'It does these itself, or finds a way without you' },
+              { label: 'Done', main: true, onClick: done, disabled: doing, title: enter(keys) },
+            ]
+          : undefined
+      }
     >
       <ol className="bk-steps">
         {steps.map((s, i) => (
           <li
             key={i}
-            className={on.has(i) ? 'on' : undefined}
+            className={ticked(i) ? 'on' : undefined}
             onClick={(e) => live && !(e.target as Element).closest('a, button, .md-file') && toggle(i)}
           >
-            <button type="button" role="checkbox" aria-checked={on.has(i)} aria-label={`Step ${i + 1}`} className="bk-tick" disabled={!live} title={keys ? String(i + 1) : undefined} onClick={() => toggle(i)}>
-              {on.has(i) && <Check />}
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={ticked(i)}
+              aria-label={`Step ${i + 1}`}
+              className={'bk-tick' + (waits(i) ? ' wait' : '')}
+              disabled={!live || typed(i) || waits(i)}
+              title={waits(i) ? `chiefman types this in ${job(keyOf(i))!.box} once it is idle` : keys ? String(i + 1) : undefined}
+              onClick={() => toggle(i)}
+            >
+              {ticked(i) ? <Check /> : waits(i) ? <Spinner /> : null}
             </button>
             <span className="bk-step">
               <Markdown text={s.text} fold={false} />
@@ -328,7 +412,7 @@ export function Cards({
         };
         if (c.kind === 'actions') return <Actions key={i} {...common} buttons={c.buttons} hint={c.hint} onSend={onSend} />;
         if (c.kind === 'draft') return <Draft key={i} {...common} where={c.where} text={c.text} onQuote={onQuote} />;
-        if (c.kind === 'turn') return <Turn key={i} {...common} steps={c.steps} onSend={onSend} />;
+        if (c.kind === 'turn') return <Turn key={i} {...common} id={`${id}:${i}`} steps={c.steps} onSend={onSend} />;
         if (c.kind === 'result') return <Result key={i} {...common} {...c} />;
         return <Waiting key={i} {...common} {...c} since={since} onSend={onSend} />;
       })}
