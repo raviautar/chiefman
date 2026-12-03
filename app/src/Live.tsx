@@ -1,23 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, type Box, type LiveItem, type LiveSum, type Todo } from './api';
 import { Card } from './Card';
 import { Markdown } from './Markdown';
-import { AgentIcon, Check, RunsIcon, ShellIcon, StateDot, STATE_WORD, stateClass, StepIcon, TodoIcon, WatchIcon } from './icons';
+import { AgentIcon, Check, KindIcon, Ring, ShellIcon, STATE_WORD, stateClass, StepIcon, WatchIcon } from './icons';
 import { meterOf } from './Actions';
 import { waitingOn } from './plain';
 import './live.css';
-
-// Re-renders every `ms`, for the minutes on screen; never with 0.
-export function useNow(ms: number) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!ms) return;
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
 
 // The agents each box started that still run, by pane: the id of the call
 // that started each and since when, and the box's state. The turn whose
@@ -48,6 +36,61 @@ export function mins(since: number, now = Date.now()) {
   const m = Math.floor((now - since) / 60000);
   if (!(m >= 1)) return '';
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+// Re-renders the moment another whole minute has passed since `since`.
+function useMinute(since: number) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const wait = 60000 - ((Date.now() - since) % 60000) + 30;
+      t = setTimeout(() => {
+        setNow(Date.now());
+        arm();
+      }, wait);
+    };
+    setNow(Date.now());
+    arm();
+    return () => clearTimeout(t);
+  }, [since]);
+  return now;
+}
+
+// Minutes since a time that tick over on the minute: "4m" becomes "5m" in
+// place with a quick hard hop (card.css), never on first show. pre goes
+// before it, only once there is a minute to show; under one it says `none`.
+// className wraps both in a span.
+export function Mins({
+  since,
+  pre = '',
+  none = '',
+  fmt = (ms: number) => mins(0, ms),
+  className,
+}: {
+  since: number;
+  pre?: string;
+  none?: string;
+  fmt?: (ms: number) => string;
+  className?: string;
+}) {
+  const now = useMinute(since);
+  const t = fmt(now - since) || none;
+  const was = useRef(t);
+  const hop = was.current !== t;
+  useEffect(() => {
+    was.current = t;
+  });
+  if (!t) return null;
+  const body = (
+    <>
+      {pre}
+      <span key={t} className={'tick-num' + (hop ? ' hop' : '')}>
+        {t}
+      </span>
+    </>
+  );
+  return className ? <span className={className}>{body}</span> : body;
 }
 
 const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '');
@@ -88,17 +131,18 @@ const KIND_ICON = { agent: <AgentIcon />, command: <ShellIcon />, watch: <WatchI
 
 // One thing that runs, or ran in this batch: its words, its minutes, a tick
 // once done; an agent's report folds under it, a command shows its last line.
-function RunRow({ it, now }: { it: LiveItem; now: number }) {
+function RunRow({ it }: { it: LiveItem }) {
   const [open, setOpen] = useState(false);
   const ended = it.done != null;
   const bad = it.status === 'failed';
-  const time = ended ? mins(it.since, it.done!) || '<1m' : mins(it.since, now) || '<1m';
+  // A tick that came in while the list is open snaps in; older ones are there.
+  const [fresh] = useState(() => !ended);
   const head = (
     <>
       <span className="live-ic">{KIND_ICON[it.kind]}</span>
       <span className="live-say">{it.say}</span>
-      {ended && (bad ? <span className="live-bad">failed</span> : it.status === 'completed' ? <span className="live-tick" aria-label="done"><Check /></span> : <span className="live-kind">stopped</span>)}
-      <span className="live-time">{time}</span>
+      {ended && (bad ? <span className="live-bad">failed</span> : it.status === 'completed' ? <span className="live-tick" aria-label="done"><Check snap={fresh} /></span> : <span className="live-kind">stopped</span>)}
+      <span className="live-time">{ended ? mins(it.since, it.done!) || '<1m' : <Mins since={it.since} none="<1m" />}</span>
     </>
   );
   return (
@@ -120,13 +164,13 @@ function RunRow({ it, now }: { it: LiveItem; now: number }) {
   );
 }
 
-// "● 2 agents · 1 command running · 4m", one quiet line above the message
-// box while things run in the open box, its dot in the box's state colour,
-// the minutes live. A click opens each one.
+// "2 agents · 1 command running · 4m", one quiet line above the message
+// box while things run in the open box, after a tile in the box's state
+// colour that flickers while it works, the minutes live. A click opens each
+// one.
 function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state: Box['tab'] }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LiveItem[] | null>(null);
-  const now = useNow(open ? 5000 : 15000);
   const key = `${sum.agents}.${sum.commands}.${sum.watches}.${sum.since}`;
   useEffect(() => {
     if (!open) return;
@@ -143,7 +187,6 @@ function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state:
       clearInterval(t);
     };
   }, [open, paneId, key]);
-  const time = mins(sum.since, now);
   const what = runsText(sum);
   return (
     <Card
@@ -151,33 +194,40 @@ function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state:
       done
       open={open}
       onOpen={setOpen}
-      icon={<RunsIcon />}
+      icon={<KindIcon kind="runs" state={state} />}
       line={
         <span className="live-line">
-          <StateDot state={state} />
-          {what} running{time ? ` · ${time}` : ''}
+          {what} running
+          <Mins since={sum.since} pre=" · " />
         </span>
       }
       title={what}
-      state={open ? time : undefined}
+      state={open ? <Mins since={sum.since} /> : undefined}
       hint={open ? undefined : 'What runs now'}
     >
-      <div className="live-list">{items === null ? <div className="live-note">Loading…</div> : items.length ? items.map((it) => <RunRow key={it.id} it={it} now={now} />) : <div className="live-note">Nothing runs now.</div>}</div>
+      <div className="live-list">{items === null ? <div className="live-note">Loading…</div> : items.length ? items.map((it) => <RunRow key={it.id} it={it} />) : <div className="live-note">Nothing runs now.</div>}</div>
     </Card>
   );
 }
 
-// Claude Code's todo list: "3 of 7 · what it does now", opening to the list
-// with ticks.
+// Claude Code's todo list: "3 of 7 · what it does now" after a ring that
+// fills as steps get done, opening to the list with ticks; a tick done
+// since he last looked snaps in.
 function TodoCard({ todo }: { todo: Todo }) {
   const line = `${todo.done} of ${todo.total}${todo.now ? ` · ${todo.now}` : ''}`;
+  const seen = useRef<Set<string> | null>(null);
+  const isDone = (x: Todo['list'][number]) => x.s === 'completed';
+  useEffect(() => {
+    seen.current = new Set(todo.list.filter(isDone).map((x) => x.t));
+  });
+  const all = todo.total > 0 && todo.done >= todo.total;
   return (
-    <Card className="todo-card" done icon={<TodoIcon />} line={line} title={`${todo.done} of ${todo.total} done`} hint="Its todo list">
+    <Card className="todo-card" done icon={<Ring share={todo.total ? todo.done / todo.total : 0} className={all ? 'ring-done' : 'ring-todo'} />} line={line} title={`${todo.done} of ${todo.total} done`} hint="Its todo list">
       <ul className="todo-list">
         {todo.list.map((x, i) => (
           <li key={i} className={'todo-' + x.s}>
             <span className="todo-box" aria-hidden="true">
-              <StepIcon done={x.s === 'completed'} />
+              <StepIcon done={isDone(x)} snap={!!seen.current && !seen.current.has(x.t)} />
             </span>
             <span className="todo-t">{x.t}</span>
           </li>
@@ -219,6 +269,13 @@ function waitWords(box: Box, now: number) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+// How full a box's context is, as a ring before the meter's words; orange
+// from 80%, as the plan's bars.
+export function ContextRing({ box }: { box: Box }) {
+  if (box.context == null) return null;
+  return <Ring share={box.context} className={'ring-ctx' + (box.context >= 0.8 ? ' high' : '')} />;
+}
+
 // A sidebar row at a glance, on hover: its state in its colour, what it
 // asks or waits on, what its last turn did, what it cost and how full its
 // context is.
@@ -258,7 +315,12 @@ export function Peek({ box, top, left, hint }: { box: Box; top: number; left: nu
               {l.when && <span className="peek-ago">{l.when}</span>}
             </div>
           ))}
-          {meter && <div className="peek-meter">{meter}</div>}
+          {meter && (
+            <div className="peek-meter">
+              <ContextRing box={box} />
+              {meter}
+            </div>
+          )}
           {!lines.length && !meter && <div className="peek-line">Nothing yet.</div>}
         </div>
       </Card>

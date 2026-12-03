@@ -2,7 +2,7 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Item, type State, type StepDetail, type Turn, type TurnNow } from './api';
 import { Card, CardBtn, Fold } from './Card';
 import { Icon, StateDot } from './icons';
-import { mins, useAgentRuns, useNow } from './Live';
+import { Mins, useAgentRuns } from './Live';
 import { Markdown, Unfolded } from './Markdown';
 import './turn.css';
 
@@ -25,13 +25,13 @@ function Facts({ text, since, state }: { text: string; since?: number | null; st
     <>
       {parts.map((p, i) => {
         const live = since != null && /^\d+ agents?$/.test(p);
-        const time = live ? mins(since!) : '';
         return (
           <span key={i} className={/^(\d+ failed$|Failed: )/.test(p) ? 'turn-bad' : live ? 'turn-live' : undefined}>
             {i > 0 && ' · '}
             {live && <StateDot state={state || 'working'} />}
             {p}
-            {live && ` running${time ? ` · ${time}` : ''}`}
+            {live && ' running'}
+            {live && <Mins since={since!} pre=" · " />}
           </span>
         );
       })}
@@ -214,7 +214,6 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   const runs = box?.runs;
   const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
   const since = live.size ? Math.min(...[...live].map((id) => runs![id])) : null;
-  useNow(live.size ? 15000 : 0);
   return (
     <Card
       className="turn"
@@ -290,30 +289,16 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   );
 }
 
-// "2m", "1h 5m": how long the turn has run.
-function running(since: number | null) {
-  if (!since) return '';
-  const m = Math.floor((Date.now() - since) / 60000);
-  if (m < 1) return '';
-  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
 // What the box does right now, in plain words, quiet grey after a mark in
 // the box's state colour, and how long the turn has run ("Running the tests
-// · 2m"). Starting and coming back have a grey mark that flickers.
+// · 2m", the minutes ticking over). Starting and coming back have a grey
+// mark that flickers.
 export function NowLine({ text, since, state }: { text: string; since?: number | null; state?: State | null }) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!since) return;
-    const t = setInterval(() => tick((x) => x + 1), 15000);
-    return () => clearInterval(t);
-  }, [since]);
-  const time = running(since ?? null);
   return (
     <div className="now rise" role="status" aria-live="polite">
       {state ? <StateDot state={state} /> : <span className="dot flicker" aria-hidden="true" />}
       <span className="now-t">{text}</span>
-      {time && <span className="now-time">· {time}</span>}
+      {!!since && <Mins since={since} pre="· " className="now-time" />}
     </div>
   );
 }

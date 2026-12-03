@@ -10,7 +10,7 @@ import { TerminalView } from './Terminal';
 import { DrillPanel } from './Drill';
 import { inferName, lookFor, resumeName, ResumeList } from './NewBox';
 import { copyLink, RemoteButton } from './Remote';
-import { keepAgentRuns, Peek, runText, stateLine } from './Live';
+import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 import { BoxLinks } from './Markdown';
@@ -1274,6 +1274,7 @@ export function App() {
                 </button>
                 {meter && !more && (
                   <div className="meter-card" role="tooltip">
+                    <ContextRing box={box} />
                     {meter}
                   </div>
                 )}

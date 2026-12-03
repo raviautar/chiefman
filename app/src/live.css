@@ -4,12 +4,6 @@
 
 /* ---- above the message box: what runs, the todo list ---- */
 
-/* Its line starts with a dot in the box's state colour. */
-.live-line .dot {
-  margin-right: 7px;
-  vertical-align: 1px;
-}
-
 .live-dock {
   display: flex;
   flex-direction: column;
@@ -266,6 +260,9 @@
 }
 .peek-meter {
   margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ---- what a box made ---- */

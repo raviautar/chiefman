@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Card, type CardButton } from './Card';
-import { Check, Icon } from './icons';
+import { Check, KindIcon } from './icons';
 import { Markdown } from './Markdown';
 import { plainText } from './plain';
 
@@ -186,7 +186,7 @@ function Row({
                   onMouseLeave={() => setHover(null)}
                   onClick={(e) => e.detail < 2 && onPick(next)}
                 >
-                  {r.kind === 'any' && <span className="q-box">{on && <Check />}</span>}
+                  {r.kind === 'any' && <span className="q-box">{on && <Check snap />}</span>}
                   {r.kind === 'yesno' ? shown(c.label) : c.label}
                   {keys && i < 9 && <kbd className="btn-key">{i + 1}</kbd>}
                 </button>
@@ -326,7 +326,7 @@ export function QuestionCard({
           done
           bare
           lines
-          icon={<Icon name="ask" />}
+          icon={<KindIcon kind="ask" />}
           title={head}
           hint="Show the questions"
           line={
@@ -351,7 +351,7 @@ export function QuestionCard({
   if (on && onSend) buttons.push({ label: 'Send', main: true, onClick: send, disabled: !ready || sending, title: 'Enter' });
   return (
     <div className="qcard-wrap" onKeyDown={key}>
-      <Card className={'qcard' + (on ? '' : ' still')} icon={<Icon name="ask" />} title={head} hint={on ? '1 to 9 picks, Enter sends, Esc clears' : undefined} buttons={buttons}>
+      <Card className={'qcard' + (on ? '' : ' still')} icon={<KindIcon kind="ask" />} title={head} hint={on ? '1 to 9 picks, Enter sends, Esc clears' : undefined} buttons={buttons}>
         {list}
       </Card>
     </div>

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { Item, Turn } from './api';
 import { Card } from './Card';
 import { FileRow, LinkRow, Section } from './Turn';
-import { MadeIcon } from './icons';
+import { KindIcon } from './icons';
 import './live.css';
 
 type Row = { key: string; say: string; link?: string; kind?: string; at: number };
@@ -110,7 +110,7 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
     <>
       <div className="scrim" onMouseDown={onClose} />
       <div className="made-sheet" role="dialog" aria-label={`Made in ${name}`}>
-        <Card className="made-card" icon={<MadeIcon />} title={`Made in ${name}`} state={state || undefined} fixed float>
+        <Card className="made-card" icon={<KindIcon kind="made" />} title={`Made in ${name}`} state={state || undefined} fixed float>
           {m.prs.length > 0 && (
             <Section title="PRs">
               {m.prs.map((r) => (

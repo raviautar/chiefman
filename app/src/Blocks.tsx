@@ -2,7 +2,8 @@ import { useContext, useEffect, useRef, useState, type MutableRefObject } from '
 import { api, Widget } from './api';
 import { Card, type CardButton } from './Card';
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
-import { Check, Icon, Spinner } from './icons';
+import { Check, KindIcon, Ring, Spinner } from './icons';
+import { Mins } from './Live';
 import { waitingOn } from './plain';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
 import './blocks.css';
@@ -75,11 +76,9 @@ function useSend(onSend: (text: string) => Promise<boolean>) {
   return { busy, go };
 }
 
-const PEN = <Icon name="pen" />;
-const HAND = <Icon name="hand" />;
-const PASS = <Icon name="passed" />;
-const FAIL = <Icon name="failed" />;
-const CLOCK = <Icon name="clock" />;
+const PEN = <KindIcon kind="draft" />;
+const HAND = <KindIcon kind="turn" />;
+const CLOCK = <KindIcon kind="waiting" />;
 
 interface Common {
   live: boolean;
@@ -270,7 +269,7 @@ function Turn({ id, steps, live, keys, onDismiss, onSend }: Common & { id: strin
               title={waits(i) ? `chiefman types this in ${job(keyOf(i))!.box} once it is idle` : keys ? String(i + 1) : undefined}
               onClick={() => toggle(i)}
             >
-              {ticked(i) ? <Check /> : waits(i) ? <Spinner /> : null}
+              {ticked(i) ? <Check snap /> : waits(i) ? <Spinner /> : null}
             </button>
             <span className="bk-step">
               <Markdown text={s.text} fold={false} />
@@ -287,17 +286,19 @@ function Turn({ id, steps, live, keys, onDismiss, onSend }: Common & { id: strin
   );
 }
 
-// A test run: one count line in green or red, the failed names, a reason
-// under a name on a click, and the run.
+// A test run: a ring of the passed share in green over red, one count line,
+// the failed names, a reason under a name on a click, and the run.
 function Result({ label, passed, failed, fails, url, live, keys, onDismiss }: Common & Extract<Widget, { kind: 'result' }>) {
   const [why, setWhy] = useState<number | null>(null);
   const bad = (failed ?? 0) > 0;
   const count = [bad ? `${failed} failed` : '', passed != null ? `${passed} passed` : bad ? '' : 'none failed'].filter(Boolean).join(' · ');
+  const all = (passed ?? 0) + (failed ?? 0);
+  const share = bad ? (all ? (passed ?? 0) / all : 0) : 1;
   const open = () => url && api().openUrl(url);
   useKeys(keys, { main: url ? open : undefined, dismiss: onDismiss });
   return (
     <Card
-      icon={bad ? FAIL : PASS}
+      icon={<Ring share={share} tick={!bad} className="ring-result" />}
       title={label || 'Test run'}
       state={count}
       tone={bad ? 'failed' : 'passed'}
@@ -342,12 +343,6 @@ const CHECK_NOW = 'Check it again now and tell me where it stands.';
 // for a fresh look.
 function Waiting({ on, then, url, since, live, keys, onDismiss, onSend }: Common & Extract<Widget, { kind: 'waiting' }> & { since: number | null; onSend: (t: string) => Promise<boolean> }) {
   const { busy, go } = useSend(onSend);
-  const [, setNow] = useState(0);
-  useEffect(() => {
-    if (!live || since == null) return;
-    const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, [live, since]);
   useKeys(keys, { main: () => go(CHECK_NOW), dismiss: onDismiss });
   const buttons: CardButton[] = [];
   if (url) buttons.push({ label: 'Open', onClick: () => api().openUrl(url) });
@@ -356,7 +351,7 @@ function Waiting({ on, then, url, since, live, keys, onDismiss, onSend }: Common
     <Card
       icon={CLOCK}
       title={waitingOn(on)}
-      state={live && since != null ? ago(Date.now() - since) : undefined}
+      state={live && since != null ? <Mins since={since} fmt={ago} /> : undefined}
       tone={live ? 'waiting' : undefined}
       done={!live}
       line={waitingOn(on, true)}

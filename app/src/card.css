@@ -102,23 +102,180 @@
   color: var(--wcard-working);
 }
 /* Green, orange and pink are too light for small text on white: the word
-   stays grey, after a dot in the colour. */
-.wcard-passed .wcard-state::before,
-.wcard-asks .wcard-state::before,
-.wcard-waiting .wcard-state::before {
-  content: '';
+   stays grey; the card's icon tile carries the colour. */
+
+/* A card's kind: a 20px tile in its colour, lit from the top, its icon in
+   white. On a finished grey line it is the plain grey icon again, except
+   for what runs now above the message box. */
+.wcard-icon:has(> .kind) {
+  width: 20px;
+  height: 20px;
+}
+.kind {
+  --k: var(--t2);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 72%, #fff), var(--k) 62%, color-mix(in srgb, var(--k) 86%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 1.5px rgba(12, 12, 14, 0.2);
+  color: var(--white);
+}
+.wcard-icon .kind svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.6;
+}
+.kind-ask {
+  --k: var(--k-ask);
+}
+.kind-turn {
+  --k: var(--k-turn);
+  color: var(--on-k-turn);
+}
+.kind-waiting {
+  --k: var(--k-waiting);
+}
+.kind-draft {
+  --k: var(--k-draft);
+}
+.kind-permission {
+  --k: var(--k-permission);
+}
+.kind-plan {
+  --k: var(--k-plan);
+}
+.kind-runs {
+  --k: var(--k-runs);
+}
+.kind-made {
+  --k: var(--k-made);
+}
+.kind.st {
+  --k: var(--st);
+  color: var(--on-st);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kind.st.flick-off {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--working-off);
+    color: var(--working-off);
+  }
+}
+.wcard-line .wcard-icon:has(> .kind) {
+  width: 16px;
+  height: 16px;
+}
+.wcard-line .kind {
+  width: 16px;
+  height: 16px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+.wcard-line .kind svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+.live-dock .wcard-line .wcard-icon:has(> .kind) {
+  width: 18px;
+  height: 18px;
+}
+.live-dock .wcard-line .kind {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 72%, #fff), var(--k) 62%, color-mix(in srgb, var(--k) 86%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 1.5px rgba(12, 12, 14, 0.2);
+  color: var(--white);
+}
+.live-dock .wcard-line .kind.st {
+  color: var(--on-st);
+}
+.live-dock .wcard-line .kind svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+
+/* A share as a ring that fills, within 100ms of a change: the todo list in
+   blue (green once all done), a run's passed share in green over red, the
+   context in ink (orange from 80%). */
+.ring {
+  --ring: var(--working);
+  --ring-track: var(--fill-2);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.ring-track {
+  stroke: var(--ring-track);
+}
+.ring-fill {
+  stroke: var(--ring);
+  transition: stroke-dasharray var(--move) ease-out;
+}
+.ring-tick {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ring-done {
+  --ring: var(--passed);
+}
+.ring-result {
+  --ring: var(--passed);
+  --ring-track: var(--failed);
+}
+.wcard-icon:has(> .ring-result),
+.wcard-icon .ring-result {
+  width: 18px;
+  height: 18px;
+}
+.ring-ctx {
+  --ring: var(--ink);
+}
+.ring-ctx.high {
+  --ring: var(--asks);
+}
+
+/* Motion, each 100ms or under and hard: a tick just made snaps in from
+   larger in two steps; a minute that ticks over hops up and lands. */
+.tick-num {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: var(--r-full);
-  background: var(--wcard-passed);
 }
-.wcard-asks .wcard-state::before {
-  background: var(--wcard-asks);
+@media (prefers-reduced-motion: no-preference) {
+  .snap {
+    animation: snap var(--move) steps(2, start);
+  }
+  .tick-num.hop {
+    animation: hop var(--move) step-end;
+  }
 }
-.wcard-waiting .wcard-state::before {
-  background: var(--wcard-waiting);
+@keyframes snap {
+  from {
+    transform: scale(1.5);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes hop {
+  from {
+    transform: translateY(-2px);
+    color: var(--ink);
+  }
+  to {
+    transform: none;
+  }
 }
 
 /* At 16px with the one line weight, as every icon (icons.tsx). */
@@ -227,7 +384,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wcard-body,
-  .wcard-fold {
+  .wcard-fold,
+  .ring-fill {
     animation: none;
     transition: none;
   }
