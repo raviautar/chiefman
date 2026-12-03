@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Bundle, Entry } from './Answers';
-import { Check } from './icons';
+import { Check, Icon } from './icons';
 
 // A longer quote is cut: the box already has the whole text.
 const MAX = 1500;
@@ -46,6 +46,25 @@ function readPick(root: HTMLElement): Pick | null {
   const text = cleanQuote(withAddresses(sel.toString(), range, host));
   return text ? { text, range: range.cloneRange() } : null;
 }
+
+// A whole reply, as if he selected all of it.
+function wholePick(host: HTMLElement): Pick | null {
+  const range = document.createRange();
+  range.selectNodeContents(host);
+  const sel = window.getSelection();
+  let raw = '';
+  if (sel) {
+    sel.removeAllRanges();
+    sel.addRange(range);
+    raw = sel.toString();
+    sel.removeAllRanges();
+  }
+  const text = cleanQuote(withAddresses(raw || range.toString(), range, host));
+  return text ? { text, range } : null;
+}
+
+// The box's replies in the chat, top to bottom.
+const repliesIn = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('[data-quote]'));
 
 // A link or a file in the picked text goes to the box as its whole address,
 // not the short words shown for it. One the pick cuts through counts too.
@@ -152,7 +171,9 @@ function Field({
 }
 
 // Lives inside the scrolling chat. A selection in a box's reply gets a small
-// Reply button at its end; Reply opens a bubble there for his words.
+// Reply button at its end; Reply opens a bubble there for his words. A reply
+// under the pointer gets a reply button just outside its right edge, for the
+// whole reply; the keyboard reaches it with Tab, and Up and Down move it.
 export function Quoter({
   scroller,
   on,
@@ -170,10 +191,13 @@ export function Quoter({
   const [pick, setPick] = useState<Pick | null>(null);
   const [open, setOpen] = useState<Pick | null>(null);
   const [reply, setReply] = useState('');
+  // The reply the whole-reply button is on.
+  const [over, setOver] = useState<HTMLElement | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const whole = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
-  const now = useRef({ open, reply, onKeep, onLeave, onDone });
-  now.current = { open, reply, onKeep, onLeave, onDone };
+  const now = useRef({ open, reply, onKeep, onLeave, onDone, over });
+  now.current = { open, reply, onKeep, onLeave, onDone, over };
 
   function finish(keep: boolean, refocus = true) {
     const { open: o, reply: r } = now.current;
@@ -215,6 +239,64 @@ export function Quoter({
       document.removeEventListener('selectionchange', change);
     };
   }, [on]);
+
+  // The reply under the pointer. On the way from it to its button, and while
+  // the keyboard is on the button, it stays.
+  useEffect(() => {
+    const root = scroller.current;
+    if (!on || !root) {
+      setOver(null);
+      return;
+    }
+    const keyboard = () => document.activeElement === whole.current;
+    const move = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t || whole.current?.contains(t)) return;
+      const host = t.closest?.('[data-quote]') as HTMLElement | null;
+      if (host && root.contains(host)) {
+        if (host !== now.current.over) setOver(host);
+        return;
+      }
+      const h = now.current.over;
+      if (!h || keyboard()) return;
+      const r = h.getBoundingClientRect();
+      if (e.clientX >= r.right - 2 && e.clientX <= r.right + 44 && e.clientY >= r.top - 6 && e.clientY <= r.top + 40) return;
+      setOver(null);
+    };
+    const leave = () => {
+      if (!keyboard()) setOver(null);
+    };
+    root.addEventListener('mousemove', move);
+    root.addEventListener('mouseleave', leave);
+    return () => {
+      root.removeEventListener('mousemove', move);
+      root.removeEventListener('mouseleave', leave);
+    };
+  }, [on]);
+
+  // The whole-reply button sits just outside its reply's right edge, at its
+  // top, as far right as the chat allows.
+  useLayoutEffect(() => {
+    const root = scroller.current;
+    const el = whole.current;
+    if (!root || !el || !over || !over.isConnected) return;
+    const r = over.getBoundingClientRect();
+    const o = root.getBoundingClientRect();
+    el.style.left = Math.min(r.right - o.left + root.scrollLeft + 6, root.clientWidth - el.offsetWidth - 4) + 'px';
+    el.style.top = r.top - o.top + root.scrollTop + 'px';
+  });
+
+  function quoteWhole() {
+    const root = scroller.current;
+    const o = now.current.over;
+    const host = o?.isConnected ? o : root ? repliesIn(root).pop() : undefined;
+    const p = host && wholePick(host);
+    if (!p) return;
+    setOver(null);
+    setPick(null);
+    setReply('');
+    setOpen(p);
+  }
 
   useEffect(
     () => () => {
@@ -271,6 +353,34 @@ export function Quoter({
           }}
         >
           Reply
+        </button>
+      )}
+      {on && !open && !pick && (
+        <button
+          ref={whole}
+          className={'say-reply icon-btn tip' + (over?.isConnected ? ' on' : '')}
+          aria-label="Reply to this message"
+          data-tip="Reply"
+          onMouseDown={(e) => e.preventDefault()}
+          onFocus={() => {
+            const root = scroller.current;
+            if (root && !now.current.over) setOver(repliesIn(root).pop() ?? null);
+          }}
+          onBlur={() => setOver(null)}
+          onKeyDown={(e) => {
+            const root = scroller.current;
+            if (!root || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+            e.preventDefault();
+            const list = repliesIn(root);
+            const at = list.indexOf(now.current.over as HTMLElement);
+            const next = list[Math.max(0, Math.min(list.length - 1, (at < 0 ? list.length : at) + (e.key === 'ArrowUp' ? -1 : 1)))];
+            if (!next) return;
+            setOver(next);
+            next.scrollIntoView({ block: 'nearest' });
+          }}
+          onClick={quoteWhole}
+        >
+          <Icon name="reply" />
         </button>
       )}
       {open && (
