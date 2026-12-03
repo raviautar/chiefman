@@ -98,6 +98,10 @@ export interface LiveSum {
   more: number;
   // Each running agent: the id of the call that started it, and since when.
   agentRuns?: { id: string; since: number }[];
+  // Since when the first command or watch runs; null with none.
+  otherSince?: number | null;
+  // The ids of the calls that started each running command or watch.
+  bgRuns?: string[];
 }
 
 // One of them in full: done is when it ended (with its status), report is

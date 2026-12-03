@@ -39,6 +39,26 @@ function Facts({ text, since, state }: { text: string; since?: number | null; st
   );
 }
 
+// The facts without the agents, commands and watches that still run: "2
+// files · 1 agent" with its one agent running reads "2 files".
+const RUNS: [RegExp, string, string][] = [
+  [/^(\d+) agents?$/, 'agent', 'agents'],
+  [/^(\d+) background commands?$/, 'background command', 'background commands'],
+  [/^(\d+) watch(es)?$/, 'watch', 'watches'],
+];
+function withoutRunning(text: string, running: [number, number, number]) {
+  return text
+    .split(' · ')
+    .map((p) => {
+      const k = RUNS.findIndex(([re]) => re.test(p));
+      if (k < 0) return p;
+      const n = Number(RUNS[k][0].exec(p)![1]) - running[k];
+      return n > 0 ? `${n} ${n === 1 ? RUNS[k][1] : RUNS[k][2]}` : '';
+    })
+    .filter(Boolean)
+    .join(' · ');
+}
+
 // A change or an output, read from the box's log when he opens it.
 function useDetail(paneId: string | null, ids: string[], on: boolean) {
   const [d, setD] = useState<StepDetail[] | null>(null);
@@ -195,8 +215,11 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 // The line of facts under a turn's last reply; a click opens what the turn
-// did, by kind, so nothing is out of reach.
-export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean }) {
+// did, by kind, so nothing is out of reach. An agent the turn started that
+// still runs shows here with its minutes, unless this is the last turn: then
+// the line above the message box shows it, and this line leaves it out (and
+// its commands and watches that still run).
+export function TurnCard({ item, paneId, onAsk, canAsk, last }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean; last?: boolean }) {
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(false);
   // Cmd+F on a place in this card opens it.
@@ -214,6 +237,12 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   const runs = box?.runs;
   const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
   const since = live.size ? Math.min(...[...live].map((id) => runs![id])) : null;
+  // The last turn's commands and watches that still run show above the
+  // message box too: there only.
+  const bg = last ? (t.background || []).filter((b) => box?.bg.includes(b.id)) : [];
+  const watching = bg.filter((b) => b.kind === 'watch').length;
+  const facts = last && (live.size || bg.length) ? withoutRunning(item.t, [live.size, bg.length - watching, watching]) : item.t;
+  if (!facts) return null;
   return (
     <Card
       className="turn"
@@ -224,7 +253,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
       icon={<Icon name="steps" />}
       title={
         <span className="turn-facts">
-          <Facts text={item.t} since={since} state={box?.tab} />
+          <Facts text={facts} since={last ? null : since} state={box?.tab} />
         </span>
       }
       state={open ? took(t.ms) : undefined}

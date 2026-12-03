@@ -4,19 +4,21 @@ import { Card } from './Card';
 import { Markdown } from './Markdown';
 import { AgentIcon, Check, KindIcon, Ring, ShellIcon, STATE_WORD, stateClass, StepIcon, WatchIcon } from './icons';
 import { meterOf } from './Actions';
-import { waitingOn } from './plain';
+import { plainText, waitingOn } from './plain';
 import './live.css';
 
 // The agents each box started that still run, by pane: the id of the call
 // that started each and since when, and the box's state. The turn whose
 // line counts an agent shows it running from this, in the box's colour.
-type AgentRuns = { tab: Box['tab']; runs: Record<string, number> };
+// bg: the commands and watches that still run, by the same ids.
+type AgentRuns = { tab: Box['tab']; runs: Record<string, number>; bg: string[] };
 let agentRuns: Record<string, AgentRuns> = {};
 const agentSubs = new Set<() => void>();
 export function keepAgentRuns(boxes: Box[]) {
   const next: Record<string, AgentRuns> = {};
   for (const b of boxes)
-    if (b.paneId && b.live?.agentRuns?.length) next[b.paneId] = { tab: b.tab, runs: Object.fromEntries(b.live.agentRuns.map((a) => [a.id, a.since])) };
+    if (b.paneId && (b.live?.agentRuns?.length || b.live?.bgRuns?.length))
+      next[b.paneId] = { tab: b.tab, runs: Object.fromEntries((b.live.agentRuns || []).map((a) => [a.id, a.since])), bg: b.live.bgRuns || [] };
   if (JSON.stringify(next) === JSON.stringify(agentRuns)) return;
   agentRuns = next;
   agentSubs.forEach((f) => f());
@@ -237,10 +239,23 @@ function TodoCard({ todo }: { todo: Todo }) {
   );
 }
 
+// What runs without the agents in hide: those show on their own turn's
+// line instead. Null when nothing else runs.
+function leaveOut(l: LiveSum, hide: Set<string>): LiveSum | null {
+  const runs = l.agentRuns || [];
+  const keep = runs.filter((a) => !hide.has(a.id));
+  if (keep.length === runs.length) return l;
+  const agents = l.agents - (runs.length - keep.length);
+  if (agents + l.commands + l.watches <= 0) return null;
+  const since = Math.min(...keep.map((a) => a.since), l.otherSince ?? Infinity);
+  return { ...l, agents, agentRuns: keep, since: Number.isFinite(since) ? since : l.since };
+}
+
 // Above the message box, only while there is something: what runs on its
-// own, and the todo list while some of it is left.
-export function LiveDock({ box }: { box: Box }) {
-  const l = box.live;
+// own, and the todo list while some of it is left. hide: agents whose turn
+// is not the last one; their own turn's line shows them.
+export function LiveDock({ box, hide }: { box: Box; hide?: Set<string> }) {
+  const l = box.live && hide?.size ? leaveOut(box.live, hide) : box.live;
   // A list left half done when the box stopped says nothing new.
   const t = box.status === 'working' || box.tab === 'working' || box.tab === 'waiting' || box.menu ? box.todo : null;
   if ((!l || !box.paneId) && !t) return null;
@@ -304,6 +319,8 @@ export function Peek({ box, top, left, hint }: { box: Box; top: number; left: nu
   if (box.status === 'working' && box.activity) lines.push({ k: 'now', t: box.activity });
   if (box.todo) lines.push({ k: 'todo', t: `${box.todo.done} of ${box.todo.total} done${box.todo.now ? ` · ${box.todo.now}` : ''}` });
   if (box.last) lines.push({ k: 'last', t: box.last.line, c: 'peek-last', when: ago(box.last.at, now) });
+  // When it last said something, which its row no longer shows.
+  else if (box.said?.at && box.said.line && !asks) lines.push({ k: 'said', t: plainText(box.said.line), c: 'peek-last', when: ago(box.said.at, now) });
   const meter = [meterOf(box), hint].filter(Boolean).join(' · ');
   return (
     <div className="peek" style={{ top, left }} role="tooltip">

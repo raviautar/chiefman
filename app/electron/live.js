@@ -330,7 +330,10 @@ class Live {
     // Each running agent by the id of the call that started it, for the
     // line of the turn that started it.
     const agentRuns = running.filter((t) => t.kind === 'agent').map((t) => ({ id: t.id, since: t.since }));
-    return { agents: n('agent'), commands: n('command'), watches: n('watch'), since: start, on: first.say, kind: first.kind, more: running.length - 1, agentRuns };
+    const others = running.filter((t) => t.kind !== 'agent');
+    const otherSince = others.length ? Math.min(...others.map((t) => t.since)) : null;
+    const bgRuns = others.map((t) => t.id);
+    return { agents: n('agent'), commands: n('command'), watches: n('watch'), since: start, on: first.say, kind: first.kind, more: running.length - 1, agentRuns, otherSince, bgRuns };
   }
 
   // The long form, when he opens it: each one's words, times, report and
