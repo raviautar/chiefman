@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Draft 3: the chief among its boxes, as the sidebar shows them: four
+       tiles, the chief's dark one with a gold crown, three in the tab
+       colours, on white. -->
+  <defs>
+    <path id="sq" d="M924 512C924 527.4 924 542.9 924 558.3C924 573.8 924 589.2 924 604.6C923.9 620.1 923.9 635.5 923.6 650.9C923.4 666.4 923.2 681.8 922.5 697.2C921.7 712.7 921 728.1 919.3 743.4C917.5 758.8 915.7 774.2 912 789.1C908.3 804 904 819.3 897.1 832.9C890.2 846.5 881.4 860 870.7 870.7C860 881.4 846.5 890.2 832.9 897.1C819.3 904 804 908.3 789.1 912C774.2 915.7 758.8 917.5 743.4 919.3C728.1 921 712.7 921.7 697.2 922.5C681.8 923.2 666.4 923.4 650.9 923.6C635.5 923.9 620.1 923.9 604.6 924C589.2 924 573.8 924 558.3 924C542.9 924 527.4 924 512 924C496.6 924 481.1 924 465.7 924C450.2 924 434.8 924 419.4 924C403.9 923.9 388.5 923.9 373.1 923.6C357.6 923.4 342.2 923.2 326.8 922.5C311.3 921.7 295.9 921 280.6 919.3C265.2 917.5 249.8 915.7 234.9 912C220 908.3 204.7 904 191.1 897.1C177.5 890.2 164 881.4 153.3 870.7C142.6 860 133.8 846.5 126.9 832.9C120 819.3 115.7 804 112 789.1C108.3 774.2 106.5 758.8 104.7 743.4C103 728.1 102.3 712.7 101.5 697.2C100.8 681.8 100.6 666.4 100.4 650.9C100.1 635.5 100.1 620.1 100 604.6C100 589.2 100 573.8 100 558.3C100 542.9 100 527.4 100 512C100 496.6 100 481.1 100 465.7C100 450.2 100 434.8 100 419.4C100.1 403.9 100.1 388.5 100.4 373.1C100.6 357.6 100.8 342.2 101.5 326.8C102.3 311.3 103 295.9 104.7 280.6C106.5 265.2 108.3 249.8 112 234.9C115.7 220 120 204.7 126.9 191.1C133.8 177.5 142.6 164 153.3 153.3C164 142.6 177.5 133.8 191.1 126.9C204.7 120 220 115.7 234.9 112C249.8 108.3 265.2 106.5 280.6 104.7C295.9 103 311.3 102.3 326.8 101.5C342.2 100.8 357.6 100.6 373.1 100.4C388.5 100.1 403.9 100.1 419.4 100C434.8 100 450.2 100 465.7 100C481.1 100 496.6 100 512 100C527.4 100 542.9 100 558.3 100C573.8 100 589.2 100 604.6 100C620.1 100.1 635.5 100.1 650.9 100.4C666.4 100.6 681.8 100.8 697.2 101.5C712.7 102.3 728.1 103 743.4 104.7C758.8 106.5 774.2 108.3 789.1 112C804 115.7 819.3 120 832.9 126.9C846.5 133.8 860 142.6 870.7 153.3C881.4 164 890.2 177.5 897.1 191.1C904 204.7 908.3 220 912 234.9C915.7 249.8 917.5 265.2 919.3 280.6C921 295.9 921.7 311.3 922.5 326.8C923.2 342.2 923.4 357.6 923.6 373.1C923.9 388.5 923.9 403.9 924 419.4C924 434.8 924 450.2 924 465.7C924 481.1 924 496.6 924 512Z"/>
+    <clipPath id="in"><use href="#sq"/></clipPath>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#1c2030" flood-opacity="0.3"/>
+    </filter>
+    <filter id="crownlift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e2e5ec"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="0.3" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.8" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a4d5c"/>
+      <stop offset="1" stop-color="#15161c"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7eaaff"/>
+      <stop offset="1" stop-color="#2a5ee6"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c8ee9b"/>
+      <stop offset="1" stop-color="#5d9c31"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc79a"/>
+      <stop offset="1" stop-color="#ee672b"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="0.4" stop-color="#ffcc45"/>
+      <stop offset="1" stop-color="#e38d14"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd768"/>
+      <stop offset="1" stop-color="#c2700c"/>
+    </linearGradient>
+  </defs>
+
+  <use href="#sq" fill="url(#bg)" filter="url(#drop)"/>
+  <g clip-path="url(#in)">
+    <use href="#sq" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  </g>
+
+  <g filter="url(#lift)">
+    <rect x="202" y="202" width="290" height="290" rx="76" fill="url(#ink)"/>
+    <rect x="532" y="202" width="290" height="290" rx="76" fill="url(#blue)"/>
+    <rect x="202" y="532" width="290" height="290" rx="76" fill="url(#green)"/>
+    <rect x="532" y="532" width="290" height="290" rx="76" fill="url(#orange)"/>
+  </g>
+  <rect x="202" y="202" width="290" height="290" rx="76" fill="url(#gloss)" opacity="0.5"/>
+  <rect x="532" y="202" width="290" height="290" rx="76" fill="url(#gloss)"/>
+  <rect x="202" y="532" width="290" height="290" rx="76" fill="url(#gloss)"/>
+  <rect x="532" y="532" width="290" height="290" rx="76" fill="url(#gloss)"/>
+
+  <g transform="translate(347 352) scale(0.46) translate(-512 -390)">
+    <g filter="url(#crownlift)">
+      <path d="M330 470L318 300L412 392L512 262L612 392L706 300L694 470Z" fill="url(#gold)" stroke="url(#gold)" stroke-width="28" stroke-linejoin="round"/>
+      <circle cx="318" cy="290" r="32" fill="url(#gold)"/>
+      <circle cx="512" cy="250" r="32" fill="url(#gold)"/>
+      <circle cx="706" cy="290" r="32" fill="url(#gold)"/>
+      <rect x="300" y="462" width="424" height="76" rx="26" fill="url(#band)"/>
+    </g>
+    <rect x="324" y="470" width="376" height="8" rx="4" fill="#fff" opacity="0.5"/>
+  </g>
+</svg>
