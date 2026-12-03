@@ -64,7 +64,7 @@ ${F}your turn
 Sign in to the console | https://example.com/login
 Approve the deploy
 ${F}
-Steps only he can do. He answers "done" or "done, not 2".
+Only what needs him, like a sign-in; never what you or the app can do. He answers "done" or "done, not 2".
 
 ${F}result
 passed 41
@@ -91,6 +91,6 @@ const SHORT = `Sent from the chiefman app: reply by the chiefman rules given ear
 // The rules' version, one up whenever RULES, SHORT or the hook's script
 // change: every copy of the app shares one hook file, and only a copy with
 // newer rules rewrites it.
-const RULES_VERSION = 35;
+const RULES_VERSION = 36;
 
 module.exports = { MARK, markText, unmark, RULES, SHORT, RULES_VERSION };
