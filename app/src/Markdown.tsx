@@ -1,5 +1,5 @@
 import { createContext, Fragment, ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api';
+import { api, type Box } from './api';
 import { Check } from './icons';
 import './blocks.css';
 
@@ -10,6 +10,42 @@ export const PictureOpen = createContext<((url: string) => void) | null>(null);
 // Inside the chat row Cmd+F is on, the id of the item the place is in: the
 // row's folded parts show in full, and a turn's card with that id opens.
 export const Unfolded = createContext<string | null>(null);
+
+// His boxes, and how one opens: a name of one in a reply, as code or in
+// bold, opens it. here: the open box, which needs no link to itself.
+export const BoxLinks = createContext<{ boxes: Box[]; here?: string; open: (name: string) => void } | null>(null);
+
+function useBoxLink(t: string) {
+  const links = useContext(BoxLinks);
+  const name = t.trim();
+  if (!links || !name || name === links.here || !links.boxes.some((b) => b.name === name)) return null;
+  const go = () => links.open(name);
+  return { role: 'link', tabIndex: 0, title: `Open ${name}`, onClick: go, onKeyDown: (e: { key: string }) => e.key === 'Enter' && go() };
+}
+
+// Code, or a box's name in the code style that opens it.
+function InlineCode({ t }: { t: string }) {
+  const link = useBoxLink(t);
+  return link ? (
+    <code className="md-box" {...link}>
+      {t}
+    </code>
+  ) : (
+    <code>{t}</code>
+  );
+}
+
+// Bold words, or a box's name in bold that opens it.
+function Bold({ t, noLinks }: { t: string; noLinks: boolean }) {
+  const link = useBoxLink(noLinks ? '' : t);
+  return link ? (
+    <strong className="md-box" {...link}>
+      {t}
+    </strong>
+  ) : (
+    <strong>{inline(t, noLinks)}</strong>
+  );
+}
 
 // A picture on this Mac, served by the app (only from his home folder and
 // the temporary folders).
@@ -279,13 +315,13 @@ function inline(s: string, noLinks = false): ReactNode[] {
     if (bare) t = t.replace(/[.,;:!?'"]+$/, '');
     if (bare && noLinks) continue;
     if (i > last) out.push(text(s.slice(last, i), k++));
-    if (t.startsWith('**') || t.startsWith('__')) out.push(<strong key={k++}>{inline(t.slice(2, -2), noLinks)}</strong>);
+    if (t.startsWith('**') || t.startsWith('__')) out.push(<Bold key={k++} t={t.slice(2, -2)} noLinks={noLinks} />);
     else if (t.startsWith('~~')) out.push(<del key={k++}>{inline(t.slice(2, -2), noLinks)}</del>);
     else if (t.startsWith('`')) {
       const c = t.slice(1, -1).trim();
       if (!noLinks && URL_ONLY.test(c)) out.push(link(c, shortUrl(c), k++, true));
       else if (PATH.test(c)) out.push(file(c, k++));
-      else out.push(<code key={k++}>{t.slice(1, -1)}</code>);
+      else out.push(<InlineCode key={k++} t={t.slice(1, -1)} />);
     } else if (t.startsWith('[')) {
       const mm = /^\[([^\]]+)\]\((.+)\)$/.exec(t)!;
       const [, label, href] = mm;

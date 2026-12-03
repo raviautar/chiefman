@@ -13,6 +13,7 @@ import { copyLink, RemoteButton } from './Remote';
 import { keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
+import { BoxLinks } from './Markdown';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -454,6 +455,11 @@ export function App() {
     setSelected(name);
     if (!keepView) setView('chat');
   }
+
+  // A box named in a reply opens on a click (Markdown.tsx); the cards that
+  // type into a box read its state (Typer.ts).
+  const here = newConv ? undefined : box?.name;
+  const boxLinks = useMemo(() => ({ boxes, here, open: (name: string) => goTo(name) }), [boxes, here]);
 
   // New Box (and Cmd+N): an empty conversation with the cursor in its field.
   function openNew() {
@@ -1304,7 +1310,7 @@ export function App() {
           </div>
         )}
 
-        {body}
+        <BoxLinks.Provider value={boxLinks}>{body}</BoxLinks.Provider>
 
         {overlay === 'resume' && <ResumeList boxes={boxes} onPick={resumeSession} onClose={() => setOverlay(null)} />}
         {overlay === 'switch' && (
