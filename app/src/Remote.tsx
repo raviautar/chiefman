@@ -58,7 +58,7 @@ export function RemoteButton({
   return (
     <span className="keep remote-wrap">
       <button
-        className={'icon-btn tip remote' + (filled ? ' on' : '') + (going ? ' going' : '')}
+        className={'icon-btn tip remote' + (filled ? ' on' : '') + (going ? ' going flicker' : '')}
         onClick={toggle}
         onContextMenu={copy}
         aria-label="Remote Control"

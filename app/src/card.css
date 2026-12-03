@@ -99,17 +99,27 @@
 .wcard-failed .wcard-state {
   color: var(--wcard-failed);
 }
-.wcard-passed .wcard-state {
-  color: var(--wcard-passed);
-}
-.wcard-asks .wcard-state {
-  color: var(--wcard-asks);
-}
 .wcard-working .wcard-state {
   color: var(--wcard-working);
 }
-.wcard-waiting .wcard-state {
-  color: var(--wcard-waiting);
+/* Green, orange and pink are too light for small text on white: the word
+   stays grey, after a dot in the colour. */
+.wcard-passed .wcard-state::before,
+.wcard-asks .wcard-state::before,
+.wcard-waiting .wcard-state::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: var(--r-full);
+  background: var(--wcard-passed);
+}
+.wcard-asks .wcard-state::before {
+  background: var(--wcard-asks);
+}
+.wcard-waiting .wcard-state::before {
+  background: var(--wcard-waiting);
 }
 
 /* At 16px with the one line weight, as every icon (icons.tsx). */

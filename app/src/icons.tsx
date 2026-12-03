@@ -1,4 +1,7 @@
-import type { Box } from './api';
+import type { Box, State } from './api';
+import { startFlicker } from './flicker';
+
+startFlicker();
 
 // Every icon in the app: drawn on a 24 grid, shown at 16px, one line weight.
 // Colour comes from the text around it (currentColor), so the stylesheet
@@ -70,12 +73,30 @@ function Crown() {
   );
 }
 
-// A box's state: working, asks him something, waits on something it
-// started, done.
-const SAID: Record<string, string> = { working: 'working', asks: 'asks you', waiting: 'waiting', done: 'done' };
+// A box's state as its tmux tab shows it, in words.
+export const STATE_WORD: Record<State, string> = {
+  working: 'Working',
+  limit: 'Limit',
+  asks: 'Asks you',
+  waiting: 'Waiting',
+  done: 'Done',
+  compacting: 'Compacting',
+};
+
+// The classes that paint something in a state's colour (styles.css); a
+// working one flickers.
+export const stateClass = (s: State | null | undefined) => (s ? ` st st-${s}${s === 'working' ? ' flicker' : ''}` : '');
+
+const isGone = (box: Box) => box.status === 'off' || box.status === 'ended' || box.status === 'failed';
+const saidOf = (box: Box) => (box.tab ? STATE_WORD[box.tab].toLowerCase() : isGone(box) ? 'off' : 'idle');
+
+// A state as a small dot in its colour.
+export function StateDot({ state }: { state: State | null | undefined }) {
+  return <span className={'dot' + stateClass(state)} aria-hidden="true" />;
+}
 
 // The mark before a box's name (Cmd+K): its state as a dot, or the chief's
-// crown in its state's colour. Grey while idle, a ring once it is off.
+// crown on its state's colour. Grey while idle, a ring once it is off.
 export function StateMark({ box }: { box: Box }) {
   if (box.status === 'resuming' && !box.tab)
     return (
@@ -83,32 +104,27 @@ export function StateMark({ box }: { box: Box }) {
         <Spinner />
       </span>
     );
-  const gone = box.status === 'off' || box.status === 'ended' || box.status === 'failed';
-  const said = box.tab ? SAID[box.tab] : gone ? 'off' : 'idle';
-  const state = box.tab || (gone ? 'gone' : 'idle');
+  const rest = box.tab ? '' : isGone(box) ? ' gone' : '';
   if (box.name === 'chief')
     return (
-      <span className={'mark crown ' + state} role="img" aria-label={said}>
+      <span className={'mark crown' + rest + stateClass(box.tab)} role="img" aria-label={saidOf(box)}>
         <BoxIcon icon="crown" />
       </span>
     );
   return (
-    <span className="mark" role="img" aria-label={said}>
-      <span className={'dot ' + state} />
+    <span className="mark" role="img" aria-label={saidOf(box)}>
+      <span className={'dot' + rest + stateClass(box.tab)} />
     </span>
   );
 }
 
 // A sidebar row's picture: the box's icon on a grey disc (the chief's crown
-// on black), with its state as a small dot at the corner.
+// on black). Its state is the row's own colour.
 export function Avatar({ box }: { box: Box }) {
-  const gone = box.status === 'off' || box.status === 'ended' || box.status === 'failed';
   const chief = box.name === 'chief';
-  const said = box.tab ? SAID[box.tab] : gone ? 'off' : 'idle';
   return (
-    <span className={'av' + (chief ? ' chief' : '') + (gone ? ' gone' : '')} role="img" aria-label={said}>
+    <span className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '')} role="img" aria-label={saidOf(box)}>
       {box.status === 'resuming' && !box.tab ? <Spinner /> : chief ? <Crown /> : <BoxIcon icon={box.icon} />}
-      {box.tab && <i className={'av-dot ' + box.tab} />}
     </span>
   );
 }
@@ -160,5 +176,14 @@ export const PlanIcon = () => <Svg d="M6 3.5h12v17H6z M9 8h6 M9 12h6 M9 16h3.5" 
 export const TodoIcon = () => <Svg d="M4 7l1.8 1.8L9 5.5 M4 15.5l1.8 1.8L9 14 M12.5 7.5H20 M12.5 16H20" />;
 // What a box made: a box.
 export const MadeIcon = () => <Svg d="M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8" />;
-// A todo step: an empty circle while left, ticked once done.
-export const StepIcon = ({ done }: { done: boolean }) => <Svg d={done ? ICON.check : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z'} />;
+// A todo step: an empty circle while left; once done, a disc in done's
+// colour with a tick in the text colour on it.
+export const StepIcon = ({ done }: { done: boolean }) =>
+  done ? (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" style={{ fill: 'var(--done)' }} />
+      <path d="M8 12.5l3 3l5-6.5" fill="none" style={{ stroke: 'var(--on-done)' }} strokeWidth={W} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <Svg d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z" />
+  );

@@ -11,12 +11,28 @@
   --fill-2: #e8e8ec;
   --panel: #f5f5f7;
   --white: #ffffff;
-  /* States: blue working, orange asks, green done, red failed, pink waiting. */
-  --working: #0a7aff;
-  --asks: #f57a00;
-  --done: #1fa94d;
-  --failed: #d92d20;
-  --waiting: #d6336c;
+  /* The states, in the tmux tabs' colours: each a fill and the text on it.
+     Working flickers off to a plain row with blue text; compacting goes over
+     every other state. Green, orange and pink are never small text on white:
+     there the text stays ink and the colour is a fill or a dot. */
+  --working: #3e7bfa;
+  --on-working: #ffffff;
+  --working-off: #5b8cff;
+  --limit: #dc2626;
+  --on-limit: #ffffff;
+  --asks: #ff9e64;
+  --on-asks: #16161e;
+  --waiting: #ff79c6;
+  --on-waiting: #16161e;
+  --done: #9ece6a;
+  --on-done: #16161e;
+  --compacting: #8b5cf6;
+  --on-compacting: #ffffff;
+  /* What failed is the limit's red. */
+  --failed: var(--limit);
+  /* The open box's edge, on both sides of its row: ink on this light
+     sidebar (white on a dark one). */
+  --edge: var(--ink);
   /* The one accent: the keyboard ring and the recommended choice. */
   --accent: var(--working);
   /* Washes laid over what is under them. */
@@ -32,12 +48,12 @@
   --mark: rgba(255, 196, 0, 0.32);
   --mark-now: rgba(255, 166, 0, 0.75);
   --shadow: 0 8px 28px rgba(12, 12, 14, 0.12), 0 0 0 0.5px rgba(12, 12, 14, 0.1);
-  /* The two speeds: a control's state changes quickly; what comes or goes
-     on screen moves a little slower. */
-  --quick: 120ms;
-  --move: 180ms;
-  /* What keeps going while it works (the pulse, the spinner): one beat. */
-  --pulse: 1.6s;
+  /* The two speeds, both quick: a control's state changes at once; what
+     comes or goes on screen shows within 100ms, never sliding. A working
+     mark flickers with hard cuts (flicker.ts); a spinner ticks a step at
+     each --move. */
+  --quick: 60ms;
+  --move: 100ms;
   /* The terminal reads these (Terminal.tsx). */
   --term-bg: var(--ink);
   --term-ink: #ededf0;
@@ -162,7 +178,8 @@ svg {
   min-height: 0;
 }
 
-/* A box: its picture with its state, its name, and the last line it said. */
+/* A box: its picture, its name, and the last line it said, the whole row in
+   its tab's colour. */
 .row {
   display: flex;
   align-items: center;
@@ -186,9 +203,10 @@ svg {
 .row:active {
   background: var(--press);
 }
+/* The open box: an edge on both sides, as the tab he is in has. Its fill
+   stays. */
 .row.on {
-  background: var(--white);
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: inset 3px 0 0 var(--edge), inset -3px 0 0 var(--edge);
 }
 .row .txt {
   flex: 1;
@@ -241,8 +259,70 @@ svg {
   color: var(--t3);
 }
 
-/* A box's picture: its icon on a grey disc, the chief's crown on black,
-   its state a dot at the corner. */
+/* Anything in a state's colour (st st-<state>): its fill and the text on
+   it. A working one flickers off to plain with blue text. */
+.st-working {
+  --st: var(--working);
+  --on-st: var(--on-working);
+}
+.st-limit {
+  --st: var(--limit);
+  --on-st: var(--on-limit);
+}
+.st-asks {
+  --st: var(--asks);
+  --on-st: var(--on-asks);
+}
+.st-waiting {
+  --st: var(--waiting);
+  --on-st: var(--on-waiting);
+}
+.st-done {
+  --st: var(--done);
+  --on-st: var(--on-done);
+}
+.st-compacting {
+  --st: var(--compacting);
+  --on-st: var(--on-compacting);
+}
+.row.st {
+  background: var(--st);
+  color: var(--on-st);
+}
+.row.st:hover {
+  background: color-mix(in srgb, var(--st) 90%, var(--ink));
+}
+.row.st:active {
+  background: color-mix(in srgb, var(--st) 80%, var(--ink));
+}
+.row.st .name,
+.row.st .pv,
+.row.st .when,
+.row.st .row-cost {
+  color: inherit;
+}
+.row.st .pv,
+.row.st .when,
+.row.st .row-cost {
+  opacity: 0.82;
+}
+.row.st .av {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row.st.flick-off {
+    background: transparent;
+    color: var(--working-off);
+  }
+}
+/* The flicker cuts hard: nothing it touches fades. */
+.flicker,
+.flicker * {
+  transition: none;
+}
+
+/* A box's picture: its icon on a grey disc, the chief's crown on black. */
 .av {
   position: relative;
   width: 32px;
@@ -262,34 +342,10 @@ svg {
 .av.gone {
   opacity: 0.45;
 }
-.av-dot {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  box-sizing: border-box;
-  border-radius: var(--r-full);
-  border: 2px solid var(--panel);
-}
-.row.on .av-dot {
-  border-color: var(--white);
-}
-.av-dot.working {
-  background: var(--working);
-  animation: pulse var(--pulse) ease-in-out infinite;
-}
-.av-dot.asks {
-  background: var(--asks);
-}
-.av-dot.done {
-  background: var(--done);
-}
 
 /* The mark before a box's name (Cmd+K): its state as a dot, grey while
-   idle, a ring once it is off. The chief keeps its crown. */
+   idle, a ring once it is off. The chief keeps its crown, on its state's
+   colour. */
 .mark {
   width: 16px;
   height: 16px;
@@ -300,43 +356,44 @@ svg {
 }
 .mark.crown {
   color: var(--t3);
+  border-radius: var(--r-full);
 }
-.mark.crown.working {
-  color: var(--working);
+.mark.crown.st {
+  background: var(--st);
+  color: var(--on-st);
 }
-.mark.crown.asks {
-  color: var(--asks);
+.mark.crown.st svg {
+  width: 10px;
+  height: 10px;
 }
-.mark.crown.done {
-  color: var(--done);
-}
+/* A state as a small dot; working flickers off to a blue ring. */
 .dot {
+  flex: none;
+  display: inline-block;
   width: 8px;
   height: 8px;
   box-sizing: border-box;
   border-radius: var(--r-full);
   background: var(--t3);
 }
-.dot.working {
-  background: var(--working);
-  animation: pulse var(--pulse) ease-in-out infinite;
-}
-.dot.asks {
-  background: var(--asks);
-}
-.dot.done {
-  background: var(--done);
+.dot.st {
+  background: var(--st);
 }
 .dot.gone {
   background: transparent;
   border: 1.5px solid var(--t3);
 }
-.mark.pulse svg {
-  animation: pulse var(--pulse) ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.35;
+@media (prefers-reduced-motion: no-preference) {
+  .dot.flick-off {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--t3);
+  }
+  .dot.st.flick-off {
+    box-shadow: inset 0 0 0 1.5px var(--working-off);
+  }
+  .mark.crown.st.flick-off {
+    background: transparent;
+    color: var(--working-off);
   }
 }
 
@@ -410,8 +467,9 @@ svg {
   color: var(--t3);
 }
 
+/* A quick tick: one of its eight steps each --move. */
 .spin {
-  animation: spin calc(var(--pulse) / 2) steps(8) infinite;
+  animation: spin calc(var(--move) * 8) steps(8) infinite;
 }
 @keyframes spin {
   to {
@@ -519,13 +577,11 @@ svg {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity var(--quick) ease, transform var(--quick) ease;
+  transition: opacity var(--quick) ease;
 }
 .head-name:hover .meter-card {
   opacity: 1;
-  transform: none;
-  transition-delay: 350ms;
+  transition-delay: 150ms;
 }
 .head-name .menu {
   top: calc(100% + 4px);
@@ -549,9 +605,12 @@ svg {
   transform: none;
 }
 
-/* Remote Control: a phone, quiet while on, crossed out while off. */
-.icon-btn.remote.going svg {
-  animation: pulse var(--pulse) ease-in-out infinite;
+/* Remote Control: a phone, quiet while on, crossed out while off; it
+   flickers while his click is being done. */
+@media (prefers-reduced-motion: no-preference) {
+  .icon-btn.remote.flick-off svg {
+    opacity: 0.3;
+  }
 }
 .head .remote-wrap {
   position: relative;
@@ -669,7 +728,7 @@ svg {
   padding: 0 6px;
   border-radius: var(--r-full);
   background: var(--asks);
-  color: var(--white);
+  color: var(--on-asks);
   font-size: var(--small);
   font-weight: var(--bold);
   display: flex;
@@ -772,7 +831,7 @@ svg {
 }
 .tip:hover::after {
   opacity: 1;
-  transition-delay: 350ms;
+  transition-delay: 150ms;
 }
 .tip:active::after,
 .tip:disabled::after {
@@ -1170,37 +1229,17 @@ svg {
   margin-top: 3px;
 }
 
-/* New lines come in quickly: a short fade and lift. */
+/* What comes on screen: new lines and his sent message are there at once;
+   a card, menu or sheet over the chat shows within --move, without moving. */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes sent {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes fade {
   from {
     opacity: 0;
   }
-}
-.rise {
-  animation: rise var(--move) cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.sent {
-  animation: sent var(--move) ease-out both;
 }
 
 /* ---- Markdown in a bubble: a calm page, on grey and on black ---- */
@@ -1298,7 +1337,12 @@ svg {
 }
 .task.done .task-box {
   border-color: transparent;
-  color: var(--done);
+  background: var(--done);
+  color: var(--on-done);
+}
+.task.done .task-box svg {
+  width: 12px;
+  height: 12px;
 }
 .task.done .task-t {
   opacity: 0.6;
@@ -2062,11 +2106,6 @@ svg {
 @keyframes quote-in {
   from {
     opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 .quote-btn {
@@ -2331,13 +2370,11 @@ svg {
 }
 @keyframes dock-in {
   from {
-    width: 0;
     opacity: 0;
   }
 }
 @keyframes dock-out {
   to {
-    width: 0;
     opacity: 0;
   }
 }
@@ -2358,7 +2395,6 @@ svg {
 @keyframes sheet-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
   }
 }
 
@@ -2385,7 +2421,6 @@ svg {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 4px);
   }
 }
 .toast .bang {
@@ -2440,7 +2475,6 @@ svg {
 @keyframes sheet {
   from {
     opacity: 0;
-    transform: translate(-50%, -6px) scale(0.98);
   }
 }
 .sheet h2 {
@@ -2596,11 +2630,6 @@ svg {
 @keyframes switch-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%);
   }
 }
 .switcher input {
@@ -2739,11 +2768,7 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .rise,
-  .sent,
   .spin,
-  .dot.working,
-  .av-dot.working,
-  .mark.pulse svg,
   .drill-dock {
     animation: none;
   }
