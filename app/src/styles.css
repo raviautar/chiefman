@@ -460,30 +460,34 @@ svg {
 }
 
 /* The foot of the sidebar: a bar per plan limit, in ink; orange from 80%. */
+/* The plan's limits: one quiet line each, its name and a thin bar. */
 .usage {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 0 8px;
 }
-.u + .u {
-  margin-top: 12px;
-}
-.u-top {
+.u {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 16px;
   font-size: var(--small);
-  color: var(--t2);
+  color: var(--t3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.u-top b {
-  font-weight: var(--bold);
-  color: var(--ink);
-}
-.u-top span {
-  margin-left: auto;
+.u b {
+  flex-shrink: 0;
+  width: 4.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--regular);
 }
 .u-bar {
-  height: 4px;
-  margin-top: 6px;
+  flex: 1;
+  height: 3px;
   border-radius: var(--r-full);
   background: var(--fill-2);
   overflow: hidden;
@@ -492,10 +496,23 @@ svg {
   display: block;
   height: 100%;
   border-radius: var(--r-full);
-  background: var(--ink);
+  background: var(--t3);
+}
+.u.high {
+  color: var(--t2);
 }
 .u.high .u-bar i {
   background: var(--asks);
+}
+.ws {
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding: 0 8px;
+  font-size: var(--small);
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .nav-quiet {
   margin: 8px 10px 0;

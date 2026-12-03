@@ -930,8 +930,7 @@ export function App() {
     else if (viewing.current === 'chief') setNothing(true);
   }, [drill?.id]);
   const meter = box && live ? meterOf(box) : '';
-  // The plan's limits: in the model picker always, in the sidebar from 80%.
-  const highPlan = (planInfo.plan || []).filter((l) => l.pct >= 80);
+  // The plan's limits in words, for the model picker.
   const planLines = (planInfo.plan || []).map((l) => `${planLabel(l.label)} ${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`);
   // A skill the open box cannot run has no button.
   const skills: Skill[] = live ? SKILLS.filter((s) => box!.skills?.includes(s.name)) : [];
@@ -1223,23 +1222,29 @@ export function App() {
           </div>
         )}
         <div style={{ flex: 1 }} />
-        {/* A plan limit shows here only from 80%; below, the model picker
-            says how much is used. */}
-        {highPlan.length > 0 && (
+        {/* The plan's limits, a thin bar each; how much and the time left to
+            its reset show on hover (and in the model picker), and at rest
+            from 80%. */}
+        {planInfo.plan && (
           <div className="usage" role="group" aria-label="Plan usage">
-            {highPlan.map((l) => (
-              <div key={l.label} className="u high">
-                <div className="u-top">
+            {planInfo.plan.map((l) => {
+              const said = `${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`;
+              const high = l.pct >= 80;
+              return (
+                <div key={l.label} className={'u tip up' + (high ? ' high' : '')} data-tip={said}>
                   <b>{planLabel(l.label)}</b>
-                  <span>
-                    {Math.round(l.pct)}%{l.resets != null ? ` · ${until(l.resets, now)} left` : ''}
-                  </span>
+                  <div className="u-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.pct)} aria-label={`${planLabel(l.label)}: ${said}`}>
+                    <i style={{ width: `${Math.max(0, Math.min(100, l.pct))}%` }} />
+                  </div>
+                  {high && <span>{said}</span>}
                 </div>
-                <div className="u-bar">
-                  <i style={{ width: `${Math.max(0, Math.min(100, l.pct))}%` }} />
-                </div>
-              </div>
-            ))}
+              );
+            })}
+          </div>
+        )}
+        {planInfo.workspace && (
+          <div className="ws" title="Workspace">
+            {planInfo.workspace.name}
           </div>
         )}
       </nav>
