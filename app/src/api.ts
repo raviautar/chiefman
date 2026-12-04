@@ -25,6 +25,8 @@ export interface Box {
   last?: { line: string; at: number } | null;
   since: number | null;
   activity: string | null;
+  // While it works: the step its turn is on now, in the timeline's words.
+  step?: string | null;
   menu: Menu | null;
   // A panel (/mcp, /status) or an editor shows where Claude's prompt was.
   panel?: boolean;

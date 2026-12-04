@@ -536,6 +536,14 @@ class Hub {
     return { live: lv.summary(from, shells), todo: lv.todo(from), last: lv.last };
   }
 
+  // The step its turn is on now, in the timeline's words ("Read App.tsx").
+  stepOf(b) {
+    const u = this.usage.get(b.windowId);
+    const t = b.claude && u && u.live && u.live.turn;
+    const s = t && t.steps[t.steps.length - 1];
+    return (s && s.say) || null;
+  }
+
   // The long form of what runs, for the card he opened.
   liveDetail(paneId) {
     const b = this.boxes.find((x) => x.paneId === paneId);
@@ -563,6 +571,7 @@ class Hub {
         ...lv,
         since: this.working.get(b.paneId) || null,
         activity: this.working.has(b.paneId) ? sc.activity || null : null,
+        step: this.working.has(b.paneId) ? this.stepOf(b) : null,
         menu: sc.menu || null,
         panel: !!(b.claude && sc.panel),
         mode: (b.claude && sc.mode) || null,

@@ -52,6 +52,11 @@ function useMedia(q: string) {
 // a card's You decide (Blocks.tsx), so its chat shows it the same way.
 const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
 
+// A sent message and its copy in the log, both through norm. Claude may keep
+// a long message its own way past its start, so a long one matches by its
+// first 200 characters.
+const sameSent = (a: string, b: string) => a.slice(0, 200) === b.slice(0, 200);
+
 // How long it has worked: 3s, 4m, 1h 5m.
 function took(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -152,6 +157,8 @@ function lineOf(b: Box, need: string | null) {
   if (b.menu) return plainText(b.menu.question.split('\n')[0]) || 'Asks you';
   if (need && b.tab !== 'limit') return plainText(need);
   if (stops) return stops;
+  // While it works: the step it is on, never its last reply.
+  if (b.status === 'working') return b.step || (b.live ? runText(b.live) : 'Thinking');
   if (b.tab === 'working' && b.live) return runText(b.live);
   return plainText(b.said?.line || '');
 }
@@ -318,7 +325,7 @@ export function App() {
           // His message, back from the log, replaces its sent bubble quietly.
           const list = pending.current[ev.paneId] || [];
           for (const a of ev.added) {
-            if (a.item.k === 'you' && list.some((p) => !p.skill && p.n === norm(a.item.t))) quiet.current.add(a.item.id);
+            if (a.item.k === 'you' && list.some((p) => !p.skill && sameSent(p.n, norm(a.item.t)))) quiet.current.add(a.item.id);
             if (a.item.k === 'work' && list.some((p) => p.skill && p.n === a.item.t)) quiet.current.add(a.item.id);
           }
           setChats((c) => {
@@ -873,7 +880,7 @@ export function App() {
       const shown = await api().mask(text);
       const n = norm(shown);
       const list = pending.current[p] || [];
-      const base = youCount(p, n) + list.filter((x) => !x.skill && x.n === n).length;
+      const base = youCount(p, n) + list.filter((x) => !x.skill && sameSent(x.n, n)).length;
       pending.current[p] = [...list, { id, t: shown, n, base, queued: later, ...(opts.answer ? { answer: true } : {}) }];
       setTick((t) => t + 1);
     }
@@ -952,7 +959,7 @@ export function App() {
 
   function youCount(paneId: string, n: string) {
     const items = chats[paneId]?.items || [];
-    return items.filter((i) => i.k === 'you' && norm(i.t) === n).length;
+    return items.filter((i) => i.k === 'you' && sameSent(norm(i.t), n)).length;
   }
 
   function workCount(paneId: string, t: string) {
@@ -1576,11 +1583,12 @@ export function App() {
                       <Chevron />
                     </button>
                     {headState && <Word state={headState} since={box.since} left={limitLeft} />}
-                    {meter && !more && (
-                      <div className="meter-card" role="tooltip">
+                    {/* What it cost and how full its context is, always, quiet. */}
+                    {meter && (
+                      <span className="head-meter" title={meter} aria-label={meter}>
                         <ContextRing box={box} />
-                        {meter}
-                      </div>
+                        {costOf(box)}
+                      </span>
                     )}
                     {more && <BoxSheet box={box} items={(boxPane && chats[boxPane]?.items) || []} boxes={boxes} actions={sheetActions} onClose={closeSheet} />}
                   </>

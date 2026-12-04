@@ -858,29 +858,25 @@ svg {
 }
 
 /* What the box cost and how full its context is: on hover of its name. */
-.meter-card {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: -8px;
-  z-index: 30;
-  padding: 6px 10px;
-  border-radius: var(--r-control);
-  background: var(--white);
-  box-shadow: var(--shadow);
+/* The open box's context ring and cost, at rest beside its name, quiet. */
+.head-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
   font-size: var(--small);
-  color: var(--t2);
+  color: var(--t3);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--quick) ease;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  cursor: default;
 }
-.head-name:hover .meter-card {
-  opacity: 1;
-  transition-delay: var(--move);
+.head-meter .ring-ctx {
+  --ring: var(--t3);
+  width: 14px;
+  height: 14px;
+}
+.head-meter .ring-ctx.high {
+  --ring: var(--asks);
 }
 .head-name .menu {
   top: calc(100% + 4px);
