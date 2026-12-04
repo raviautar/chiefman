@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('chiefman', {
   closeBox: (paneId) => ipcRenderer.invoke('cm:close-box', paneId),
   rewind: (paneId, spec) => ipcRenderer.invoke('cm:rewind', paneId, spec),
   files: (paneId, query) => ipcRenderer.invoke('cm:files', paneId, query),
+  commands: (paneId) => ipcRenderer.invoke('cm:commands', paneId),
   steps: (paneId, ids) => ipcRenderer.invoke('cm:steps', paneId, ids),
   live: (paneId) => ipcRenderer.invoke('cm:live', paneId),
   drafts: () => ipcRenderer.invoke('cm:drafts'),

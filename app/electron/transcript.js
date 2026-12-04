@@ -10,7 +10,8 @@ const { tailOf } = require('./live');
 const CHUNK = 16 * 1024 * 1024;
 const KEEP_TYPES = ['{"type":"user"', '{"type":"assistant"', '{"type":"system"', '{"type":"attachment"', '{"type":"pr-link"'];
 // Commands the app sends for its own buttons; they never show as bubbles.
-const HIDDEN = /^\/(model|effort|rename|remote-control|context|compact|clear)\b/;
+// /context shows, with its answer as a card.
+const HIDDEN = /^\/(model|effort|rename|remote-control|compact|clear)\b/;
 const NOT_A_MESSAGE = /^\s*(<(command-|local-command|bash-|system-reminder|task-notification|user-prompt-submit|teammate-message|tick>)|\[Request interrupted|Caveat: )/;
 // The skills the buttons under the message box run. A run shows as one quiet
 // tag, the same words as the button, whichever plugin's copy ran

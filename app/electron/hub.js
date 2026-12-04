@@ -6,12 +6,13 @@ const { Transcript } = require('./transcript');
 const { newestDrill } = require('./drilldown');
 const { State } = require('./state');
 const { mask } = require('./mask');
-const { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove } = require('./screen');
+const { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove, promptShown } = require('./screen');
 const { Live, askWords } = require('./live');
 const { DefaultKeeper } = require('./defaults');
 const { Usage, modelName } = require('./usage');
 const { readPlan, readWorkspace } = require('./plan');
 const { buttonSkills, pluginDirsIn } = require('./skills');
+const { slashList, builtIns } = require('./commands');
 const { markText, unmark } = require('./mark');
 const { execFile } = require('child_process');
 
@@ -531,6 +532,7 @@ class Hub {
         since: this.working.get(b.paneId) || null,
         activity: this.working.has(b.paneId) ? sc.activity || null : null,
         menu: sc.menu || null,
+        panel: !!(b.claude && sc.panel),
         mode: (b.claude && sc.mode) || null,
         switching: this.switching.has(b.paneId) ? { ...this.switching.get(b.paneId), asking: !!sc.menu } : null,
         ...this.meter(b),
@@ -582,7 +584,7 @@ class Hub {
           try {
             skills = buttonSkills(this.cfg.claudeHome, cwd, pluginDirsIn(a, this.cfg.pluginDirs));
           } catch {}
-          this.launch.set(b.claude.pid, { model: m ? ALIASES[m[1]] || m[1] : null, effort: e && EFFORTS.includes(e[1]) ? e[1] : null, skills });
+          this.launch.set(b.claude.pid, { model: m ? ALIASES[m[1]] || m[1] : null, effort: e && EFFORTS.includes(e[1]) ? e[1] : null, skills, args: a });
           this.emitBoxes();
         });
       }
@@ -1183,6 +1185,8 @@ class Hub {
           menu: menu && this.maskMenu(menu),
           mode: parseMode(text),
           shells: parseShells(text),
+          // A panel (/mcp, /status) or an editor took the prompt's place.
+          panel: !w && !menu && !promptShown(text),
         };
         if (JSON.stringify(sc) !== JSON.stringify(this.screens.get(b.paneId) || {})) {
           this.screens.set(b.paneId, sc);
@@ -1194,6 +1198,8 @@ class Hub {
     }
     if (changed) this.emitBoxes();
     this.syncRemote();
+    // An open panel is read often, so the chat comes back soon after it closes.
+    if ([...this.screens.values()].some((s) => s && s.panel)) this.soon('poll', 500, () => this.pollScreens());
   }
 
   maskMenu(menu) {
@@ -2374,6 +2380,27 @@ class Hub {
       }
       if (i > 4) return;
     }
+  }
+
+  // ---- the "/" list ----------------------------------------------------------
+
+  // What "/" offers in a box, read from its folders again after 30 seconds.
+  commands(paneId) {
+    const box = this.boxes.find((b) => b.paneId === paneId);
+    if (!box || !box.claude) return builtIns();
+    const args = (this.launch.get(box.claude.pid) || {}).args || '';
+    const key = `${box.claude.cwd}\n${args}`;
+    this.cmdCache = this.cmdCache || new Map();
+    const c = this.cmdCache.get(key);
+    if (c && Date.now() - c.at < 30000) return c.list;
+    let list;
+    try {
+      list = slashList(this.cfg.claudeHome, box.claude.cwd, args, this.cfg.pluginDirs);
+    } catch {
+      list = builtIns();
+    }
+    this.cmdCache.set(key, { at: Date.now(), list });
+    return list;
   }
 
   // ---- files for @ -----------------------------------------------------------

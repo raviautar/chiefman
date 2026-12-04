@@ -100,4 +100,4 @@ function buttonSkills(claudeHome, cwd, pluginDirs) {
   return BUTTONS.filter((n) => names.has(n));
 }
 
-module.exports = { buttonSkills, pluginDirsIn };
+module.exports = { buttonSkills, pluginDirsIn, enabledPlugins };

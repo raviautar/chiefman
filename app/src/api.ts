@@ -26,6 +26,8 @@ export interface Box {
   since: number | null;
   activity: string | null;
   menu: Menu | null;
+  // A panel (/mcp, /status) or an editor shows where Claude's prompt was.
+  panel?: boolean;
   cost: number | null;
   context: number | null;
   model: string | null;
@@ -49,6 +51,14 @@ export interface Box {
   // something), and when, for its sidebar row.
   said?: { line: string; at: number } | null;
   lastPane?: string | null;
+}
+
+// A command or skill "/" offers. panel: its answer is a panel in the terminal.
+export interface SlashCmd {
+  name: string;
+  desc: string;
+  kind: 'built-in' | 'skill' | 'command';
+  panel?: boolean;
 }
 
 export interface Recent {
@@ -350,6 +360,8 @@ interface Bridge {
   closeBox(paneId: string): Promise<Result>;
   rewind(paneId: string, spec: { text: string; id: string; dupAfter: number }): Promise<Result>;
   files(paneId: string, query: string): Promise<string[]>;
+  // What "/" offers in this box.
+  commands(paneId: string): Promise<SlashCmd[]>;
   steps(paneId: string, ids: string[]): Promise<StepDetail[]>;
   // What the box started that runs on its own, in full.
   live(paneId: string): Promise<LiveItem[]>;

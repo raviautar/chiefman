@@ -280,6 +280,7 @@ function wireIpc() {
       : { ok: false, reason: 'Bad request.' },
   );
   handle('cm:files', (p, q) => (PANE.test(p) && typeof q === 'string' && q.length < 200 ? hub.files(p, q) : []));
+  handle('cm:commands', (p) => (PANE.test(p) ? hub.commands(p) : []));
   handle('cm:steps', (p, ids) =>
     PANE.test(p) && Array.isArray(ids) && ids.length <= 50 && ids.every((i) => typeof i === 'string' && i.length < 200) ? hub.stepDetail(p, ids) : [],
   );

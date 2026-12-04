@@ -391,6 +391,14 @@ function parseMode(screen) {
   return null;
 }
 
+// Claude's own prompt is on screen: a ❯ line right under a rule. A panel
+// (/mcp, /status) or an editor takes its place until it closes.
+function promptShown(screen) {
+  const lines = plainLines(screen.replace(/\s+$/, ''));
+  for (let i = lines.length - 1; i > 0 && i >= lines.length - 60; i--) if (/^\s*❯/.test(lines[i]) && RULE.test(lines[i - 1])) return true;
+  return false;
+}
+
 // What is typed at the prompt, as plain text.
 function promptText(screen) {
   const lines = plainLines(screen);
@@ -405,4 +413,4 @@ function promptText(screen) {
   return out.join('\n').replace(/\s+$/, '');
 }
 
-module.exports = { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove };
+module.exports = { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove, promptShown };
