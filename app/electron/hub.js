@@ -465,8 +465,10 @@ class Hub {
     // An agent of its own that still runs keeps a box working, also when
     // its tab went pink or green (the agent waits on a shell of its own, or
     // the box said it waits); a limit or a question for him still shows.
+    // A command of its own that still runs keeps a done tab working.
     const own = TAB_STATES[t.state];
     if (live && live.agents && (own === 'waiting' || own === 'done')) return 'working';
+    if (live && live.commands && own === 'done') return 'working';
     if (own) return own;
     const turn = this.working.has(b.paneId);
     if (turn && /^compacting\b/i.test(sc.activity || '')) return 'compacting';
@@ -674,6 +676,7 @@ class Hub {
       modelName: modelName(model),
       effort,
       said: cur && cur.said ? cur.said : null,
+      need: cur ? cur.need : null,
     };
   }
 

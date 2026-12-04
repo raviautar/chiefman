@@ -50,6 +50,10 @@ export interface Box {
   // The last line the box said (its first question, when it asks him
   // something), and when, for its sidebar row.
   said?: { line: string; at: number } | null;
+  // The first words of the newest open card in its replies that waits for
+  // him (questions, your turn, buttons), and when that reply came; null
+  // once his message answered it.
+  need?: { line: string; at: number } | null;
   lastPane?: string | null;
 }
 

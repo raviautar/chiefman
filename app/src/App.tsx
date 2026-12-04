@@ -77,8 +77,8 @@ function panelFor(narrow: boolean) {
 
 // The quiet line under a box's name in the sidebar: what it does now, what
 // it asks, what stops it ("Limit · …", "Waiting · …", "Compacting"), or the
-// last line it said.
-function lineOf(b: Box) {
+// last line it said. need: the open card's first words, while it waits on him.
+function lineOf(b: Box, need: string | null) {
   if (b.status === 'starting') return 'Starting…';
   if (b.status === 'resuming') return 'Coming back…';
   if (b.status === 'failed') return "Didn't start";
@@ -88,10 +88,22 @@ function lineOf(b: Box) {
   if (b.menu?.perm) return `Asks to ${b.menu.perm.say.charAt(0).toLowerCase()}${b.menu.perm.say.slice(1)}`;
   if (b.menu && b.menu.plan !== undefined) return 'Asks to approve its plan';
   if (b.menu) return plainText(b.menu.question.split('\n')[0]) || 'Asks you';
+  if (need && b.tab !== 'limit') return plainText(need);
   if (stops) return stops;
   if (b.status === 'working' && b.activity) return b.activity;
-  if (b.tab === 'working' && b.live?.agents) return runText(b.live);
+  if (b.tab === 'working' && b.live) return runText(b.live);
   return plainText(b.said?.line || '');
+}
+
+// A row's colour: its tab's, but asks while a card in its replies or Claude
+// Code's own question waits on him and no turn runs. sentAt: when his newest
+// message to it went; a card older than that is answered.
+function rowState(b: Box, sentAt: number): { state: Box['tab']; need: string | null } {
+  if (b.ended || b.status === 'ended' || b.status === 'off' || b.status === 'failed') return { state: b.tab, need: null };
+  if (b.tab === 'compacting' || b.tab === 'limit') return { state: b.tab, need: null };
+  if (b.menu && !b.switching) return { state: 'asks', need: null };
+  const need = b.need && b.need.at > sentAt && b.status !== 'working' ? b.need.line : null;
+  return { state: need ? 'asks' : b.tab, need };
 }
 
 const modelLabel = (id: string) => (MODELS.find((m) => m[0] === id) || ['', id])[1];
@@ -1193,13 +1205,15 @@ export function App() {
         <div className="nav-list">
           {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
             const on = !newConv && box?.name === b.name;
-            const line = lineOf(b);
+            const sentAt = Math.max(0, ...(b.paneId ? pending.current[b.paneId] || [] : []).map((p) => Number(p.id.slice(1)) || 0));
+            const { state, need } = rowState(b, sentAt);
+            const line = lineOf(b, need);
             const cost = costOf(b);
             const off = b.status === 'off' || b.status === 'failed' || b.status === 'ended' || !!b.ended;
             return (
               <button
                 key={b.id}
-                className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(b.tab)}
+                className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(state)}
                 onClick={() => {
                   hidePeek();
                   goTo(b.name);
@@ -1207,14 +1221,14 @@ export function App() {
                 onMouseEnter={(e) => showPeek(b.name, e.currentTarget, i < 9 && !tucked(b) ? `⌘${i + 1}` : '')}
                 onMouseLeave={hidePeek}
               >
-                <Avatar box={b} />
+                <Avatar box={state === b.tab ? b : { ...b, tab: state }} />
                 <span className="txt">
                   <span className="top">
                     <span className="name">{b.name}</span>
                     {/* What the box cost, on hover. */}
                     {cost && <span className="row-cost">{cost}</span>}
                   </span>
-                  {line && <span className={'pv' + (b.menu ? ' need' : '')}>{line}</span>}
+                  {line && <span className={'pv' + (state === 'asks' ? ' need' : '')}>{line}</span>}
                 </span>
               </button>
             );

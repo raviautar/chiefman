@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { mask } = require('./mask');
 const { readBlocks } = require('./blocks');
+const { MARK, unmark } = require('./mark');
 
 // Dollars per million tokens: input, output, cache read; then the context
 // window. Read on 2026-11-20 from the claude-api skill (its table is cached
@@ -79,6 +80,36 @@ function sayLine(text, b) {
   return mask(lines[lines.length - 1] || '').slice(0, 160);
 }
 
+// The cards of a reply that wait for him, each with the first words his
+// sidebar row shows: its questions, its your-turn steps, its buttons.
+function needsOf(b, line, at, msg) {
+  if (!b) return [];
+  const out = [];
+  if (b.asks) out.push({ kind: 'asks', line, at, msg });
+  for (const c of b.cards || []) {
+    if (c.kind === 'turn') out.push({ kind: 'turn', line: mask(plainLine(c.steps[0].text)).slice(0, 160), at, msg });
+    else if (c.kind === 'actions') out.push({ kind: 'actions', line: line || mask(c.buttons.join(' · ')).slice(0, 160), buttons: c.buttons, at, msg });
+  }
+  return out;
+}
+
+// The app's own words for a card's button (Chat.tsx, Blocks.tsx, Answers.tsx).
+const CHECK_NOW = 'Check it again now and tell me where it stands.';
+const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
+const DECIDE_TAIL = 'You decide: your recommended choice, else your best call. Then go on.';
+
+// Which cards his message answers: a card's own button answers that card
+// alone, answers by number the questions; any other message all of them.
+function closes(text, needs) {
+  const t = text.trim();
+  if (t === CHECK_NOW || /^This failed: /.test(t)) return [];
+  if (/^done(, not [\d, ]+)?$/i.test(t) || /chiefman typed |chiefman could not type |Do it for me: /i.test(t)) return ['turn'];
+  if (t === YOU_DECIDE || needs.some((n) => n.kind === 'actions' && n.buttons.includes(t))) return ['actions'];
+  const ls = t.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (ls.length && ls.every((l) => /^\d{1,2}[.)]\s+\S/.test(l) || l === DECIDE_TAIL)) return ['asks'];
+  return null;
+}
+
 // Follows one session log and its subagent logs for what they cost, which
 // model answered last, how full the context is, model or effort switches,
 // the last line the box said, and the name a title block gives it.
@@ -94,6 +125,33 @@ class Usage {
     this.said = null;
     this.title = null;
     this.busy = false;
+    // The cards in replies to the app since his last message that still
+    // wait for him; only such a reply has cards.
+    this.needs = [];
+    this.lastApp = false;
+  }
+
+  // The first card that waits for him in the newest reply that has one.
+  get need() {
+    const last = this.needs[this.needs.length - 1];
+    if (!last) return null;
+    const n = this.needs.find((x) => x.msg === last.msg);
+    return { line: n.line, at: n.at };
+  }
+
+  // His message, as the log keeps it: it answers some cards or all.
+  prompt(d) {
+    if (d.type !== 'user' || d.isSidechain || d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly) return;
+    const c = d.message && d.message.content;
+    const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n') : '';
+    if (!raw.trim() || raw.includes('<task-notification>') || /^\s*(\[Request interrupted|<local-command-std|<bash-std|<system-reminder>|Caveat: )/.test(raw)) return;
+    this.lastApp = raw.includes(MARK);
+    if (!this.needs.length) return;
+    const kinds = closes(unmark(raw).text, this.needs);
+    const left = kinds ? this.needs.filter((n) => !kinds.includes(n.kind)) : [];
+    if (left.length === this.needs.length) return;
+    this.needs = left;
+    this.seq++;
   }
 
   subDir() {
@@ -152,12 +210,19 @@ class Usage {
 
   line(line, main) {
     // The big request logs start with their type; message lines do not.
-    if (line.startsWith('{"type":"') && !line.startsWith('{"type":"assistant"') && !line.startsWith('{"type":"system"')) return;
+    if (line.startsWith('{"type":"') && !line.startsWith('{"type":"assistant"') && !line.startsWith('{"type":"system"') && !line.startsWith('{"type":"user"')) return;
     const assistant = line.includes('"usage"') && line.includes('"type":"assistant"');
     // Claude logs a command's output as a system line or, in newer versions,
     // as a user line holding <local-command-stdout>.
     const local = main && (line.includes('"local_command"') || line.includes('local-command-stdout'));
-    if (!assistant && !local) return;
+    if (!assistant && !local) {
+      if (main && line.includes('"type":"user"') && !line.includes('"tool_result"')) {
+        try {
+          this.prompt(JSON.parse(line));
+        } catch {}
+      }
+      return;
+    }
     let d;
     try {
       d = JSON.parse(line);
@@ -187,7 +252,9 @@ class Usage {
         .join('\n');
       const b = readBlocks(text);
       const line = text.trim() ? sayLine(text, b) : '';
-      if (line) this.said = { line, at: Date.parse(d.timestamp) || 0 };
+      const at = Date.parse(d.timestamp) || 0;
+      if (line) this.said = { line, at };
+      if (this.lastApp) this.needs.push(...needsOf(b, line, at, msg.id));
       // The first name a reply gives itself in a title block.
       if (b && b.title && !this.title) this.title = b.title;
     }
