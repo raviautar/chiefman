@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Someone stands with their small boxes on arcs around them">
+  <defs>
+    <linearGradient id="pf-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9d3f5"/>
+      <stop offset="1" stop-color="#f7e3d0"/>
+    </linearGradient>
+    <clipPath id="pf-round"><circle cx="160" cy="124" r="104"/></clipPath>
+  </defs>
+  <circle cx="160" cy="124" r="104" fill="url(#pf-sky)"/>
+  <g clip-path="url(#pf-round)" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7">
+    <path d="M68 240 V196 A92 92 0 0 1 252 196 V240"/>
+    <path d="M100 240 V196 A60 60 0 0 1 220 196 V240"/>
+  </g>
+
+  <!-- the boxes on their arcs -->
+  <g>
+    <rect x="62" y="146" width="22" height="20" rx="5" fill="#ffffff"/><circle cx="73" cy="156" r="3.6" fill="#9ece6a"/>
+    <rect x="94" y="84" width="22" height="20" rx="5" fill="#ffffff"/><circle cx="105" cy="94" r="3.6" fill="#3e7bfa"/>
+    <rect x="149" y="56" width="22" height="20" rx="5" fill="#ffffff"/><circle cx="160" cy="66" r="3.6" fill="#ff9e64"/>
+    <rect x="204" y="84" width="22" height="20" rx="5" fill="#ffffff"/><circle cx="215" cy="94" r="3.6" fill="#8b5cf6"/>
+    <rect x="236" y="146" width="22" height="20" rx="5" fill="#ffffff"/><circle cx="247" cy="156" r="3.6" fill="#ff79c6"/>
+  </g>
+
+  <ellipse cx="160" cy="226" rx="70" ry="5" fill="#1f2a48" opacity="0.14"/>
+  <!-- the person -->
+  <path d="M150 182 L146 222 M170 182 L174 222" stroke="#3b5b9a" stroke-width="13" stroke-linecap="round" fill="none"/>
+  <path d="M138 226 c0 -6 4 -8 9 -8 c5 0 8 3 8 8 z M166 226 c0 -6 4 -8 9 -8 c5 0 8 3 8 8 z" fill="#1f2a48"/>
+  <path d="M140 188 C 136 160, 140 138, 146 128 L 174 128 C 180 138, 184 160, 180 188 Z" fill="#f59a4a"/>
+  <path d="M146 134 L134 158 L124 176" stroke="#e8b48f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M174 134 L186 158 L196 176" stroke="#e8b48f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="154" y="114" width="12" height="18" rx="5" fill="#d39a74"/>
+  <path d="M142 108 a18 18 0 0 1 36 0 v16 c-4 3 -8 3 -10 0 v-10 h-16 v10 c-2 3 -6 3 -10 0 z" fill="#1f2a48"/>
+  <ellipse cx="160" cy="110" rx="11" ry="13" fill="#e8b48f"/>
+  <path d="M148 106 c3 -10 20 -12 24 -1 c-6 -3 -18 -3 -24 1 z" fill="#1f2a48"/>
+</svg>

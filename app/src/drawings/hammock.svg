@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="Someone rests in a hammock between two palms">
+  <defs>
+    <linearGradient id="hm-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c3d1f0"/>
+      <stop offset="1" stop-color="#fbe4c6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="160" cy="112" r="96" fill="url(#hm-sky)"/>
+  <circle cx="214" cy="62" r="13" fill="#fffaf1"/>
+  <rect x="88" y="56" width="54" height="3" rx="1.5" fill="#ffffff" opacity="0.6"/>
+  <ellipse cx="160" cy="204" rx="120" ry="6" fill="#1f2a48" opacity="0.12"/>
+
+  <!-- two palms -->
+  <path d="M62 204 C 60 160, 64 120, 74 86 L 80 88 C 72 122, 70 162, 72 204 Z" fill="#1f2a48"/>
+  <path d="M77 86 c-18 -6 -34 0 -42 12 c16 -6 30 -6 42 -2 z M77 86 c-6 -16 -22 -22 -36 -18 c14 4 26 10 34 22 z M77 86 c10 -14 28 -16 40 -8 c-14 0 -28 4 -38 12 z M77 86 c18 -2 32 8 36 22 c-10 -10 -24 -16 -36 -18 z" fill="#3b5b9a"/>
+  <path d="M258 204 C 260 160, 256 120, 246 86 L 240 88 C 248 122, 250 162, 248 204 Z" fill="#1f2a48"/>
+  <path d="M243 86 c18 -6 34 0 42 12 c-16 -6 -30 -6 -42 -2 z M243 86 c6 -16 22 -22 36 -18 c-14 4 -26 10 -34 22 z M243 86 c-10 -14 -28 -16 -40 -8 c14 0 28 4 38 12 z M243 86 c-18 -2 -32 8 -36 22 c10 -10 24 -16 36 -18 z" fill="#5b78b5"/>
+
+  <!-- ropes and the hammock -->
+  <path d="M76 120 L100 138 M244 120 L220 138" stroke="#ead8bd" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- the person, lying back -->
+  <path d="M124 140 C 140 128, 170 126, 192 134" stroke="#3b5b9a" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <path d="M192 134 L214 128" stroke="#3b5b9a" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <ellipse cx="222" cy="126" rx="8" ry="5" fill="#e8b48f"/>
+  <path d="M104 142 C 110 128, 124 124, 140 130 L 150 140 C 136 146, 116 148, 104 142 Z" fill="#f7ead6"/>
+  <circle cx="98" cy="128" r="13" fill="#1f2a48"/>
+  <path d="M104 132 L118 114 L106 104" stroke="#e8b48f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M100 138 C 130 176, 190 176, 220 138 C 196 156, 124 156, 100 138 Z" fill="#f59a4a"/>
+  <path d="M100 138 C 130 166, 190 166, 220 138" stroke="#e0843a" stroke-width="3" fill="none"/>
+</svg>

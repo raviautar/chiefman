@@ -994,7 +994,7 @@ export function App() {
     ...(endedLine.length
       ? [{ label: endedLine.length === 1 ? 'Remove the ended box' : `Remove the ${endedLine.length} ended boxes`, run: () => void clearEnded(endedLine.map((b) => b.name)) }]
       : []),
-    { label: 'Feedback on the app', run: toggleFeedback },
+    { label: feedback ? 'Stop feedback' : 'Feedback on the app', run: toggleFeedback },
   ];
   const hints = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
 
