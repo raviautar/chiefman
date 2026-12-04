@@ -2328,12 +2328,6 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.qt-answers {
-  cursor: default;
-}
-.qt-line:has(.qt-answers):active {
-  background: var(--fill);
-}
 .qt-x {
   width: 22px;
   height: 22px;

@@ -622,7 +622,6 @@ export function ChatView({
       : menu.multi
         ? menu.options.filter((o) => o.box && o.checked && o.n !== menu.free).map((o) => o.n)
         : menu.options.filter((o) => o.n !== menu.free && choiceOf(o.label).recommended).slice(0, 1).map((o) => o.n);
-  const menuPicks = question ? ticked.map((n) => choiceOf(menu!.options.find((o) => o.n === n)?.label || '').label).filter(Boolean).join(', ') : '';
   // Claude Code's question as one card row: its choices, his picks.
   const menuChoices = menu && question ? shownOptions(menu).filter((o) => !menu.multi || o.box) : [];
   const menuN = (label: string) => menuChoices.find((o) => choiceOf(o.label).label === label)?.n;
@@ -717,20 +716,6 @@ export function ChatView({
       setPicks([]);
       setMenuWords('');
     } else for (const k of liveKeys) setEntry(k, null);
-  }
-
-  // The card's Send: only its answers go, by number, his own words after;
-  // what he typed in the field stays there.
-  async function sendAnswers() {
-    if (!answers || blocked) return;
-    const keys = new Set(liveKeys);
-    const was = Object.fromEntries(Object.entries(bundle).filter(([k]) => keys.has(k)));
-    setBundle((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !keys.has(k))));
-    stick.current = true;
-    if (bundle[ownKey]?.text.trim()) keepOwnWords(answers);
-    if (liveItem) keepCardSent(answers, liveItem.id, `${liveItem.id}:asks`, 'asks', 'Send');
-    const ok = await onSend(answers, { answer: true });
-    if (!ok && alive.current) setBundle((b) => ({ ...was, ...b }));
   }
 
   // You decide on a reply's questions: his own answers go, every other one
@@ -1088,10 +1073,11 @@ export function ChatView({
     return () => clearTimeout(t);
   }, [draft]);
 
-  // One Send: widget answers by number, then each quote with his reply, then
-  // what he typed, all in one message. Claude Code's question takes his
-  // picks and words; any other menu is answered by its buttons, and the note
-  // above the field says so.
+  // The one Send, the message box's arrow or Enter: widget answers by
+  // number, then each quote with his reply, then what he typed, all in one
+  // message. Answers alone answer only their card; the reply's other cards
+  // stay open. Claude Code's question takes his picks and words; any other
+  // menu is answered by its buttons, and the note above the field says so.
   async function submit(textIn?: string) {
     const typed = (textIn ?? draft).trim();
     if (menu) {
@@ -1116,6 +1102,7 @@ export function ChatView({
     onDraft(null);
     stick.current = true;
     if (bundle[ownKey]?.text.trim()) keepOwnWords(text);
+    if (answers && text === answers && liveItem) keepCardSent(text, liveItem.id, `${liveItem.id}:asks`, 'asks', 'Send');
     const ok = await onSend(text, { answer: !!answers });
     if (ok) return;
     if (!alive.current) return onLost(text);
@@ -1514,7 +1501,7 @@ export function ChatView({
                   onWords={(w) => setEntry(ownKey, w ? { text: w, words: w } : null)}
                   onPick={pickOn}
                   onField={(r, w) => setEntry(r.key, entryFor(r.n, r.kind, r.picks, w))}
-                  onSend={sendAnswers}
+                  onSend={() => void submit()}
                   onDecide={decideAll}
                   onClear={() => liveKeys.forEach((k) => setEntry(k, null))}
                 />
@@ -1591,7 +1578,8 @@ export function ChatView({
         {menu && menu.perm && <PermCard key={menuKey} menu={menu} busy={menuBusy} onPick={choose} onDeny={dismiss} />}
         {menu && menu.plan !== undefined && <PlanCard key={menuKey} menu={menu} busy={menuBusy || sending} onPick={choose} onKeep={dismiss} />}
         {menuRow && menu && (
-          // The same card as a reply's questions: picks mark, Send sends.
+          // The same card as a reply's questions: picks mark, the message
+          // box's arrow sends.
           <div className="ask rise" key={menuKey}>
             <QuestionCard
               rows={[menuRow]}
@@ -1599,7 +1587,7 @@ export function ChatView({
               words={menu.free != null ? menuWords : undefined}
               onWords={setMenuWords}
               onPick={(_r, p) => setMenuPicks(p)}
-              onSend={() => answerQuestion(menuWords, false)}
+              onSend={() => void submit()}
               onDecide={menu.free != null ? decideMenu : undefined}
               onCancel={canCancel(menu) ? dismiss : undefined}
               onClear={clearCard}
@@ -1753,12 +1741,7 @@ export function ChatView({
             model and Send. A click on its empty parts puts the cursor in. */}
         <div className={'composer' + (draft.startsWith('!') ? ' shell' : '') + (ended ? ' dim' : '')} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}>
           <Tray
-            answers={menuPicks || (answers ? oneLine(answers) : '')}
             quotes={quotes}
-            onClearAnswers={() => {
-              if (menuPicks) return setPicks([]);
-              for (const k of liveKeys) setEntry(k, null);
-            }}
             onReply={(k, text) => setBundle((b) => (b[k] ? { ...b, [k]: { ...b[k], text } } : b))}
             onRemove={(k) => setEntry(k, null)}
             onDone={() => input.current?.focus()}

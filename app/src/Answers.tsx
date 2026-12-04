@@ -217,8 +217,10 @@ function Row({
 }
 
 // Questions as one card: a row each with its number, its words and its
-// choices; "In your words" for an answer of his own; one Send. Sent, the
-// card is grey rows, "question · answer", and a click opens it again.
+// choices; "In your words" for an answer of his own. The card has no Send:
+// the message box's arrow, or Enter, sends his picks with all else he set
+// (onSend). Sent, the card is grey rows, "question · answer", and a click
+// opens it again.
 export function QuestionCard({
   rows,
   live,
@@ -259,7 +261,7 @@ export function QuestionCard({
   const cur = on ? currentRow(rows) : undefined;
   const awake = () => Date.now() - born.current >= WAKE;
   const send = () => {
-    if (ready && !sending) onSend?.();
+    if (!sending) onSend?.();
   };
 
   // Keys on the card itself: 1 to 9 pick on the current question, Enter on
@@ -349,7 +351,6 @@ export function QuestionCard({
   if (on && onDecide) buttons.push({ label: 'You decide', quiet: true, left: true, onClick: () => !sending && awake() && onDecide(), disabled: sending, title: 'It takes its recommended choice, else its own best call, and goes on' });
   if (on && words != null && onWords) buttons.push({ label: 'In your words', left: !onDecide, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
   if (on && onCancel) buttons.push({ label: 'Cancel', onClick: onCancel, title: 'Esc' });
-  if (on && onSend) buttons.push({ label: 'Send', main: true, onClick: send, disabled: !ready || sending, title: 'Enter' });
   return (
     <div className="qcard-wrap" onKeyDown={key}>
       <Card className={'qcard' + (on ? '' : ' still')} icon={<KindIcon kind="ask" />} title={head} hint={on ? '1 to 9 picks, Enter sends, Esc clears' : undefined} buttons={buttons}>

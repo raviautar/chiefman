@@ -396,19 +396,15 @@ export function Quoter({
   );
 }
 
-// What waits for Send, just above the message field: the widget answers as
-// one line, then one line per quote reply. A click on a reply edits it.
+// What waits for Send, just above the message field: one line per quote
+// reply. A click on a reply edits it. His picks show on their card only.
 export function Tray({
-  answers,
   quotes,
-  onClearAnswers,
   onReply,
   onRemove,
   onDone,
 }: {
-  answers: string;
   quotes: [string, Entry][];
-  onClearAnswers: () => void;
   onReply: (key: string, text: string) => void;
   onRemove: (key: string) => void;
   onDone: () => void;
@@ -417,7 +413,7 @@ export function Tray({
   // Leaving the field saves, and so do Enter and Escape: his words are kept.
   const cur = useRef(editing);
   cur.current = editing;
-  if (!answers && !quotes.length) return null;
+  if (!quotes.length) return null;
   const save = () => {
     const e = cur.current;
     if (!e) return;
@@ -427,17 +423,6 @@ export function Tray({
   };
   return (
     <div className="quote-tray">
-      {answers && (
-        <div className="qt-line">
-          <span className="qt-main qt-answers" title={answers}>
-            <Check />
-            {answers}
-          </span>
-          <button className="qt-x" aria-label="Clear these answers" title="Clear these answers" onClick={onClearAnswers}>
-            ×
-          </button>
-        </div>
-      )}
       {quotes.map(([key, e]) =>
         editing?.key === key ? (
           <div key={key} className="qt-line editing">
