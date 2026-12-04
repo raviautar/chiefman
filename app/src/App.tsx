@@ -1234,7 +1234,8 @@ export function App() {
                 <div key={l.label} className={'u tip up' + (high ? ' high' : '')} data-tip={said}>
                   <b>{planLabel(l.label)}</b>
                   <div className="u-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.pct)} aria-label={`${planLabel(l.label)}: ${said}`}>
-                    <i style={{ width: `${Math.max(0, Math.min(100, l.pct))}%` }} />
+                    {/* Any share above none shows, at least as a dot. */}
+                    {l.pct > 0 && <i style={{ width: `max(3px, ${Math.min(100, l.pct)}%)` }} />}
                   </div>
                   {high && <span>{said}</span>}
                 </div>
@@ -1242,8 +1243,10 @@ export function App() {
             })}
           </div>
         )}
+        {/* The machine's workspace as a small tag in its own colour, as on
+            the tab bar, so it never reads as a third bar's name. */}
         {planInfo.workspace && (
-          <div className="ws" title="Workspace">
+          <div className="ws" title="Workspace" style={{ '--ws': planInfo.workspace.colour } as React.CSSProperties}>
             {planInfo.workspace.name}
           </div>
         )}

@@ -185,12 +185,26 @@ svg {
   box-shadow: 0 0 0 3px var(--fill-2);
 }
 
+/* The boxes scroll in their own space above the foot. The list's last 16px
+   fade out, so a row cut by its edge never sits on the bars; scrolled to
+   the end, the last row clears the fade. A thin thumb says more are below. */
 .nav-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
   min-height: 0;
+  padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+.nav-list::-webkit-scrollbar {
+  width: 4px;
+  background: transparent;
+}
+.nav-list::-webkit-scrollbar-thumb {
+  border-radius: var(--r-full);
+  background: var(--thumb);
 }
 
 /* A box: its picture, its name, and the last line it said, the whole row in
@@ -459,13 +473,15 @@ svg {
   }
 }
 
-/* The foot of the sidebar: a bar per plan limit, in ink; orange from 80%. */
-/* The plan's limits: one quiet line each, its name and a thin bar. */
+/* The foot of the sidebar: the plan's limits, one quiet line each, its name
+   and a thin bar that shows its share (orange from 80%); then the workspace
+   tag. A clear gap keeps it apart from the boxes above. */
 .usage {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-top: 8px;
   padding: 0 8px;
 }
 .u {
@@ -485,11 +501,12 @@ svg {
   text-overflow: ellipsis;
   font-weight: var(--regular);
 }
+/* The track is dark enough to read as an empty bar at 0%. */
 .u-bar {
   flex: 1;
   height: 3px;
   border-radius: var(--r-full);
-  background: var(--fill-2);
+  background: color-mix(in srgb, var(--ink) 11%, var(--panel));
   overflow: hidden;
 }
 .u-bar i {
@@ -505,11 +522,19 @@ svg {
   background: var(--asks);
 }
 .ws {
+  --ws: var(--t3);
   flex-shrink: 0;
-  margin-top: 8px;
-  padding: 0 8px;
+  align-self: flex-start;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  margin: 12px 8px 0;
+  padding: 0 7px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ws) 28%, var(--panel));
   font-size: var(--small);
-  color: var(--t3);
+  color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
