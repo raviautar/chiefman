@@ -160,7 +160,7 @@ function coach(m: Made) {
 
 // ---- the strip: the box's time in its state colours ----
 
-const STATE: Record<SpellKind, { word: string; colour: string }> = {
+const SPELL: Record<SpellKind, { word: string; colour: string }> = {
   working: { word: 'Working', colour: '#3e7bfa' },
   asks: { word: 'Asked you', colour: '#ff9e64' },
   waiting: { word: 'Waited', colour: '#ff79c6' },
@@ -200,7 +200,7 @@ function Strip({ spells }: { spells: Spell[] }) {
   const last = Math.max(...spells.map((s) => s.to));
   const day = new Date(first).toDateString() !== new Date(last).toDateString();
   const sum = totals(spells);
-  const said = (Object.keys(STATE) as SpellKind[]).filter((k) => sum[k] > 0).map((k) => `${STATE[k].word} ${took(sum[k])}`);
+  const said = (Object.keys(SPELL) as SpellKind[]).filter((k) => sum[k] > 0).map((k) => `${SPELL[k].word} ${took(sum[k])}`);
   return (
     <div className="made-strip" role="img" aria-label={said.join(', ')} title={said.join(' · ')}>
       <div className="made-strip-bar">
@@ -208,7 +208,7 @@ function Strip({ spells }: { spells: Spell[] }) {
           s.kind === 'break' ? (
             <span key={i} className="ms-break" />
           ) : (
-            <span key={i} className={'ms-seg' + (s.kind ? ' on' : '')} style={{ flexGrow: s.ms, background: s.kind ? STATE[s.kind].colour : undefined }} />
+            <span key={i} className={'ms-seg' + (s.kind ? ' on' : '')} style={{ flexGrow: s.ms, background: s.kind ? SPELL[s.kind].colour : undefined }} />
           ),
         )}
       </div>
@@ -378,7 +378,7 @@ function drawShare(m: Made, who: string) {
       }
       const sw = s.kind ? Math.max(2, s.ms * per) : s.ms * per;
       if (s.kind) {
-        x.fillStyle = STATE[s.kind].colour;
+        x.fillStyle = SPELL[s.kind].colour;
         x.fillRect(at, sy, sw, 10);
       }
       at += sw;
@@ -386,15 +386,15 @@ function drawShare(m: Made, who: string) {
     x.restore();
     let lx = 60;
     const sum = totals(m.spells);
-    for (const k of Object.keys(STATE) as SpellKind[]) {
+    for (const k of Object.keys(SPELL) as SpellKind[]) {
       if (!sum[k]) continue;
       x.beginPath();
       x.arc(lx + 4, sy + 27, 4, 0, Math.PI * 2);
-      x.fillStyle = STATE[k].colour;
+      x.fillStyle = SPELL[k].colour;
       x.fill();
       x.font = `400 12px ${SANS}`;
       x.fillStyle = '#5f5f67';
-      const t = `${STATE[k].word} ${took(sum[k])}`;
+      const t = `${SPELL[k].word} ${took(sum[k])}`;
       x.fillText(t, lx + 14, sy + 31);
       lx += 14 + x.measureText(t).width + 20;
     }
