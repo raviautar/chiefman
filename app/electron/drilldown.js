@@ -105,6 +105,7 @@ function parseList(text) {
         .filter((w) => w.split(/\s+/).length <= 6 && !/https?:/.test(w));
       items.push({ n: Number(m[1]), text: shortLine(raw), full: stripMarks(raw).trim(), words: [...new Set(words)].slice(0, 4), now });
     }
+    items.alsoLine = also;
     items.also = also || items.filter((x) => !x.now).map((x) => x.text).join(' · ') || null;
     return items;
   }
@@ -149,6 +150,12 @@ function listOf(it) {
   if (hit && hit.t === it.t) return hit.list;
   const list = parseList(it.t.replace(/```[\s\S]*?(```|$)/g, ''));
   if (list && Array.isArray(it.asks)) {
+    // The questions block names the items that need him by their numbers:
+    // those, and only those, need him, whatever "Needs you: n" counted.
+    if (it.asks.some((q) => list.some((x) => x.n === q.n))) {
+      for (const x of list) x.now = it.asks.some((q) => q.n === x.n);
+      if ('alsoLine' in list) list.also = list.alsoLine || list.filter((x) => !x.now).map((x) => x.text).join(' · ') || null;
+    }
     for (const x of list) {
       const a = it.asks.find((q) => q.n === x.n);
       if (a && a.kind !== 'words' && a.kind !== 'text') x.ask = { kind: a.kind, options: a.options };
@@ -202,7 +209,13 @@ function newestDrill(items) {
   const last = lists[lists.length - 1];
   if (!last) return null;
   const answered = new Set();
-  for (const later of items.slice(last.i + 1)) if (later.k === 'you') for (const n of answeredNumbers(later.t)) answered.add(n);
+  // What he sent for each number, so a folded row says exactly that.
+  const said = {};
+  for (const later of items.slice(last.i + 1)) {
+    if (later.k !== 'you') continue;
+    for (const n of answeredNumbers(later.t)) answered.add(n);
+    for (const m of later.t.matchAll(/(?:^|\n)\s*(\d{1,2})[.):]?\s+(\S[^\n]*)/g)) if (last.list.some((x) => x.n === Number(m[1]))) said[Number(m[1])] = m[2].trim();
+  }
   const open = last.list.filter((x) => !answered.has(x.n));
   // total: what needed him when the list came, answered or not.
   return {
@@ -212,6 +225,7 @@ function newestDrill(items) {
     total: last.now.length,
     rest: open.filter((x) => !x.now).length,
     also: last.list.also || null,
+    said,
     folds: drillFolds(items, lists),
   };
 }

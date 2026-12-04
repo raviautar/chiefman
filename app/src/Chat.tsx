@@ -574,7 +574,10 @@ export function ChatView({
       alive.current = false;
     };
   }, []);
-  const items = chat?.items ?? [];
+  // A chief's list the app folds is answered in the drill panel only: the
+  // chat keeps no second copy of its questions.
+  const foldIds = Object.keys(folds).join(' ');
+  const items = useMemo(() => (chat?.items ?? []).map((i) => (i.asks && i.id in folds ? { ...i, asks: undefined } : i)), [chat?.items, foldIds]);
   const menu = box.menu;
   const starting = box.status === 'starting';
   const resuming = box.status === 'resuming';
