@@ -166,7 +166,7 @@ export type Widget =
   | { kind: 'actions'; buttons: string[] }
   | { kind: 'draft'; where: string; text: string }
   | { kind: 'turn'; steps: { text: string; url?: string }[] }
-  | { kind: 'result'; label: string; passed: number | null; failed: number | null; fails: { name: string; why?: string }[]; url?: string }
+  | { kind: 'result'; label: string; passed: number | null; failed: number | null; skipped?: number; fails: { name: string; why?: string }[]; url?: string }
   | { kind: 'waiting'; on: string; then?: string; url?: string };
 
 export interface Item {

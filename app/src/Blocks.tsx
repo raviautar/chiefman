@@ -317,12 +317,23 @@ function Turn({ id, steps, live, did, keys, onDismiss, onSend }: Common & { id: 
   );
 }
 
-// A test run: a ring of the passed share in green over red, one count line,
-// the failed names, a reason under a name on a click, and the run.
-function Result({ label, passed, failed, fails, url, live, keys, onDismiss }: Common & Extract<Widget, { kind: 'result' }>) {
+// A test run: a ring of the passed share in green over red, one count line
+// (failed in red, passed in grey, skipped lighter), the failed names, a
+// reason under a name on a click, and the run.
+function Result({ label, passed, failed, skipped, fails, url, live, keys, onDismiss }: Common & Extract<Widget, { kind: 'result' }>) {
   const [why, setWhy] = useState<number | null>(null);
   const bad = (failed ?? 0) > 0;
-  const count = [bad ? `${failed} failed` : '', passed != null ? `${passed} passed` : bad ? '' : 'none failed'].filter(Boolean).join(' · ');
+  const parts = [
+    bad && <span className="bk-bad">{failed} failed</span>,
+    passed != null ? `${passed} passed` : !bad && 'none failed',
+    !!skipped && <span className="bk-skip">{skipped} skipped</span>,
+  ].filter(Boolean);
+  const count = parts.map((p, i) => (
+    <span key={i}>
+      {i > 0 && ' · '}
+      {p}
+    </span>
+  ));
   const all = (passed ?? 0) + (failed ?? 0);
   const share = bad ? (all ? (passed ?? 0) / all : 0) : 1;
   const open = () => url && api().openUrl(url);
@@ -332,7 +343,6 @@ function Result({ label, passed, failed, fails, url, live, keys, onDismiss }: Co
       icon={<Ring share={share} tick={!bad} className="ring-result" />}
       title={label || 'Test run'}
       state={count}
-      tone={bad ? 'failed' : 'passed'}
       done={!live}
       hint={away(keys)}
       buttons={url ? [{ label: 'Open run', onClick: open, title: enter(keys) }] : undefined}

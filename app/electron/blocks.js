@@ -6,7 +6,7 @@
 //   ```actions        up to four buttons; a click sends the words
 //   ```draft slack    text he posts himself; where it goes after "draft"
 //   ```your turn      steps only he can do, each with an optional link
-//   ```result         passed N, failed N, one line per failure, a link
+//   ```result         passed N, failed N, skipped N, one line per failure, a link
 //   ```waiting        what the box waits on, what it does after, a link
 //   ```title          two or three words that name a new box; never shown
 //
@@ -162,6 +162,7 @@ function readTurn(lines) {
 function readResult(lines, label) {
   let passed = null;
   let failed = null;
+  let skipped = null;
   let url = null;
   const fails = [];
   for (const raw of lines) {
@@ -174,6 +175,9 @@ function readResult(lines, label) {
     } else if ((m = /^failed\s*:?\s*(\d{1,7})$/i.exec(l))) {
       if (failed != null) return null;
       failed = Number(m[1]);
+    } else if ((m = /^skipped\s*:?\s*(\d{1,7})$/i.exec(l))) {
+      if (skipped != null) return null;
+      skipped = Number(m[1]);
     } else if (URL.test(l)) {
       if (url) return null;
       url = l;
@@ -189,7 +193,7 @@ function readResult(lines, label) {
   if (passed == null && failed == null) return null;
   if (fails.length > 50 || label.length > 60) return null;
   if (failed == null && fails.length) failed = fails.length;
-  return { kind: 'result', label, passed, failed, fails, ...(url ? { url } : {}) };
+  return { kind: 'result', label, passed, failed, ...(skipped ? { skipped } : {}), fails, ...(url ? { url } : {}) };
 }
 
 function readWaiting(lines) {

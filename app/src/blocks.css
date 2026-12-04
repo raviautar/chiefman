@@ -107,6 +107,14 @@
   text-decoration-color: currentColor;
 }
 
+/* A test run's counts: only failures above zero are red. */
+.bk-bad {
+  color: var(--failed);
+}
+.bk-skip {
+  color: var(--t3);
+}
+
 /* A test run's failures: names, a reason under a name on a click. */
 .bk-fails {
   list-style: none;
