@@ -473,6 +473,10 @@ function hook() {
           } else if (cmd.size && allowJs) {
             win.setSize(Number(cmd.size[0]) || 1280, Number(cmd.size[1]) || 800);
             res = { ok: true, size: win.getSize() };
+          } else if (cmd.mouse && allowJs) {
+            // The page's own pointer, for hover states; the Mac's cursor stays put.
+            win.webContents.sendInputEvent({ type: 'mouseMove', x: Number(cmd.mouse[0]) || 0, y: Number(cmd.mouse[1]) || 0 });
+            res = { ok: true };
           } else if (cmd.js && allowJs) res = { value: await win.webContents.executeJavaScript(cmd.js, true) };
           else res = { error: 'only shot is allowed without CHIEFMAN_DEV_HOOK' };
         } catch (e) {

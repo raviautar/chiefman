@@ -87,6 +87,7 @@ function worked(box: Box, items: Item[], now: number) {
 }
 
 function took(ms: number) {
+  if (ms < 60000) return `${Math.round(ms / 1000)}s`;
   const m = Math.round(ms / 60000);
   if (m < 60) return `${m}m`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
