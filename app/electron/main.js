@@ -168,9 +168,11 @@ function notice(boxes) {
     // done (the hub) when its turn ends while he looks at another box.
     const stopped = hub && hub.stoppedAt && hub.stoppedAt.get(b.paneId);
     const byHim = !!stopped && Date.now() - stopped < 10000;
+    // A row done before the app first looked at it gets no notice.
+    const fresh = !!hub && !!hub.doneAt && hub.doneAt.get(b.paneId) > 0;
     const done =
       !byHim &&
-      ((prev.tab !== 'done' && b.tab === 'done') || (prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting' && b.tab !== 'working'));
+      ((prev.tab !== 'done' && b.tab === 'done' && fresh) || (prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting' && b.tab !== 'working'));
     const asks = !prev.menu && now.menu;
     if (!done && !asks) continue;
     const front = win && win.isFocused() && hub && hub.watch && hub.watch.paneId === b.paneId;

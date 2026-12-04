@@ -1162,8 +1162,8 @@ export function App() {
   // The open box's state: its word in the top bar and the wash behind.
   const headState = box && !newConv ? rowOf(box).state : null;
   // A box at its limit says how long until the full limit resets.
-  const full = (planInfo.plan || []).find((l: Limit) => l.pct >= 99.5 && l.resets != null);
-  const limitLeft = full && full.resets != null ? until(full.resets, now) : null;
+  const spent = (planInfo.plan || []).find((l: Limit) => l.pct >= 99.5 && l.resets != null);
+  const limitLeft = spent && spent.resets != null ? until(spent.resets, now) : null;
   // The plan's limits in words, for the model picker.
   const planLines = (planInfo.plan || []).map((l) => `${planLabel(l.label)} ${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`);
   // A skill the open box cannot run has no button.

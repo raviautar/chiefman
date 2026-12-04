@@ -489,12 +489,13 @@ class Hub {
   }
 
   // A turn ended where he was not looking: Done until he opens it, unless
-  // he stopped it himself.
-  markDone(paneId) {
+  // he stopped it himself. before: it was done before the app first looked
+  // (kept as 0, so no notice fires for it).
+  markDone(paneId, before = false) {
     const stopped = this.stoppedAt.get(paneId);
     if (stopped && Date.now() - stopped < 5000) return;
     if (this.watch && this.watch.paneId === paneId) return;
-    this.doneAt.set(paneId, Date.now());
+    this.doneAt.set(paneId, before ? 0 : Date.now());
   }
 
   // Seen: opened in the app, or swiped as seen.
@@ -1169,7 +1170,7 @@ class Hub {
       // A tab that turns done (also one already done when the app starts).
       for (const [p, t] of tabs) {
         const was = this.tabs.get(p);
-        if (t.state === 'done' && (!was || was.state !== 'done')) this.markDone(p);
+        if (t.state === 'done' && (!was || was.state !== 'done')) this.markDone(p, !was);
       }
       this.tabs = tabs;
       for (const b of this.boxes) {
