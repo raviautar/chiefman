@@ -75,7 +75,7 @@ export function usePlace({
   const decided = newAt.current !== undefined;
 
   function markSeen() {
-    if (!decided || !document.hasFocus()) return;
+    if (!decided || document.visibilityState !== 'visible') return;
     const list = latest.current;
     for (let i = list.length - 1; i >= 0; i--)
       if (isReply(list[i])) {
@@ -103,7 +103,8 @@ export function usePlace({
     }
   });
 
-  // Seen: what shows while he is at the bottom with the window in front.
+  // Seen: what shows while he is at the bottom with the window on screen,
+  // clicked or not.
   useEffect(() => {
     if (stick.current) markSeen();
   });
