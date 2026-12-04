@@ -183,7 +183,7 @@ function notice(boxes) {
     if (app.dock) app.dock.setBadge(String(unseen.size));
     log('notify', { box: b.name, why: asks ? 'asks' : 'done', badge: unseen.size });
     if (Notification.isSupported()) {
-      const n = new Notification({ title: b.name, body: asks ? 'Waiting on your choice' : 'Done', silent: false });
+      const n = new Notification({ title: b.name, body: asks ? 'Waiting on your choice' : 'Done', silent: true });
       n.on('click', () => {
         if (!win) return;
         win.show();
