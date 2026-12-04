@@ -247,9 +247,11 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
   useLayoutEffect(() => {
     busy = true;
     document.documentElement.classList.add('pinning');
+    // Cmd+K and the app's sheets stay usable, and so does any button that
+    // carries data-pins (the sidebar's pin button, which ends pin mode).
     const block = (e: Event) => {
       const t = e.target as Element | null;
-      if (!t || mine(t)) return;
+      if (!t || mine(t) || t.closest('.switcher, .sheet, .scrim, .set-sheet, .set-scrim')) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.type !== 'click') return;
@@ -298,6 +300,8 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Cmd+K or a sheet of the app's own, open over the pins, closes first.
+      if (!noteRef.current && !listRef.current && document.querySelector('.switcher, .sheet, .set-sheet')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (noteRef.current) setNote(null);

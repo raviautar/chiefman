@@ -70,6 +70,12 @@ export function lookFor(name: string) {
 // dashes. Characters a name cannot have stay, so the field can say so.
 export const nameInput = (s: string) => Array.from(s.toLowerCase().replace(/[\s_]+/g, '-').replace(/^-+/, '')).slice(0, 32).join('');
 
+// The rename field: the old name comes selected, so typing replaces it. A
+// frame later than its autofocus, which can come before the window has focus.
+export function selectAll(el: HTMLInputElement | null) {
+  if (el) requestAnimationFrame(() => el.select());
+}
+
 // Those characters, for "🚀 can't be in a name", or ''.
 export function badChars(s: string) {
   return [...new Set(Array.from(s.replace(/[a-z0-9-]/g, '')))].join(' ');

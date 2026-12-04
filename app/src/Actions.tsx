@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box } from './api';
 import { StateMark } from './icons';
-import { badChars, nameInput } from './NewBox';
+import { badChars, nameInput, selectAll } from './NewBox';
 
 // parent: a click on what sits beside it (the button that opened it) is its
 // own, so that button's click closes it.
@@ -149,7 +149,7 @@ export function RenameSheet({ box, taken, onRename, onClose }: { box: Box; taken
             autoFocus
             aria-label="Name"
             value={name}
-            onFocus={(e) => e.currentTarget.select()}
+            ref={selectAll}
             onChange={(e) => setName(nameInput(e.target.value))}
             onKeyDown={(e) => e.key === 'Enter' && go()}
           />

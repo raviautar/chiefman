@@ -5,6 +5,9 @@ import type { Box, PhaseInfo } from './api';
 import nightDesk from './drawings/night-desk.svg?raw';
 import moonlit from './drawings/moonlit.svg?raw';
 import sunrise from './drawings/sunrise.svg?raw';
+import dawnDesk from './drawings/dawn-desk.svg?raw';
+import hammock from './drawings/hammock.svg?raw';
+import profile from './drawings/profile.svg?raw';
 import { holdApp, Settings } from './Settings';
 import { NewBoxScene } from './NewBox';
 import './onboarding.css';
@@ -14,6 +17,14 @@ import './onboarding.css';
 // Settings, and the new box's scene, which sit around the chat.
 
 const SEEN = 'chiefman.welcomed';
+
+// The app's drawings for the other empty states: the hammock when nothing
+// needs him (the drill-down), the figure with its boxes (the Insights
+// profile). <Drawing name="hammock" className="…" /> sizes like any block.
+const DRAWINGS = { 'night-desk': nightDesk, moonlit, sunrise, 'dawn-desk': dawnDesk, hammock, profile };
+export function Drawing({ name, className }: { name: keyof typeof DRAWINGS; className?: string }) {
+  return <div className={'drawing' + (className ? ' ' + className : '')} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DRAWINGS[name] }} />;
+}
 
 // What he hands his boxes. Insights names its kinds of work after these.
 export const KINDS = [
@@ -253,7 +264,7 @@ export function Onboarding({ boxes, info, onOpen }: { boxes: Box[]; info: PhaseI
             <Chevron />
           </button>
         ) : (
-          <button ref={main} className="w-next main" onClick={() => finish(true)}>
+          <button ref={main} className="w-next w-open" onClick={() => finish(true)}>
             Open my boxes
             <Chevron />
           </button>
