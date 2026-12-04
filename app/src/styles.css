@@ -687,13 +687,14 @@ svg {
   gap: 4px;
   padding: 0 6px;
 }
+/* The labels and bars read as quiet text on the panel, in light and dark. */
 .u {
   display: flex;
   align-items: center;
   gap: 8px;
   height: 16px;
   font-size: var(--small);
-  color: var(--t3);
+  color: var(--t2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -704,22 +705,30 @@ svg {
   text-overflow: ellipsis;
   font-weight: var(--regular);
 }
-/* The track is dark enough to read as an empty bar at 0%. */
+/* The track reads as an empty bar at 0%. */
 .u-bar {
   flex: 1;
   height: 4px;
   border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--t2) 26%, transparent);
   overflow: hidden;
 }
 .u-bar i {
   display: block;
   height: 100%;
   border-radius: var(--r-full);
-  background: var(--t3);
+  background: var(--t2);
 }
-.u.high {
-  color: var(--t2);
+/* How much: on hover of the bars, and always from 80%. Its room is kept,
+   so the bars do not move. */
+.u-num {
+  min-width: 3.5ch;
+  text-align: right;
+  visibility: hidden;
+}
+.usage:hover .u-num,
+.u.high .u-num {
+  visibility: visible;
 }
 .u.high .u-bar i {
   background: var(--asks);

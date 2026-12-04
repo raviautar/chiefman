@@ -1494,22 +1494,23 @@ export function App() {
         </div>
         <div style={{ flex: 1 }} />
         <div className="nav-foot">
-        {/* The plan's limits, a thin bar each; how much and the time left to
-            its reset show on hover (and in the model picker), and at rest
+        {/* The plan's limits, a thin bar each; how much shows on hover (the
+            time left to its reset too, and in the model picker), and at rest
             from 80%. */}
         {planInfo.plan && (
           <div className="usage" role="group" aria-label="Plan usage">
             {planInfo.plan.map((l) => {
-              const said = `${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`;
+              const pct = `${Math.round(l.pct)}%`;
+              const said = `${pct}${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`;
               const high = l.pct >= 80;
               return (
-                <div key={l.label} className={'u tip up' + (high ? ' high' : '')} data-tip={said}>
+                <div key={l.label} className={'u' + (high ? ' high' : '')}>
                   <b>{planLabel(l.label)}</b>
                   <div className="u-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.pct)} aria-label={`${planLabel(l.label)}: ${said}`}>
                     {/* Any share above none shows, at least as a dot. */}
                     {l.pct > 0 && <i style={{ width: `max(3px, ${Math.min(100, l.pct)}%)` }} />}
                   </div>
-                  {high && <span>{said}</span>}
+                  <span className="u-num">{high ? said : pct}</span>
                 </div>
               );
             })}
