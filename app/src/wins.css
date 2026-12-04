@@ -23,8 +23,8 @@
   background: color-mix(in srgb, #ff9e3d 16%, transparent);
 }
 .win-flame {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: block;
 }
 .win-flame text {

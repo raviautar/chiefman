@@ -137,7 +137,7 @@ const sayOf = (w: Win) => (w.kind === 'week' ? `${w.n} jobs this week, your most
 
 // A flame with the number in its middle.
 const FLAME =
-  'M12.6 2.2c.5 2.9-1 4.6-2.6 6.3C8.2 10.3 6.2 12.3 6.2 15.5c0 3.6 2.6 6.3 5.8 6.3s5.8-2.7 5.8-6.3c0-2.6-1.2-4.6-2.6-6.1-.2 1.5-.9 2.6-2 3.2.6-3.8-.2-7.6-.6-10.4z M17 3.4c1.9 1.5 2.8 3.4 2.5 5.3-.6-.9-1.5-1.5-2.5-1.8.5-1.1.5-2.3 0-3.5z';
+  'M13.6 2C14.1 5.6 11.2 7.6 9.1 10C7.3 12.1 6 13.8 6 16.2C6 19.4 8.7 22 12 22S18 19.4 18 16.2C18 12.6 15.6 10.6 14.7 7.7C14.3 6.3 14 4 13.6 2Z M8.4 3.6c-1.5 1.2-2.2 2.8-2 4.4.5-.7 1.2-1.1 2-1.2-.3-1-.3-2.1 0-3.2z';
 
 function Flame({ n }: { n: number }) {
   const s = String(n);
@@ -150,7 +150,7 @@ function Flame({ n }: { n: number }) {
         </linearGradient>
       </defs>
       <path d={FLAME} fill="url(#win-fire)" />
-      <text x="12" y={s.length > 2 ? 18.4 : 18.8} textAnchor="middle" fontSize={s.length > 2 ? 5.6 : s.length > 1 ? 7 : 8} fontWeight={700} fill="#fff">
+      <text x="12" y={s.length > 2 ? 18.6 : 19} textAnchor="middle" fontSize={s.length > 2 ? 5.6 : s.length > 1 ? 7 : 8} fontWeight={700} fill="#fff">
         {s}
       </text>
     </svg>
