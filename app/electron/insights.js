@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, clipboard, ClipboardItem, shell } = require('electron');
 const { cost } = require('./usage');
+const { builtIns, slashList } = require('./commands');
 
 // Insights: what his boxes did, counted on this Mac from the boxes' own
 // session logs: the logs in the working folder (New Box resumes from there)
@@ -10,7 +11,8 @@ const { cost } = require('./usage');
 // log Claude Code clears away later still counts; a log that grew is read
 // on from where the last count stopped.
 
-const VERSION = 1;
+// 2: built-in commands, the app's own words and test words no longer count.
+const VERSION = 2;
 // Sixteen weeks: the streak grid.
 const SPAN = 112;
 const DAY = 86400000;
@@ -25,12 +27,20 @@ const USAGE = Buffer.from('"usage":');
 const DECIDE = /(^|\n)\s*(you decide|your call|you pick|you choose|up to you|idc\b|do it for me)/i;
 const NOT_PROMPT = /^\s*(\[Request interrupted|<local-command-std|<bash-std|<system-reminder>|<task-notification>|Caveat: )/;
 const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
-// Claude Code's own commands are not skills.
-const BUILTIN = new Set(
-  'model effort clear compact rename remote-control resume status cost config help login logout mcp memory permissions plugin plugins agents hooks init exit quit context usage doctor bug vim terminal-setup ide add-dir export release-notes upgrade statusline output-style todos rewind fast privacy-settings sandbox theme tasks bashes feedback keybindings copy focus teleport'.split(
-    ' ',
-  ),
-);
+// Claude Code's own commands and the skills that come with it are not his:
+// the "/" list's built-ins, and the ones it does not list.
+const BUILTIN = new Set([
+  ...builtIns().map((c) => c.name),
+  ...`model effort clear compact rename remote-control resume status cost config help login logout mcp memory permissions plugin plugins
+agents hooks init exit quit context usage doctor bug vim terminal-setup ide add-dir export release-notes upgrade statusline output-style
+todos rewind fast privacy-settings sandbox theme tasks bashes feedback keybindings copy focus teleport reload-plugins skills review
+pr-comments security-review code-review install-github-app install-slack-app migrate-installer btw insights extra-usage passes stickers
+mobile desktop chrome remote-env web-setup plan loop schedule simplify batch debug claude-api keybindings-help update-config
+fewer-permission-prompts`.split(/\s+/),
+]);
+// His own skills and commands, by name: what "/" lists in his folders,
+// read once per count. Empty when none could be read.
+let MINE = new Set();
 
 // What a message asks for, by its words; the first kind wins a tie, so
 // "fix the build" is a fix. A message with none of these words keeps the
@@ -51,8 +61,28 @@ into through during before after above below off so too very can could should wo
 few more most other some any all what which who whom whose when where why how just also now new one two get got go going make made like want need
 please let lets ok okay yes yeah sure thanks thank see use using used way thing things something really still even well back first last next time
 look sent chiefman because while without onto per via etc i'm don't can't it'll that's there's what's let's you're we're they're i've you've isn't
-aren't doesn't didn't won't wouldn't shouldn't couldn't it's im dont cant thats ill youre then them every one's same yet much many lot bit sure`.split(/\s+/),
+aren't doesn't didn't won't wouldn't shouldn't couldn't it's im dont cant thats ill youre then them every one's same yet much many lot bit sure
+actually maybe perhaps think know knew mean means meant said says tell told give gave take took keep kept put show shows shown seem seems
+stuff anything everything nothing someone anyone everyone else around always never ever already right left kind sort part bunch whole
+able done gonna wanna gotta alright cool nice great good fine fair hmm uh um oh hey hi thing's here's where's who's they'll we'll you'll
+i'd you'd we'd they'd he's she's we've they've hasn't haven't wasn't weren't line lines word words reply replies short long text one's`.split(/\s+/),
 );
+// Words of the app's tests and of tests in general: none is his.
+const TESTY = new Set(
+  `test tests tested testing tester testers dummy sample samples example examples foo bar baz qux quux lorem ipsum dolor amet hello world
+quick brown lazy jumps jumped fox dog apple apples banana bananas pear pears cherry cherries grape grapes orange fruit fruits colour color
+colours colors red green blue yellow purple ping pong asdf qwerty scratch tools`.split(/\s+/),
+);
+// A message that is a test of the app ("App test only. Use no tools. Reply
+// with …"): its words do not count.
+const TEST_MSG = /\b(app[ -]test|test only|use no tools)\b/i;
+// What the app's own buttons send for him: never his words.
+const APP_SAID = [
+  /you decide: take the option you think best, and go on\./gi,
+  /do it for me:[^\n]*?or find a way that does not need me\./gi,
+  /check it again now and tell me where it stands\./gi,
+  /^\s*done(, not [\d, and]+)?\s*$/gim,
+];
 
 const pad = (n) => String(n).padStart(2, '0');
 function dayKey(ms) {
@@ -102,13 +132,31 @@ function wordsOf(text) {
     .replace(/\S*[/\\@]\S*/g, ' ')
     .toLowerCase()
     .replace(/’/g, "'");
-  return (plain.match(/[a-z][a-z'-]*[a-z]/g) || []).filter((w) => w.length >= 3 && w.length <= 20 && !STOP.has(w));
+  return (plain.match(/[a-z][a-z'-]*[a-z]/g) || []).filter((w) => w.length >= 4 && w.length <= 20 && !STOP.has(w) && !TESTY.has(w));
 }
 
+// A skill named with its plugin ("tools:status") is his. A bare name counts
+// only when it is no built-in and, once his own are known, one of his.
 function skill(rec, name) {
-  const s = String(name).split(':').pop().replace(/^\//, '').slice(0, 40);
-  if (!s || BUILTIN.has(s) || !/^[\w.-]+$/.test(s)) return;
+  const raw = String(name).trim().replace(/^\//, '');
+  const at = raw.lastIndexOf(':');
+  const s = raw.slice(at + 1).slice(0, 40);
+  if (!s || !/^[\w.-]+$/.test(s)) return;
+  if (at < 0 && (BUILTIN.has(s) || (MINE.size > 0 && !MINE.has(s)))) return;
   rec.skills[s] = (rec.skills[s] || 0) + 1;
+}
+
+// His own skills and commands in the folders his boxes run in: the "/"
+// list's own source, without Claude Code's built-ins.
+function mineIn(cfg, cwds) {
+  const out = new Set();
+  const dirs = Array.isArray(cfg.pluginDirs) ? cfg.pluginDirs : [];
+  for (const cwd of cwds) {
+    try {
+      for (const c of slashList(cfg.claudeHome, cwd, dirs.join(' '), dirs)) if (c.kind !== 'built-in') out.add(String(c.name).split(':').pop());
+    } catch {}
+  }
+  return out;
 }
 
 function seenId(rec, id) {
@@ -142,14 +190,15 @@ function prompt(rec, t, raw) {
     x.a++;
     if (DECIDE.test(text)) x.d++;
   }
-  if (text.startsWith('<')) return;
+  if (text.startsWith('<') || TEST_MSG.test(text)) return;
   const kind = kindOf(text) || rec.kind;
   if (kind) {
     rec.kind = kind;
     const k = x.k || (x.k = {});
     k[kind] = (k[kind] || 0) + 1;
   }
-  for (const w of wordsOf(text)) rec.words[w] = (rec.words[w] || 0) + 1;
+  const his = APP_SAID.reduce((s, re) => s.replace(re, ' '), text);
+  for (const w of wordsOf(his)) rec.words[w] = (rec.words[w] || 0) + 1;
 }
 
 function onMain(rec, d) {
@@ -374,6 +423,9 @@ class Reader {
   async count() {
     const cache = this.load();
     const st = this.state();
+    const cwds = new Set([this.cfg.workdir]);
+    for (const b of [...(Array.isArray(st.boxes) ? st.boxes : []), ...(Array.isArray(st.ended) ? st.ended : [])]) if (b && typeof b.cwd === 'string' && b.cwd) cwds.add(b.cwd);
+    MINE = mineIn(this.cfg, cwds);
     const found = await this.list(st);
     const todo = found.filter((f) => {
       const r = cache.files[f.file];
