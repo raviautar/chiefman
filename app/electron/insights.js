@@ -18,6 +18,10 @@ const SPAN = 112;
 const DAY = 86400000;
 // A longer pause between two steps of a box is not work.
 const GAP = 10 * 60000;
+// The week, day by day: working spells are kept for the last eight days, and
+// two spells less than half an hour apart show as one.
+const SPELL_DAYS = 8;
+const SPELL_JOIN = 30 * 60000;
 const CHUNK = 8 * 1024 * 1024;
 const MARK = '[sent from chiefman]';
 const LOG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
@@ -90,8 +94,9 @@ function dayKey(ms) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// sp: counted with working spells.
 function blank(sid, sub) {
-  return { sid, sub: !!sub, size: 0, mtime: 0, off: 0, lastT: 0, ids: [], ask: 0, tools: {}, kind: null, name: null, days: {}, words: {}, skills: {}, hrs: sub ? null : new Array(168).fill(0), last: 0 };
+  return { sid, sub: !!sub, sp: 1, size: 0, mtime: 0, off: 0, lastT: 0, ids: [], ask: 0, tools: {}, kind: null, name: null, days: {}, words: {}, skills: {}, hrs: sub ? null : new Array(168).fill(0), last: 0 };
 }
 
 function dayOf(rec, t) {
@@ -168,8 +173,19 @@ function seenId(rec, id) {
 
 // The time from one step of a box to its next counts as work, unless it
 // waited longer than GAP; the wait for his message never counts.
+// Each stretch of work is also kept as a spell, from its first step to its
+// last, on the day its time counts for; with no message that day, the day
+// keeps the kind of work the box was last asked for.
 function work(rec, t) {
-  if (rec.lastT && t > rec.lastT && t - rec.lastT <= GAP) dayOf(rec, t).w += t - rec.lastT;
+  if (rec.lastT && t > rec.lastT && t - rec.lastT <= GAP) {
+    const x = dayOf(rec, t);
+    x.w += t - rec.lastT;
+    const s = x.s || (x.s = []);
+    const l = s[s.length - 1];
+    if (l && rec.lastT <= l[1]) l[1] = Math.max(l[1], t);
+    else if (s.length < 200) s.push([rec.lastT, t]);
+    if (!x.j && rec.kind) x.j = rec.kind;
+  }
   if (t > rec.lastT) rec.lastT = t;
   if (t > rec.last) rec.last = t;
 }
@@ -315,10 +331,13 @@ class Reader {
   save() {
     // Each log keeps its 300 most sent words, and the last few answer ids
     // that tell a split answer from a new one.
+    const now = new Date();
+    const spellsFrom = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - SPELL_DAYS, 12).getTime());
     for (const r of Object.values(this.cache.files)) {
       const w = Object.entries(r.words || {});
       if (w.length > 300) r.words = Object.fromEntries(w.sort((a, b) => b[1] - a[1]).slice(0, 300));
       if (r.ids && r.ids.length > 8) r.ids = r.ids.slice(-8);
+      for (const [k, x] of Object.entries(r.days || {})) if (x.s && k < spellsFrom) delete x.s;
     }
     try {
       fs.mkdirSync(this.cfg.stateDir, { recursive: true, mode: 0o700 });
@@ -427,14 +446,18 @@ class Reader {
     for (const b of [...(Array.isArray(st.boxes) ? st.boxes : []), ...(Array.isArray(st.ended) ? st.ended : [])]) if (b && typeof b.cwd === 'string' && b.cwd) cwds.add(b.cwd);
     MINE = mineIn(this.cfg, cwds);
     const found = await this.list(st);
+    // A box's log of the last week counted before spells were kept is
+    // counted again, for the week day by day.
+    const spellsSince = Date.now() - SPELL_DAYS * DAY;
+    const respell = (f, r) => !r.sp && !f.sub && f.mtime >= spellsSince;
     const todo = found.filter((f) => {
       const r = cache.files[f.file];
-      return !r || r.off !== f.size;
+      return !r || r.off !== f.size || respell(f, r);
     });
     // A log that got shorter was written anew: it is counted again.
     for (const f of todo) {
       const r = cache.files[f.file];
-      if (!r || f.size < r.off || r.v !== VERSION) cache.files[f.file] = Object.assign(blank(f.sid, f.sub), { v: VERSION });
+      if (!r || f.size < r.off || r.v !== VERSION || respell(f, r)) cache.files[f.file] = Object.assign(blank(f.sid, f.sub), { v: VERSION });
     }
     const total = todo.reduce((n, f) => n + f.size - cache.files[f.file].off, 0);
     let done = 0;
@@ -562,9 +585,60 @@ class Reader {
       peak,
       busiest: busiestName ? { name: busiestName, hours: Math.round((busiestMs / 3600000) * 10) / 10 } : null,
       messages,
+      week: this.week(keys.slice(-7), names),
     };
     data.profile = this.profile(data, nightShare);
     return data;
+  }
+
+  // The last seven days, the newest first, each with its jobs: a box's work
+  // on that day, with its agents' cost, its kind, its time and its working
+  // spells. Days with no work are left out. Only his own screen shows this;
+  // box names never go on a share card.
+  week(keys, names) {
+    const cache = this.load();
+    const out = [];
+    for (const k of [...keys].reverse()) {
+      const jobs = new Map();
+      for (const r of Object.values(cache.files)) {
+        const x = r.days && r.days[k];
+        if (!x) continue;
+        let j = jobs.get(r.sid);
+        if (!j) jobs.set(r.sid, (j = { name: names.get(r.sid) || null, k: {}, fall: null, w: 0, c: 0, m: 0, s: [] }));
+        j.c += x.c || 0;
+        if (r.sub) continue;
+        if (!j.name && r.name) j.name = r.name;
+        j.w += x.w || 0;
+        j.m += x.m || 0;
+        for (const [kind, n] of Object.entries(x.k || {})) j.k[kind] = (j.k[kind] || 0) + n;
+        if (!j.fall && x.j) j.fall = x.j;
+        if (Array.isArray(x.s)) j.s.push(...x.s.filter((p) => Array.isArray(p) && p[1] >= p[0]));
+      }
+      const list = [];
+      for (const j of jobs.values()) {
+        if (!j.w && !j.m && j.c < 0.005) continue;
+        const spells = [];
+        for (const [a, b] of j.s.sort((p, q) => p[0] - q[0])) {
+          const l = spells[spells.length - 1];
+          if (l && a - l[1] < SPELL_JOIN) l[1] = Math.max(l[1], b);
+          else spells.push([a, b]);
+        }
+        const top = Object.entries(j.k).sort((p, q) => q[1] - p[1])[0];
+        list.push({ name: j.name, kind: (top && top[0]) || j.fall || null, min: Math.round(j.w / 60000), c: Math.round(j.c * 100) / 100, spells, w: j.w });
+      }
+      if (!list.length) continue;
+      // The latest work first, as the days are.
+      const end = (j) => (j.spells.length ? j.spells[j.spells.length - 1][1] : 0);
+      list.sort((p, q) => end(q) - end(p));
+      const w = list.reduce((t, j) => t + j.w, 0);
+      out.push({
+        day: k,
+        min: Math.round(w / 60000),
+        c: Math.round(list.reduce((t, j) => t + j.c, 0) * 100) / 100,
+        jobs: list.map(({ w: _w, ...j }) => j),
+      });
+    }
+    return out;
   }
 
   // His profile's name is made again each 50 messages, so it does not change

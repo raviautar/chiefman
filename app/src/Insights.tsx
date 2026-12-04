@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { figureShapes, figureSvg, KindBars, LineChart, StreakGrid, usual, WeekBars } from './Chart';
+import { DotChart, figureShapes, figureSvg, KindBars, LineChart, StreakGrid, usual, WeekBars } from './Chart';
+import { ICON } from './icons';
 import { Share, ShareSheet } from './ShareSheet';
 import './insights.css';
 
@@ -10,7 +11,12 @@ import './insights.css';
 // four small cards. Every card shares as a bold image card.
 
 type Day = { w: number; c: number; a: number; d: number; m: number; b: number };
+// One box's work on one day: minutes worked, cost, and each working spell
+// (start and end, ms).
+export type Job = { name: string | null; kind: string | null; min: number; c: number; spells: [number, number][] };
+export type WeekDay = { day: string; min: number; c: number; jobs: Job[] };
 export type InsightsData = {
+  week?: WeekDay[];
   today: string;
   days: Day[];
   first: string | null;
@@ -135,6 +141,17 @@ const hours = (h: number) => (h < 10 ? (Math.round(h * 10) / 10).toString() : Ma
 const money = (c: number) => (c < 10 ? `$${c.toFixed(2)}` : `$${Math.round(c).toLocaleString('en-US')}`);
 const clock = (h: number) => (h === 0 ? '12 am' : h === 12 ? '12 pm' : h < 12 ? `${h} am` : `${h - 12} pm`);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+// A day's number over its dot: hours, or minutes under six of them.
+const dayHours = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))}m` : `${h < 10 ? Math.round(h * 10) / 10 : Math.round(h)}h`);
+const dayMoney = (c: number) => (c >= 1000 ? `$${(c / 1000).toFixed(1)}k` : c >= 1 ? `$${Math.round(c)}` : `$${c.toFixed(2)}`);
+const span = (min: number) => (min < 1 ? '<1m' : min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`);
+const at = (ms: number) => {
+  const d = new Date(ms);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};
+const spellText = ([a, b]: [number, number]) => (at(a) === at(b) ? at(a) : `${at(a)} – ${at(b)}`);
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const SPAN = 112;
 const NONE: Day = { w: 0, c: 0, a: 0, d: 0, m: 0, b: 0 };
@@ -162,6 +179,10 @@ function derive(data: InsightsData | null) {
   const a = roll('a');
   const aBand = bandOf(a);
   const week = days.slice(-7);
+  // A day against his usual day: the middle half of the days with work in
+  // the last four weeks.
+  const dayBand = (k: keyof Day) => (history >= 14 ? usual(days.slice(Math.max(firstAt, n - 28)).map((d) => d[k]).filter((v) => v > 0)) : null);
+  const letters = week.map((_, i) => DAY_LETTERS[new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i).getDay()]);
   const a7 = sum(week, 'a');
   const d7 = sum(week, 'd');
   const last28 = days.slice(-28);
@@ -192,10 +213,12 @@ function derive(data: InsightsData | null) {
   return {
     empty,
     labels,
-    hours: { now: h[27], series: h, band: hBand, word: word(h[27], hBand) },
-    cost: { now: c[27], series: c, band: cBand, word: word(c[27], cBand) },
+    letters,
+    hours: { now: h[27], word: word(h[27], hBand), days: week.map((d) => d.w), dayBand: dayBand('w') },
+    cost: { now: c[27], word: word(c[27], cBand), days: week.map((d) => d.c), dayBand: dayBand('c') },
     asks: { now: a7, series: a, band: aBand, word: word(a7, aBand), decided },
-    boxes: { now: data?.boxes7 ?? 0, values: week.map((d) => d.b), band: bBand, labels: week.map((_, i) => DAY_LETTERS[new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i).getDay()]) },
+    boxes: { now: data?.boxes7 ?? 0, values: week.map((d) => d.b), band: bBand, labels: letters },
+    week: data?.week ?? [],
     streak: { now: streak, longest, levels, todayDow: today.getDay() },
     kinds: { rows: kinds, total: kindsTotal, top: kinds[0] ? Math.round((kinds[0].n / Math.max(1, kindsTotal)) * 100) : 0 },
     today,
@@ -225,6 +248,8 @@ export function InsightsButton({ className = '' }: { className?: string }) {
 }
 export const InsightsIcon = () => <Svg d={BARS} />;
 
+// A Your usage card opens in place on a click: it takes the whole row and
+// shows the week beside its chart. A second click or Esc folds it back.
 function Tile({
   label,
   colour,
@@ -235,6 +260,10 @@ function Tile({
   empty,
   onShare,
   className = '',
+  open,
+  onToggle,
+  order,
+  detail,
   children,
 }: {
   label: string;
@@ -246,31 +275,142 @@ function Tile({
   empty: boolean;
   onShare?: () => void;
   className?: string;
+  open?: boolean;
+  onToggle?: () => void;
+  order?: number;
+  detail?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const opens = !!onToggle && !empty;
   return (
-    <section className={'ins-card ' + className + (empty ? ' ins-blank' : '')} style={{ '--k': colour[0], '--kt': colour[1] } as React.CSSProperties}>
-      <div className="ins-top">
-        <span className="ins-label">{label}</span>
-        {onShare && !empty && (
-          <button className="ins-glass ins-share tip" data-tip="Share" aria-label={`Share ${label.toLowerCase()}`} onClick={onShare}>
-            <Svg d={SHARE} size={14} />
-          </button>
-        )}
-      </div>
-      {empty ? (
-        <p className="ins-note">{note}</p>
-      ) : (
-        <div className="ins-num">
-          <b>{value}</b>
-          {unit && <span className="ins-unit">{unit}</span>}
-          {status && <span className="ins-status">{status}</span>}
+    <section
+      className={'ins-card ' + className + (empty ? ' ins-blank' : '') + (opens ? ' ins-opens' : '') + (opens && open ? ' ins-opened' : '')}
+      style={{ '--k': colour[0], '--kt': colour[1], order } as React.CSSProperties}
+      tabIndex={opens ? 0 : undefined}
+      role={opens ? 'button' : undefined}
+      aria-expanded={opens ? !!open : undefined}
+      aria-label={opens ? `${label}: the week, day by day` : undefined}
+      onClick={
+        opens
+          ? (e) => {
+              if ((e.target as Element).closest('.ins-share, .ins-week') || window.getSelection()?.toString()) return;
+              onToggle!();
+            }
+          : undefined
+      }
+      onKeyDown={
+        opens
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+              e.preventDefault();
+              onToggle!();
+            }
+          : undefined
+      }
+    >
+      <div className="ins-main">
+        <div className="ins-top">
+          <span className="ins-label">{label}</span>
+          {onShare && !empty && (
+            <button
+              className="ins-glass ins-share tip"
+              data-tip="Share"
+              aria-label={`Share ${label.toLowerCase()}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onShare();
+              }}
+            >
+              <Svg d={SHARE} size={14} />
+            </button>
+          )}
         </div>
-      )}
-      {children}
+        {empty ? (
+          <p className="ins-note">{note}</p>
+        ) : (
+          <div className="ins-num">
+            <b>{value}</b>
+            {unit && <span className="ins-unit">{unit}</span>}
+            {status && <span className="ins-status">{status}</span>}
+          </div>
+        )}
+        {children}
+      </div>
+      {opens && open && detail}
     </section>
   );
 }
+
+// ---- the week, day by day ----
+
+const KIND_ICON: Record<string, string> = {
+  build: 'M4 13.5h7v6.5H4z M13 13.5h7v6.5h-7z M8.5 4h7v6.5h-7z',
+  fix: ICON.wrench,
+  review: ICON.eye,
+  research: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L20 20',
+  write: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  run: 'M8 5.5v13l10.5-6.5z',
+};
+
+function dayLabel(key: string, today: Date) {
+  const d = dateOf(key);
+  const ago = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime() - d.getTime()) / 86400000);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  return `${DAY_SHORT[d.getDay()]}, ${short(d)}`;
+}
+
+// Each day: one small date line with its time and cost, then a row per job:
+// its kind, the box, each working spell, its time and cost. Box names show
+// only here, on his own screen.
+function WeekList({ week, today }: { week: WeekDay[]; today: Date }) {
+  return (
+    <div className="ins-week">
+      {!week.length && <p className="ins-note">No work in the last seven days.</p>}
+      {week.map((d) => (
+        <div className="ins-day" key={d.day}>
+          <div className="ins-dayline">
+            <span className="ins-date">{dayLabel(d.day, today)}</span>
+            <span className="ins-tm">{span(d.min)}</span>
+            <span className="ins-cs">{money(d.c)}</span>
+          </div>
+          {d.jobs.map((j, i) => {
+            const kind = j.kind && KIND_ICON[j.kind] ? j.kind : null;
+            const shown = j.spells.length > 4 ? j.spells.slice(0, 3) : j.spells;
+            const more = j.spells.length - shown.length;
+            return (
+              <div className="ins-job" key={i}>
+                <span className="ins-jobicon tip" data-tip={kind ?? 'work'} style={{ background: kind ? KIND_COLOUR[kind] : '#64748b' }}>
+                  <Svg d={kind ? KIND_ICON[kind] : ICON.window} size={14} />
+                </span>
+                <span className="ins-jobtext">
+                  <span className="ins-jobname">{j.name || 'A box'}</span>
+                  {shown.map((s, k) => (
+                    <span className="ins-spell" key={k}>
+                      {spellText(s)}
+                    </span>
+                  ))}
+                  {more > 0 && <span className="ins-spell">and {more} more</span>}
+                </span>
+                <span className="ins-tm">{span(j.min)}</span>
+                <span className="ins-cs">{money(j.c)}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Two columns, three from 1180 wide, as insights.css lays the cards.
+const WIDE = '(min-width: 1180px)';
+const wideNow = () => window.matchMedia(WIDE).matches;
+const onWide = (f: () => void) => {
+  const q = window.matchMedia(WIDE);
+  q.addEventListener('change', f);
+  return () => q.removeEventListener('change', f);
+};
 
 // A paragraph of at most three lines; More opens the rest in place.
 function Para({ text }: { text: string }) {
@@ -407,8 +547,28 @@ function Page() {
   );
 }
 
+const CARDS = ['hours', 'boxes', 'asks', 'cost', 'streak', 'kinds'] as const;
+type CardId = (typeof CARDS)[number];
+
 function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: (s: string) => string; onShare: (id: string) => void }) {
   const kindRows = m.kinds.rows.length ? m.kinds.rows : ['build', 'fix', 'research'].map((k) => ({ word: k, n: 0, colour: KIND_COLOUR[k] }));
+  const [opened, setOpened] = useState<CardId | null>(null);
+  const wide = useSyncExternalStore(onWide, wideNow);
+  useEffect(() => (opened ? escOnTop(() => setOpened(null)) : undefined), [opened]);
+  // The opened card keeps its row: it moves before the cards left of it, so
+  // it stays where he clicked, and they follow under it.
+  const cols = wide ? 3 : 2;
+  const order = (id: CardId) => {
+    const i = CARDS.indexOf(id);
+    if (!opened || id !== opened) return i * 2;
+    return Math.floor(i / cols) * cols * 2 - 1;
+  };
+  const card = (id: CardId) => ({
+    open: opened === id,
+    onToggle: () => setOpened((o) => (o === id ? null : id)),
+    order: order(id),
+    detail: <WeekList week={m.week} today={m.today} />,
+  });
   return (
     <div className="ins-grid">
       <Tile
@@ -420,8 +580,9 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         empty={empty}
         note={note('The hours your boxes work each week, once they run.')}
         onShare={() => onShare('week')}
+        {...card('hours')}
       >
-        <LineChart values={m.hours.series} band={m.hours.band} colour={C.hours[0]} labels={m.labels} empty={empty} chip={`This week: ${hours(m.hours.now)} h`} />
+        <DotChart values={m.hours.days} labels={m.letters} band={m.hours.dayBand} format={dayHours} empty={empty} />
       </Tile>
       <Tile
         label="Boxes run"
@@ -431,6 +592,7 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         empty={empty}
         note={note('How many boxes work each day, once they run.')}
         onShare={() => onShare('week')}
+        {...card('boxes')}
       >
         <WeekBars values={m.boxes.values} labels={m.boxes.labels} band={m.boxes.band} colour={C.boxes[0]} empty={empty} />
       </Tile>
@@ -443,10 +605,12 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         empty={empty}
         note={note('The questions your boxes asked you, and how many you let them decide.')}
         onShare={() => onShare('week')}
+        {...card('asks')}
       >
         {!empty && m.asks.decided != null && <span className="ins-chip">Handed back: {m.asks.decided}%</span>}
         <LineChart values={m.asks.series} band={m.asks.band} colour={C.asks[0]} labels={m.labels} empty={empty} chip={`This week: ${m.asks.now}`} />
       </Tile>
+      {/* No share: cost never goes on a share card. */}
       <Tile
         label="Cost"
         colour={C.cost}
@@ -455,9 +619,9 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         status={m.cost.word}
         empty={empty}
         note={note('What your boxes cost each week, from their own logs.')}
-        onShare={() => onShare('week')}
+        {...card('cost')}
       >
-        <LineChart values={m.cost.series} band={m.cost.band} colour={C.cost[0]} labels={m.labels} empty={empty} chip={`This week: ${money(m.cost.now)}`} />
+        <DotChart values={m.cost.days} labels={m.letters} band={m.cost.dayBand} format={dayMoney} empty={empty} />
       </Tile>
       <Tile
         label="Streak"
@@ -468,6 +632,7 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         empty={empty}
         note={note('The days your boxes worked, sixteen weeks of them.')}
         onShare={() => onShare('streak')}
+        {...card('streak')}
       >
         {!empty && <span className="ins-chip">Longest: {m.streak.longest} days</span>}
         <StreakGrid levels={m.streak.levels} colour="var(--ins-streak)" todayDow={m.streak.todayDow} empty={empty} />
@@ -480,6 +645,7 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         empty={empty || !m.kinds.rows.length}
         note={note('What you ask your boxes for: build, fix, review, research, write or run.')}
         onShare={() => onShare('kinds')}
+        {...card('kinds')}
       >
         <KindBars rows={kindRows} empty={empty || !m.kinds.rows.length} />
       </Tile>
@@ -574,7 +740,8 @@ function Style({ data, m, empty, busy, onShare }: { data: InsightsData | null; m
             </>
           )}
         </Tile>
-        <Tile label="Busiest box" colour={C.busiest} empty={empty || !busiest} note={note('The box that worked the most hours, once boxes run.')} onShare={() => onShare('week')} className="ins-quotecard">
+        {/* No share: box names never go on a share card. */}
+        <Tile label="Busiest box" colour={C.busiest} empty={empty || !busiest} note={note('The box that worked the most hours, once boxes run.')} className="ins-quotecard">
           {busiest && !empty && (
             <>
               <div className="ins-quote ins-plain">{busiest.name}</div>

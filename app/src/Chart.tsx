@@ -154,6 +154,83 @@ export function LineChart({
   );
 }
 
+// A day against his usual range: under, usual or above. Each has its colour
+// (insights.css); with no range yet, a day takes the card's own colour.
+export type Level = 'under' | 'usual' | 'above';
+export const LEVEL_WORD: Record<Level, string> = { under: 'Under usual', usual: 'Usual', above: 'Above usual' };
+export const levelOf = (v: number, band: Band): Level | null => (!band ? null : v > band[1] ? 'above' : v < band[0] ? 'under' : 'usual');
+
+// A dot per day with its number above, joined by a thin grey line, over his
+// usual band. A day with nothing done is a small grey dot with no number.
+// The key names the three colours once he hovers the card (insights.css).
+export function DotChart({ values, labels, band, format, empty }: { values: number[]; labels: string[]; band: Band; format: (v: number) => string; empty?: boolean }) {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  const right = band ? 40 : 0;
+  const pw = Math.max(0, w - right);
+  const max = Math.max(...values, band ? band[1] : 0, 0) * 1.15 || 1;
+  const y = (v: number) => TOP + PLOT_H - (v / max) * PLOT_H;
+  const step = pw / Math.max(1, values.length);
+  const x = (i: number) => step * i + step / 2;
+  const pts = values.map((v, i) => [x(i), y(v)] as const);
+  const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('');
+  const bottom = TOP + PLOT_H;
+  // The key lies in the card's own foot, under the day letters, so showing it
+  // moves nothing.
+  return (
+    <div className="ins-chart ins-dots" ref={ref}>
+      {w > 0 && (
+        <svg width={w} height={bottom + AXIS - 1} aria-hidden="true">
+          {band && !empty && (
+            <>
+              <rect className="ins-band" x={0} y={y(band[1])} width={pw} height={Math.max(2, y(band[0]) - y(band[1]))} rx={4} />
+              <text className="ins-axis" x={pw + 6} y={(y(band[0]) + y(band[1])) / 2 + 4}>
+                Usual
+              </text>
+            </>
+          )}
+          {empty ? (
+            <path className="ins-emptyline" d={`M${x(0)},${TOP + PLOT_H * 0.62} C${pw * 0.3},${TOP + PLOT_H * 0.4} ${pw * 0.6},${TOP + PLOT_H * 0.8} ${x(values.length - 1)},${TOP + PLOT_H * 0.5}`} />
+          ) : (
+            <>
+              <path className="ins-dotline" d={line} />
+              {values.map((v, i) => {
+                const [cx, cy] = pts[i];
+                const today = i === values.length - 1;
+                if (!(v > 0)) return <circle key={i} className="ins-lv-zero" cx={cx} cy={cy} r={3} />;
+                const lv = 'ins-lv-' + (levelOf(v, band) || 'none');
+                return (
+                  <g key={i} className={lv}>
+                    {today && <circle className="ins-halo" cx={cx} cy={cy} r={8} />}
+                    <circle className="ins-dot" cx={cx} cy={cy} r={4.5} />
+                    <text className="ins-dotn" x={cx} y={cy - 10} textAnchor="middle">
+                      {format(v)}
+                    </text>
+                  </g>
+                );
+              })}
+            </>
+          )}
+          {labels.map((l, i) => (
+            <text key={i} className={'ins-axis' + (i === labels.length - 1 ? ' ins-today' : '')} x={x(i)} y={bottom + AXIS - 3} textAnchor="middle">
+              {l}
+            </text>
+          ))}
+        </svg>
+      )}
+      {band && !empty && (
+        <div className="ins-key">
+          {(['under', 'usual', 'above'] as Level[]).map((l) => (
+            <span key={l} className={'ins-lv-' + l}>
+              <i />
+              {LEVEL_WORD[l]}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Seven bars of one length with a dot at each day's value; his usual range
 // as a band across them.
 export function WeekBars({ values, labels, band, colour, empty }: { values: number[]; labels: string[]; band: Band; colour: string; empty?: boolean }) {

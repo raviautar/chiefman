@@ -7,6 +7,17 @@
   --ins-band: color-mix(in srgb, var(--ink, #0c0c0e) 6%, transparent);
   --ins-streak: #0d4a3e;
   --ins-serif: ui-serif, 'New York', Georgia, serif;
+  /* A day against his usual: cool under, green usual, warm above; the
+     second of each is its number, darker on light. */
+  --ins-under: #3e7bfa;
+  --ins-under-t: #2563eb;
+  --ins-usual: #9ece6a;
+  --ins-usual-t: #4d7c0f;
+  --ins-above: #ff5a43;
+  --ins-above-t: #c8341f;
+  /* Time and cost in the week, day by day. */
+  --ins-time: #2563eb;
+  --ins-cost: #0f766e;
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -166,10 +177,121 @@
   background-image: linear-gradient(135deg, color-mix(in srgb, var(--k) 9%, transparent), transparent 50%);
   box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
 }
+.ins-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .ins-top {
   display: flex;
   align-items: center;
   min-height: 16px;
+}
+
+/* A Your usage card opens in place: the whole row, its chart at the left as
+   it was, the week at the right (under it when the row is narrow). */
+.ins-card.ins-opens {
+  cursor: pointer;
+  outline: none;
+}
+.ins-card.ins-opens:focus-visible {
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06)), 0 0 0 2px var(--accent, #3e7bfa);
+}
+.ins-card.ins-opened {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 32px;
+  container-type: inline-size;
+}
+.ins-opened .ins-main {
+  flex: 0 1 320px;
+}
+.ins-opened .ins-share {
+  display: none;
+}
+@container (max-width: 700px) {
+  .ins-opened .ins-main {
+    flex-basis: 100%;
+  }
+}
+.ins-week {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  cursor: auto;
+}
+.ins-day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ins-dayline,
+.ins-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  align-items: baseline;
+  column-gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ins-dayline {
+  padding: 0 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--t2, #5f5f67);
+  box-shadow: inset 0 -0.5px 0 var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.ins-job {
+  grid-template-columns: 24px minmax(0, 1fr) 64px 64px;
+  align-items: start;
+  column-gap: 12px;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ins-tm,
+.ins-cs {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ins-tm {
+  color: var(--ins-time);
+}
+.ins-cs {
+  color: var(--ins-cost);
+}
+.ins-jobicon {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  margin-top: -3px;
+}
+.ins-jobtext {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ins-jobname {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-spell {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+  font-variant-numeric: tabular-nums;
 }
 .ins-label,
 .ins-status {
@@ -279,6 +401,78 @@
 }
 .ins-gridwrap {
   min-height: 95px;
+}
+
+/* A dot per day over his usual band, joined by a thin grey line. */
+.ins-dotline {
+  fill: none;
+  stroke: var(--t3, #9b9ba3);
+  stroke-opacity: 0.6;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ins-lv-zero {
+  fill: var(--t3, #9b9ba3);
+  fill-opacity: 0.45;
+}
+.ins-lv-under {
+  --lv: var(--ins-under);
+  --lvt: var(--ins-under-t);
+}
+.ins-lv-usual {
+  --lv: var(--ins-usual);
+  --lvt: var(--ins-usual-t);
+}
+.ins-lv-above {
+  --lv: var(--ins-above);
+  --lvt: var(--ins-above-t);
+}
+.ins-lv-none {
+  --lv: var(--k);
+  --lvt: var(--kt);
+}
+.ins-dot {
+  fill: var(--lv);
+}
+.ins-halo {
+  fill: var(--lv);
+  fill-opacity: 0.25;
+}
+.ins-dotn {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--lvt);
+  font-variant-numeric: tabular-nums;
+}
+/* The key: the three colours named, under the chart, while he hovers. */
+.ins-key {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 1px;
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--t3, #9b9ba3);
+  white-space: nowrap;
+  visibility: hidden;
+}
+.ins-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ins-key i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lv);
+}
+.ins-card:hover .ins-key,
+.ins-card:focus-visible .ins-key {
+  visibility: visible;
 }
 .ins-nowchip {
   position: absolute;
@@ -601,6 +795,12 @@
   .insights {
     --ins-band: color-mix(in srgb, var(--ink, #f2f2f5) 7%, transparent);
     --ins-streak: #34c39a;
+    --ins-under: #5b8cff;
+    --ins-under-t: #5b8cff;
+    --ins-usual-t: #9ece6a;
+    --ins-above-t: #ff6f5c;
+    --ins-time: #5b8cff;
+    --ins-cost: #14a39a;
   }
   .ins-label,
   .ins-status {
