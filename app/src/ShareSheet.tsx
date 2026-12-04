@@ -302,9 +302,20 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
     el.addEventListener('pointercancel', up);
   };
 
+  // The page copies the picture itself while his click still counts; if it
+  // can't, the app copies it.
   async function copy() {
     const c = cards[at];
-    const png = c && (await pngOf(c));
+    if (!c) return;
+    try {
+      const blob = new Promise<Blob>((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setDone({ what: 'copied' });
+      return;
+    } catch {
+      // The app's own clipboard below.
+    }
+    const png = await pngOf(c);
     const r = png ? await bridge().insights('copy', { png }) : { ok: false };
     setDone(r && r.ok ? { what: 'copied' } : { what: 'failed', reason: (r && r.reason) || "Couldn't copy it." });
   }

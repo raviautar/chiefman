@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { app, clipboard, nativeImage, shell } = require('electron');
+const { app, clipboard, ClipboardItem, shell } = require('electron');
 const { cost } = require('./usage');
 
 // Insights: what his boxes did, counted on this Mac from the boxes' own
@@ -565,7 +565,7 @@ function wireInsights({ cfg, log, handle, emit }) {
       if (what === 'copy') {
         const png = pngOf(arg && arg.png);
         if (!png) return { ok: false, reason: 'Bad picture.' };
-        clipboard.writeImage(nativeImage.createFromBuffer(png));
+        await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
         log('insights copied');
         return { ok: true };
       }
