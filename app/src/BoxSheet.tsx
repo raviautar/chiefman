@@ -50,61 +50,93 @@ function kindOf(items: Item[]): Kind {
   return 'build';
 }
 
-// What it works on: the step of its list it is on, else his newest message
-// that says something (not a command, not answers by number).
-function workingOn(box: Box, items: Item[]) {
-  if (box.todo?.now) return plainText(box.todo.now);
+// What the app sends for him from a card: Done, Do it for me, You decide,
+// Check now, a failed step to fix, answers by number. Never his words.
+const APP_SAID = [
+  /^done(, not [\d, and]+)?\.?$/i,
+  /^(steps? [\d, and]+ (is|are) done\. )?(done: )?chiefman (typed|could not type) /i,
+  /\bdo it for me: /i,
+  /^you decide: /i,
+  /^check it again now and tell me where it stands\.$/i,
+  /^this failed: ".*"\. please fix it\.$/is,
+];
+
+// The first line of a message that says something: not a quote, not a
+// command, not a card's words, not a word or two.
+function said(m: Item, items: Item[], n: number) {
+  const t = m.t.trim();
+  if (!t || t.startsWith('/') || t.startsWith('!') || APP_SAID.some((re) => re.test(t))) return null;
+  const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.every((l) => /^\d{1,2}[.)]\s/.test(l) || /^you decide: /i.test(l))) return null;
+  // A button of the reply before it: the words its click sent.
+  for (let i = n - 1; i >= 0 && items[i].k !== 'you'; i--) if (items[i].cards?.some((c) => c.kind === 'actions' && c.buttons.includes(t))) return null;
+  const line = plainText(lines.find((l) => !l.startsWith('>')) || '');
+  return line.split(' ').length < 3 ? null : line;
+}
+
+// What it works on: his newest message to it that says something, else the
+// box's first message.
+function workingOn(items: Item[]) {
   for (let i = items.length - 1; i >= 0; i--) {
-    const m = items[i];
-    if (m.k !== 'you') continue;
-    const line = plainText(m.t.split('\n').find((l) => l.trim() && !/^\s*>/.test(l)) || '');
-    if (!line || line.startsWith('/') || /^\d{1,2}[.)]\s/.test(m.t.trim()) || line.split(' ').length < 3) continue;
-    return line;
+    const line = items[i].k === 'you' ? said(items[i], items, i) : null;
+    if (line) return line;
   }
-  return null;
+  const first = items.find((i) => i.k === 'you');
+  return first ? plainText(first.t.split('\n').find((l) => l.trim()) || '') || null : null;
 }
 
 const DAY = (t: number) => new Date(t).toDateString();
 
-// The time its turns took today, the one that runs now included, and on each
-// earlier day it worked. A turn's line (it comes after the reply) says how
-// long it took; a reply with no steps has no line, so it counts from his
-// message to the reply.
+const at = (i: Item) => (i.ts ? Date.parse(i.ts) || 0 : 0);
+// A longer pause between two parts of one reply is not work.
+const GAP = 10 * 60000;
+
+// The time from each of his messages to the end of its reply, added up per
+// day: today's, and each earlier day's. A message sent while it still worked
+// adds only the time after the last one; the turn that runs now counts to now.
 function worked(box: Box, items: Item[], now: number) {
+  const spans: [number, number][] = [];
+  let lastYou = -1;
+  items.forEach((i, n) => i.k === 'you' && (lastYou = n));
+  for (let n = 0; n < items.length; n++) {
+    const from = items[n].k === 'you' ? at(items[n]) : 0;
+    if (!from) continue;
+    let to = 0;
+    for (let j = n + 1; j < items.length && items[j].k !== 'you'; j++) {
+      const t = at(items[j]);
+      if (!t || t < from) continue;
+      // The turn's own line closes it, however long it took.
+      if (items[j].turn) {
+        to = Math.max(to, t);
+        break;
+      }
+      if (t - (to || from) > GAP && to) break;
+      to = t;
+    }
+    if (n === lastYou && box.status === 'working') to = now;
+    if (to > from) spans.push([from, to]);
+  }
   const days = new Map<string, number>();
-  const add = (t: number, ms: number) => days.set(DAY(t), (days.get(DAY(t)) || 0) + ms);
-  let asked = 0;
-  let replied = 0;
-  let timed = false;
-  const close = () => {
-    if (asked && replied > asked && !timed && replied - asked <= 30 * 60000) add(replied, replied - asked);
-  };
-  for (const i of items) {
-    const t = i.ts ? Date.parse(i.ts) : 0;
-    if (!t) continue;
-    if (i.k === 'you') {
-      close();
-      asked = t;
-      replied = 0;
-      timed = false;
-    } else if (i.turn?.ms) {
-      add(t, i.turn.ms);
-      timed = true;
-    } else if (i.k === 'box') replied = t;
+  let end = 0;
+  for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) {
+    const from = Math.max(a, end);
+    if (b <= from) continue;
+    end = b;
+    // A span over midnight counts on each day for its part.
+    for (let s = from; s < b; ) {
+      const next = Math.min(b, new Date(s).setHours(24, 0, 0, 0));
+      days.set(DAY(s), (days.get(DAY(s)) || 0) + next - s);
+      s = next;
+    }
   }
-  if (box.status !== 'working') close();
   const today = DAY(now);
-  let ms = days.get(today) || 0;
-  if (box.status === 'working' && box.since) {
-    const midnight = new Date(now).setHours(0, 0, 0, 0);
-    ms += now - Math.max(box.since, midnight);
-  }
+  const ms = days.get(today) || 0;
   days.delete(today);
   return { ms, earlier: [...days.values()].sort((a, b) => a - b) };
 }
 
 function took(ms: number) {
-  if (ms < 60000) return `${Math.round(ms / 1000)}s`;
+  if (ms < 60000) return `${ms > 0 ? Math.max(1, Math.round(ms / 1000)) : 0}s`;
   const m = Math.round(ms / 60000);
   if (m < 60) return `${m}m`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
@@ -190,7 +222,7 @@ export function BoxSheet({
 
   const now = Date.now();
   const kind = kindOf(items);
-  const on = workingOn(box, items);
+  const on = workingOn(items);
   const folder = (box as Box & { folder?: string | null }).folder;
   const model = box.modelName ? `${box.modelName}${box.effort ? ` · ${box.effort}` : ''}` : null;
   const lines: [string, ReactNode][] = [
