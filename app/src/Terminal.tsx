@@ -29,7 +29,7 @@ export function TerminalView({ paneId }: { paneId: string }) {
         cursorAccent: color('--term-bg'),
         selectionBackground: color('--term-pick'),
       },
-      linkHandler: { activate: (_e, uri) => /^https:/.test(uri) && api().openUrl(uri) },
+      linkHandler: { activate: (_e, uri) => /^https?:/i.test(uri) && api().openUrl(uri) },
     });
     term.open(host.current!);
     let cols = 120;

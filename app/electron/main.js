@@ -324,7 +324,8 @@ function wireIpc() {
     writeDrafts();
   });
   on('cm:open-url', (u) => {
-    if (typeof u === 'string' && /^https:\/\/[^\s]+$/.test(u)) shell.openExternal(u);
+    // Any web link, local dev servers too; no other kind of link.
+    if (typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u)) shell.openExternal(u);
   });
 }
 
