@@ -583,8 +583,9 @@ svg {
     transform: scale(1.25);
   }
 }
-/* A box that starts to ask bounces once. */
-.av.ask {
+/* A box that starts to ask bounces once. Its own class: the chat's .ask
+   rules would size the tile. */
+.av.av-asks {
   animation: bounce 520ms var(--ease) 1;
 }
 @keyframes bounce {

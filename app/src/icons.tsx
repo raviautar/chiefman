@@ -219,7 +219,7 @@ export function Avatar({ box }: { box: Box }) {
   const tile = !chief && box.color ? ({ '--tile': box.color } as CSSProperties) : undefined;
   return (
     <span
-      className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '') + (box.tab === 'asks' ? ' ask' : '')}
+      className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '') + (box.tab === 'asks' ? ' av-asks' : '')}
       style={tile}
       role="img"
       aria-label={saidOf(box)}
