@@ -1,0 +1,1114 @@
+/* The first run, Settings, the new box's scene and the feedback pins.
+   Tokens come from styles.css; each has its light value as a fallback. The
+   first run has its own sky, the same in light and dark. */
+
+/* ---- the first run: three pages, night to sunrise ---- */
+
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  color: #ffffff;
+  font-family: var(--sans, -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+  background: #0a1029;
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.welcome.leaving {
+  opacity: 0;
+  transition: opacity 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes w-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The sky warms from page to page: the scene's own motion, the only slow
+   one in the app. */
+.w-sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.w-sky.s0 {
+  background: linear-gradient(180deg, #080d24 0%, #121c40 42%, #223769 78%, #2f4b86 100%);
+}
+.w-sky.s1 {
+  background: linear-gradient(180deg, #0b1233 0%, #1c2a5a 46%, #435c96 80%, #7a83ab 100%);
+}
+.w-sky.s2 {
+  background: linear-gradient(180deg, #f3d68e 0%, #ecc08c 26%, #c9a99a 46%, #8b98b0 66%, #4d6896 100%);
+}
+.p0 .w-sky.s0,
+.p1 .w-sky.s1,
+.p2 .w-sky.s2 {
+  opacity: 1;
+}
+
+.w-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #ffffff;
+  transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.w-stars circle {
+  animation: w-twinkle 8s ease-in-out infinite;
+}
+.p1 .w-stars {
+  opacity: 0.85;
+}
+.p2 .w-stars {
+  opacity: 0;
+}
+@keyframes w-twinkle {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* The moon rides higher and larger on the question, and sets for the sun. */
+.w-moon {
+  position: absolute;
+  top: 8%;
+  right: 12%;
+  width: 120px;
+  height: 120px;
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: w-moonglow 8s ease-in-out infinite;
+}
+.p1 .w-moon {
+  transform: translate(-16vw, 3vh) scale(1.45);
+}
+.p2 .w-moon {
+  transform: translate(-16vw, 60vh) scale(1.2);
+  opacity: 0;
+}
+@keyframes w-moonglow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 22px rgba(96, 128, 255, 0.55)) drop-shadow(0 0 60px rgba(40, 60, 200, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 30px rgba(120, 150, 255, 0.7)) drop-shadow(0 0 90px rgba(40, 60, 200, 0.55));
+  }
+}
+
+.w-sun {
+  position: absolute;
+  left: 62%;
+  top: 30%;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #dd5a3c 0%, #ee7f3e 16%, rgba(245, 154, 74, 0.8) 26%, rgba(248, 190, 100, 0.42) 44%, rgba(250, 214, 140, 0.16) 60%, rgba(250, 214, 140, 0) 72%);
+  opacity: 0;
+  transform: translate(-50%, -50%) translateY(26vh);
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.p2 .w-sun {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  animation: w-sunglow 8s ease-in-out infinite;
+}
+@keyframes w-sunglow {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.07;
+  }
+}
+
+/* Long thin clouds that drift across, as on the Sleep as Android sky. */
+.w-clouds i {
+  position: absolute;
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.2) 24%, rgba(255, 255, 255, 0.12) 78%, rgba(255, 255, 255, 0));
+  animation: w-drift 8s ease-in-out infinite alternate;
+  transition: background 500ms;
+}
+.w-clouds .c1 {
+  top: 16%;
+  left: 50%;
+  width: 42%;
+  height: 9px;
+}
+.w-clouds .c2 {
+  top: 22%;
+  left: 62%;
+  width: 34%;
+  height: 5px;
+  animation-delay: -3s;
+}
+.w-clouds .c3 {
+  top: 47%;
+  left: -6%;
+  width: 48%;
+  height: 14px;
+  opacity: 0.6;
+  animation-delay: -5s;
+}
+.w-clouds .c4 {
+  top: 62%;
+  left: 38%;
+  width: 30%;
+  height: 7px;
+  animation-delay: -1.5s;
+}
+.p2 .w-clouds i {
+  background: linear-gradient(90deg, rgba(255, 246, 228, 0), rgba(255, 246, 228, 0.5) 24%, rgba(255, 246, 228, 0.28) 78%, rgba(255, 246, 228, 0));
+}
+@keyframes w-drift {
+  from {
+    transform: translateX(-28px);
+  }
+  to {
+    transform: translateX(28px);
+  }
+}
+
+.w-scene {
+  position: absolute;
+  right: 3vw;
+  bottom: 0;
+  width: min(56vw, 800px);
+  aspect-ratio: 560 / 440;
+  max-height: 66vh;
+  pointer-events: none;
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.w-scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* What moves in the drawings, on the same 8 s loop. */
+.w-scene .lamp-glow {
+  animation: w-lamp 8s ease-in-out infinite;
+}
+.w-scene .nd-screen-glow {
+  animation: w-lamp 8s ease-in-out infinite reverse;
+}
+@keyframes w-lamp {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+.w-scene .steam path {
+  animation: w-steam 4s ease-in-out infinite;
+}
+.w-scene .steam path + path {
+  animation-delay: -2s;
+}
+@keyframes w-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.w-scene .cat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: w-breathe 4s ease-in-out infinite;
+}
+@keyframes w-breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.06);
+  }
+}
+.w-scene .float {
+  animation: w-bob 8s ease-in-out infinite;
+}
+.w-scene .f2 {
+  animation-delay: -1.3s;
+}
+.w-scene .f3 {
+  animation-delay: -2.6s;
+}
+.w-scene .f4 {
+  animation-delay: -4s;
+}
+.w-scene .f5 {
+  animation-delay: -5.3s;
+}
+.w-scene .f6 {
+  animation-delay: -6.6s;
+}
+@keyframes w-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+.w-scene .held {
+  animation: w-lamp 8s ease-in-out infinite;
+}
+
+.w-drag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  -webkit-app-region: drag;
+}
+
+.w-skip {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 13px var(--sans, system-ui);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color 60ms, color 60ms;
+}
+.w-skip:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.w-body {
+  position: absolute;
+  left: max(56px, 7vw);
+  top: 21vh;
+  width: min(560px, 44vw);
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.w-hero {
+  margin: 0 0 16px;
+  font: 400 48px/52px ui-serif, 'New York', Georgia, serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  text-shadow: 0 1px 14px rgba(8, 13, 36, 0.25);
+}
+.w-num {
+  display: block;
+  font-size: 104px;
+  line-height: 100px;
+  font-variant-numeric: tabular-nums;
+}
+.w-line {
+  margin: 0;
+  max-width: 440px;
+  font-size: 17px;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.84);
+}
+.w-line.quiet {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.66);
+}
+.w-dots::after {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  text-align: left;
+  animation: w-dots 400ms steps(1) infinite;
+}
+@keyframes w-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+
+/* His picks: ticks white on the sky, ticked ones filled. */
+.w-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+  margin-top: 26px;
+  max-width: 470px;
+}
+.w-pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 46px;
+  margin-left: -8px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #ffffff;
+  font: 400 17px var(--sans, system-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 60ms;
+}
+.w-pick:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.w-box {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 7px;
+  transition: background-color 60ms;
+}
+.w-pick.on .w-box {
+  background: #ffffff;
+  color: #1f2a48;
+}
+.w-pick.on .w-box svg {
+  animation: w-pop 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes w-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.w-facts {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.w-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #1f2a48;
+  font-size: 14px;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+}
+.w-chip.asks i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5883a;
+  box-shadow: 0 0 0 3px rgba(245, 136, 58, 0.25);
+}
+
+/* On the sunrise the words go navy, which reads on the warm sky. */
+.p2 .w-body {
+  color: #1f2a48;
+}
+.p2 .w-hero {
+  text-shadow: 0 1px 16px rgba(255, 236, 200, 0.5);
+}
+.p2 .w-line {
+  color: rgba(31, 42, 72, 0.78);
+}
+.p2 .w-skip {
+  color: rgba(31, 42, 72, 0.7);
+}
+.p2 .w-skip:hover {
+  color: #1f2a48;
+  background: rgba(31, 42, 72, 0.08);
+}
+
+.w-foot {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.w-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font: 500 16px var(--sans, system-ui);
+  cursor: pointer;
+  transition: background-color 60ms, transform 60ms;
+}
+.w-back:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.w-back.gone {
+  visibility: hidden;
+}
+.w-steps {
+  display: flex;
+  gap: 6px;
+}
+.w-steps i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.42);
+  transition: width 100ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 100ms;
+}
+.w-steps i.on {
+  width: 18px;
+  background: #ffffff;
+}
+.w-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 156px;
+  height: 52px;
+  padding: 0 22px 0 30px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font: 600 17px var(--sans, system-ui);
+  cursor: pointer;
+  backdrop-filter: blur(20px) saturate(1.4);
+  transition: background-color 60ms, transform 60ms;
+}
+.w-next:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.w-next.main {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #1f2a48;
+  box-shadow: 0 10px 30px rgba(20, 30, 60, 0.28);
+}
+.w-next.main:hover {
+  background: #f7ead6;
+}
+.w-next:active,
+.w-back:active {
+  transform: scale(0.96);
+}
+.welcome button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+.p2 .w-skip:focus-visible {
+  outline-color: #1f2a48;
+}
+
+@media (max-width: 899px) {
+  .w-body {
+    left: 32px;
+    right: 32px;
+    top: 14vh;
+    width: auto;
+  }
+  .w-hero {
+    font-size: 36px;
+    line-height: 40px;
+  }
+  .w-num {
+    font-size: 80px;
+    line-height: 80px;
+  }
+  .w-scene {
+    width: 76vw;
+    max-height: 42vh;
+  }
+  .w-foot {
+    left: 20px;
+    right: 20px;
+    bottom: 20px;
+  }
+}
+@media (max-height: 640px) {
+  .w-body {
+    top: 15vh;
+  }
+  .w-scene {
+    max-height: 58vh;
+  }
+}
+
+/* ---- a new box: the dawn desk and one question ---- */
+
+.nb-scene {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 40px;
+  pointer-events: none;
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.nb-art {
+  aspect-ratio: 360 / 260;
+  max-width: 100%;
+}
+.nb-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nb-title {
+  margin: 0;
+  font: 400 34px/40px ui-serif, 'New York', Georgia, serif;
+  letter-spacing: -0.01em;
+  color: var(--ink, #0c0c0e);
+  text-align: center;
+}
+.nb-line {
+  margin: -6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+}
+/* With no boxes at all, the scene says so instead of "Connecting…". */
+.main:has(> .nb-scene.empty) > .chat > .empty {
+  visibility: hidden;
+}
+
+/* ---- Settings: one short page ---- */
+
+.set-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(12, 12, 14, 0.18);
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.set-sheet {
+  position: fixed;
+  z-index: 1501;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 48px));
+  box-sizing: border-box;
+  padding: 18px 18px 14px;
+  border-radius: 22px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  color: var(--ink, #0c0c0e);
+  font-family: var(--sans, system-ui);
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 14px 6px;
+}
+.set-head h2 {
+  margin: 0;
+  font: 400 22px/28px ui-serif, 'New York', Georgia, serif;
+}
+.set-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  color: var(--t2, #5f5f67);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  cursor: pointer;
+  transition: color 60ms, transform 60ms;
+}
+.set-close:hover {
+  color: var(--ink, #0c0c0e);
+}
+.set-close:active,
+.set-change:active {
+  transform: scale(0.94);
+}
+.set-card {
+  border-radius: 16px;
+  background: var(--card, #ffffff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: 10px 12px 10px 16px;
+}
+.set-row + .set-row {
+  border-top: 0.5px solid var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.set-txt {
+  flex: 1;
+  min-width: 0;
+}
+.set-name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.set-value {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-act {
+  position: relative;
+  flex-shrink: 0;
+}
+.set-change {
+  min-width: 84px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font: 600 13px var(--sans, system-ui);
+  cursor: pointer;
+  transition: background-color 60ms, transform 60ms;
+}
+.set-change:hover,
+.set-change.open {
+  background: color-mix(in srgb, var(--fill, #f0f0f3) 82%, var(--ink, #0c0c0e));
+}
+.set-menu {
+  position: absolute;
+  right: 0;
+  top: 36px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 250px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.set-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px 7px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink, #0c0c0e);
+  font: 13px/18px var(--sans, system-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.set-menu button:hover,
+.set-menu button:focus-visible {
+  background: var(--fill, #f0f0f3);
+  outline: none;
+}
+.set-tick {
+  flex-shrink: 0;
+  width: 16px;
+  color: var(--accent, #3e7bfa);
+  font-weight: 600;
+  text-align: center;
+}
+.set-say {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+}
+.set-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 6px 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+}
+.set-update {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--ink, #0c0c0e);
+  color: var(--card, #ffffff);
+  font: 600 12px var(--sans, system-ui);
+  cursor: pointer;
+  transition: opacity 60ms;
+}
+.set-update:hover {
+  opacity: 0.85;
+}
+
+/* ---- feedback pins ---- */
+
+html.pinning,
+html.pinning * {
+  cursor: crosshair !important;
+}
+html.pinning [data-pins] button,
+html.pinning [data-pins] button * {
+  cursor: pointer !important;
+}
+html.pinning [data-pins] textarea {
+  cursor: text !important;
+}
+.pins {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+  font-family: var(--sans, system-ui);
+  color: var(--ink, #0c0c0e);
+}
+.pins > * {
+  pointer-events: auto;
+}
+.pins > .pins-hover,
+.pins > .pin-dot.ghost {
+  pointer-events: none;
+}
+.pins-hover {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: rgba(62, 123, 250, 0.06);
+  box-shadow: 0 0 0 1.5px var(--accent, #3e7bfa);
+}
+.pin-dot {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent, #3e7bfa);
+  color: #ffffff;
+  font: 600 12px/24px var(--sans, system-ui);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px #ffffff, 0 4px 12px rgba(0, 0, 0, 0.22);
+  transition: transform 60ms;
+}
+.pin-dot:hover {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.pin-dot.ghost {
+  opacity: 0.55;
+}
+.pin-dot.pop {
+  animation: pin-pop 240ms cubic-bezier(0.2, 0.8, 0.2, 1) 2;
+}
+@keyframes pin-pop {
+  50% {
+    transform: translate(-50%, -50%) scale(1.45);
+  }
+}
+.pins-bar {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 4px 0 12px;
+  border-radius: 18px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  font-size: 13px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pins-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  color: var(--t2, #5f5f67);
+}
+.pins-say svg {
+  color: var(--accent, #3e7bfa);
+}
+.pins-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink, #0c0c0e);
+  font: 600 13px var(--sans, system-ui);
+  transition: background-color 60ms;
+}
+.pins-btn:hover,
+.pins-btn.on {
+  background: var(--fill, #f0f0f3);
+}
+.pins-btn b {
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent, #3e7bfa);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.pins-list {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 340px;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--card, #ffffff);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pins-row {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 10px;
+}
+.pins-row:hover {
+  background: var(--fill, #f0f0f3);
+}
+.pins-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #0c0c0e);
+  font: inherit;
+  text-align: left;
+}
+.pin-num {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent, #3e7bfa);
+  color: #ffffff;
+  font: 600 11px/20px var(--sans, system-ui);
+  text-align: center;
+}
+.pins-row.done .pin-num {
+  background: var(--fill, #f0f0f3);
+  color: var(--t3, #9b9ba3);
+}
+.pins-row-txt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* A long pin is cut to two lines in the list; a click shows it whole. */
+.pins-row-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  word-break: break-word;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.pins-row.done .pins-row-text {
+  color: var(--t3, #9b9ba3);
+}
+.pins-row-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+}
+.pins-x {
+  visibility: hidden;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin: 6px 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--t3, #9b9ba3);
+  font-size: 16px;
+  line-height: 24px;
+}
+.pins-row:hover .pins-x {
+  visibility: visible;
+}
+.pins-x:hover {
+  background: var(--card, #ffffff);
+  color: var(--ink, #0c0c0e);
+}
+.pins-none {
+  padding: 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+  text-align: center;
+}
+.pin-note {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 288px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pin-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t2, #5f5f67);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pin-note textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  resize: none;
+  background: var(--card, #ffffff);
+  color: var(--ink, #0c0c0e);
+  font: 13px/18px var(--sans, system-ui);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  user-select: text;
+}
+.pin-note textarea:focus {
+  box-shadow: inset 0 0 0 1px var(--accent, #3e7bfa);
+}
+.pin-note-text {
+  max-height: 220px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+.pin-note-reply {
+  padding-left: 10px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--t2, #5f5f67);
+  box-shadow: inset 2px 0 0 var(--fill, #f0f0f3);
+  white-space: pre-wrap;
+}
+.pin-note-foot {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--t3, #9b9ba3);
+}
+.pins-link {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t2, #5f5f67);
+  font: 600 12px var(--sans, system-ui);
+}
+.pins-link:hover {
+  color: #dc2626;
+}
+
+/* Reduce Motion: the sky, the drawings and every pop hold still. */
+@media (prefers-reduced-motion: reduce) {
+  .welcome,
+  .welcome *,
+  .nb-scene,
+  .set-sheet,
+  .set-scrim,
+  .set-menu,
+  .pins * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

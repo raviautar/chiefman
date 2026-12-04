@@ -13,6 +13,7 @@ import { copyLink, RemoteButton } from './Remote';
 import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
+import { Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
 
@@ -484,10 +485,10 @@ export function App() {
 
   // His first message starts the box, named after what it asks.
   async function startNew(text: string) {
-    if (!newConv || newConv.name) return false;
+    if (!newRef.current || newRef.current.name) return !!newRef.current && (newRef.current as { text?: string }).text === text;
     const name = inferName(text, boxes.map((b) => b.name));
     const lk = lookFor(name);
-    setNewConv({ name });
+    setNewConv((newRef.current = Object.assign({ name }, { text })));
     startBox({ name, icon: lk.icon, color: lk.color, message: text, model: newPick.model, effort: newPick.effort, auto: true });
     return true;
   }
@@ -1388,6 +1389,7 @@ export function App() {
       )}
       {peek && peekBox && <Peek box={peekBox} top={peek.top} left={peek.left} hint={peek.hint} />}
       {feedback && <Feedback route={box && !newConv ? '/' + box.name : '/'} onNavigate={openPinned} />}
+      <Scenes boxes={listed} info={info} newBox={!!newConv && !newConv.name} onOpen={goTo} />
     </div>
   );
 }

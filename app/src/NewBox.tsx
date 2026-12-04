@@ -1,6 +1,56 @@
-import { useEffect, useState } from 'react';
+/// <reference types="vite/client" />
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, Box, Recent } from './api';
 import { SYMBOLS } from './icons';
+import dawnDesk from './drawings/dawn-desk.svg?raw';
+
+// New box: the empty chat shows the dawn desk and one question over the
+// message box, until his first message starts the box. With no boxes at
+// all it says how to start one. It lies over the chat's own area and takes
+// no clicks, so the chat under it works as always.
+export function NewBoxScene({ empty }: { empty?: boolean }) {
+  const [main, setMain] = useState<Element | null>(null);
+  const [at, setAt] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const m = document.querySelector('.main');
+    if (!m) return;
+    setMain(m);
+    let chat: Element | null = null;
+    const measure = () => {
+      const c = m.querySelector(':scope > .chat');
+      if (c !== chat) {
+        if (chat) sized.unobserve(chat);
+        chat = c;
+        if (c) sized.observe(c);
+      }
+      if (!c) return setAt(null);
+      const mr = m.getBoundingClientRect();
+      const r = c.getBoundingClientRect();
+      setAt({ top: r.top - mr.top, left: r.left - mr.left, width: r.width, height: r.height });
+    };
+    const sized = new ResizeObserver(measure);
+    sized.observe(m);
+    const moved = new MutationObserver(measure);
+    moved.observe(m, { childList: true });
+    measure();
+    return () => {
+      sized.disconnect();
+      moved.disconnect();
+    };
+  }, []);
+  if (!main || !at) return null;
+  // The drawing only where it fits whole above the question.
+  const art = Math.min(240, at.height - 150);
+  return createPortal(
+    <div className={'nb-scene' + (empty ? ' empty' : '')} style={at} aria-hidden={empty ? undefined : true}>
+      {art >= 110 && <div className="nb-art" style={{ height: art }} dangerouslySetInnerHTML={{ __html: dawnDesk }} />}
+      <h2 className="nb-title">{empty ? 'No boxes yet' : 'What should it do?'}</h2>
+      {empty && <p className="nb-line">Press + or ⌘N to start one.</p>}
+    </div>,
+    main,
+  );
+}
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
@@ -36,6 +86,7 @@ const WEAK = new Set(
     'needs like see look looks check help try use using new one two thing things stuff something anything everything start started sure know ' +
     'think tell say said give take put keep still again only even well too now today tomorrow yesterday time work working find found box chief ' +
     'write create show run reply answer short quick small little simple brief briefly line lines sentence sentences word words tool tools ' +
+    'name named names call called ask asked asks say says print prints output respond replies exactly nothing else back first last ' +
     'don doesn didn isn aren wasn won wouldn couldn shouldn ll re ve'
   ).split(' '),
 );
