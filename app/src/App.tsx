@@ -13,7 +13,7 @@ import { copyLink, RemoteButton } from './Remote';
 import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
-import { Scenes } from './Onboarding';
+import { openSettings, Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
 
@@ -996,6 +996,7 @@ export function App() {
       ? [{ label: endedLine.length === 1 ? 'Remove the ended box' : `Remove the ${endedLine.length} ended boxes`, run: () => void clearEnded(endedLine.map((b) => b.name)) }]
       : []),
     { label: feedback ? 'Stop feedback' : 'Feedback on the app', run: toggleFeedback },
+    { label: 'Settings', hint: '⌘,', run: openSettings },
   ];
   const hints = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
 

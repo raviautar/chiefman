@@ -9,6 +9,7 @@ import dawnDesk from './drawings/dawn-desk.svg?raw';
 import hammock from './drawings/hammock.svg?raw';
 import profile from './drawings/profile.svg?raw';
 import { holdApp, Settings } from './Settings';
+export { openSettings } from './Settings';
 import { NewBoxScene } from './NewBox';
 import './onboarding.css';
 
