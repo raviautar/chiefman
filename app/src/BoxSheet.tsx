@@ -67,15 +67,32 @@ function workingOn(box: Box, items: Item[]) {
 const DAY = (t: number) => new Date(t).toDateString();
 
 // The time its turns took today, the one that runs now included, and on each
-// earlier day it worked.
+// earlier day it worked. A turn's line (it comes after the reply) says how
+// long it took; a reply with no steps has no line, so it counts from his
+// message to the reply.
 function worked(box: Box, items: Item[], now: number) {
   const days = new Map<string, number>();
+  const add = (t: number, ms: number) => days.set(DAY(t), (days.get(DAY(t)) || 0) + ms);
+  let asked = 0;
+  let replied = 0;
+  let timed = false;
+  const close = () => {
+    if (asked && replied > asked && !timed && replied - asked <= 30 * 60000) add(replied, replied - asked);
+  };
   for (const i of items) {
-    const ms = i.turn?.ms;
     const t = i.ts ? Date.parse(i.ts) : 0;
-    if (!ms || !t) continue;
-    days.set(DAY(t), (days.get(DAY(t)) || 0) + ms);
+    if (!t) continue;
+    if (i.k === 'you') {
+      close();
+      asked = t;
+      replied = 0;
+      timed = false;
+    } else if (i.turn?.ms) {
+      add(t, i.turn.ms);
+      timed = true;
+    } else if (i.k === 'box') replied = t;
   }
+  if (box.status !== 'working') close();
   const today = DAY(now);
   let ms = days.get(today) || 0;
   if (box.status === 'working' && box.since) {
