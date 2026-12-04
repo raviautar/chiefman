@@ -209,7 +209,7 @@ export function Swipe({ right, left, drag = true, className, style, children }: 
   return (
     <div
       ref={root}
-      className={'swipe' + (x !== 0 ? ' moving' : '') + (className ? ' ' + className : '')}
+      className={'swiper' + (x !== 0 ? ' moving' : '') + (className ? ' ' + className : '')}
       style={style}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

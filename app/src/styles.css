@@ -340,7 +340,7 @@ svg {
   border-radius: var(--r-full);
   background: var(--thumb);
 }
-.swipe.row-swipe {
+.swiper.row-swipe {
   flex-shrink: 0;
   border-radius: var(--r-control);
   -webkit-app-region: no-drag;

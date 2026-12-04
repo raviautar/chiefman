@@ -42,7 +42,7 @@ export const undoNow = () => end(true);
 export const runNow = () => end(false);
 export const undoShowing = () => !!cur;
 
-// Shown once, in the main column (App.tsx).
+// Shown once, in App.tsx.
 export function UndoBar() {
   const [u, setU] = useState<Live | null>(cur);
   useEffect(() => {
@@ -71,8 +71,11 @@ export function UndoBar() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [u]);
   if (!u) return null;
+  // Centred just above the message box, else at the foot of the window.
+  const r = (document.querySelector('.composer-wrap') || document.getElementById('composer'))?.getBoundingClientRect();
+  const at = r && r.width ? { left: r.left + r.width / 2, bottom: window.innerHeight - r.top + 8 } : { left: window.innerWidth / 2, bottom: 24 };
   return (
-    <div className="undo-bar" role="status" key={u.id}>
+    <div className="undo-bar" role="status" key={u.id} style={at}>
       <span className="undo-text">{u.text}</span>
       {u.undo && (
         <button className="undo-btn" onClick={() => end(true)} title="Undo  ⌘Z">

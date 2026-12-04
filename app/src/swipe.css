@@ -1,13 +1,13 @@
 /* Swipe (Swipe.tsx): the row slides under the pointer while its colour and
    icon grow behind it. The undo bar (UndoBar.tsx): one dark line above the
-   message box. */
+   message box. Card.tsx's stand-in has its own .swipe; this one is .swiper. */
 
-.swipe {
+.swiper {
   position: relative;
   border-radius: inherit;
   touch-action: pan-y;
 }
-.swipe.moving {
+.swiper.moving {
   overflow: hidden;
   isolation: isolate;
 }
@@ -25,7 +25,7 @@
 .swipe-front.snap {
   transition: none;
 }
-.swipe.moving .swipe-front {
+.swiper.moving .swipe-front {
   cursor: grabbing;
 }
 
@@ -81,14 +81,12 @@
   opacity: var(--p);
 }
 
-/* The undo bar: full corners, the other theme's colours, above the message
-   box in the middle of the chat column. */
+/* The undo bar: full corners, the other theme's colours, centred above the
+   message box (UndoBar.tsx places it). Same box as card.css's stand-in bar. */
 .undo-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 84px;
-  z-index: 40;
-  translate: -50% 0;
+  position: fixed;
+  z-index: 60;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 16px;
