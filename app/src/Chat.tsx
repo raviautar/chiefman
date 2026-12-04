@@ -1,10 +1,12 @@
 import { cloneElement, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { api, Ask, Box, Draft, Item, MAX_SEND, Menu, Result, tooLong, type TurnNow } from './api';
 import { Arrow, Check, Icon } from './icons';
-import { Markdown, More, PictureOpen, Unfolded, useFold } from './Markdown';
+import { Markdown, More, PictureOpen, picsOf, picUrl, Unfolded, useFold } from './Markdown';
+import { ImageStack, type Pic } from './ImageStack';
+import { ImageViewer } from './ImageViewer';
 import { FindBar, findAll, paint, unpaint } from './Find';
 import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
-import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
+import { QuoteHead, quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { LiveTimeline, NowFailed, NowLine, SaveProtocol, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
 import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, turnDid, type CardSend } from './Blocks';
@@ -365,7 +367,7 @@ function Quoted({ text }: { text: string }) {
         if (!t) return null;
         return p.q ? (
           <span key={i} className="you-quote">
-            {t}
+            <QuoteHead quote={t} />
           </span>
         ) : (
           <div key={i} className="you-line">
@@ -395,30 +397,80 @@ function Clip({ text }: { text: string }) {
   );
 }
 
+// His attached files, in the order he sent them; a picture he noted is part
+// of his quote, not an attachment.
+const attsIn = (attachDir: string) => new RegExp(`(?<!> Image: )(${attachDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[A-Za-z0-9._-]+)`);
+
 export function YouText({ text, attachDir, onOpen }: { text: string; attachDir: string; onOpen: (url: string) => void }) {
   if (!attachDir || !text.includes(attachDir + '/')) return <Clip text={text} />;
-  const esc = attachDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = text.split(new RegExp(`(${esc}/[A-Za-z0-9._-]+)`));
+  const parts = text.split(attsIn(attachDir));
   const words = parts.filter((_p, i) => i % 2 === 0).join(' ').trim();
   const files = parts.filter((_p, i) => i % 2 === 1);
+  // Several pictures: one stack, then any other files.
+  const pics = files.filter((f) => IMAGE.test(f));
+  const stacked = pics.length > 1;
+  const rest = stacked ? files.filter((f) => !IMAGE.test(f)) : files;
   return (
     <>
       {words && <Clip text={words} />}
-      <span className="you-atts">
-        {files.map((f) =>
-          IMAGE.test(f) ? (
-            <button key={f} className="you-img" onClick={() => onOpen(attUrl(f))} aria-label="Open the picture">
-              <img src={attUrl(f)} alt="" />
-            </button>
-          ) : (
-            <span key={f} className="att-doc">
-              {f.slice(f.lastIndexOf('/') + 1).replace(/^[\dT-]+Z-/, '')}
-            </span>
-          ),
-        )}
-      </span>
+      {stacked && <ImageStack pics={pics.map((f) => ({ url: attUrl(f), path: f, name: f.slice(f.lastIndexOf('/') + 1) }))} onOpen={(p) => onOpen(p.url)} />}
+      {rest.length > 0 && (
+        <span className="you-atts">
+          {rest.map((f) =>
+            IMAGE.test(f) ? (
+              <button key={f} className="you-img" onClick={() => onOpen(attUrl(f))} aria-label="Open the picture">
+                <img src={attUrl(f)} alt="" />
+              </button>
+            ) : (
+              <span key={f} className="att-doc">
+                {f.slice(f.lastIndexOf('/') + 1).replace(/^[\dT-]+Z-/, '')}
+              </span>
+            ),
+          )}
+        </span>
+      )}
     </>
   );
+}
+
+// Every picture in a box's chat, oldest first, once each: what its replies
+// and his messages show, and the pictures he attached.
+function picsOfChat(items: Item[], attachDir: string): Pic[] {
+  const out: Pic[] = [];
+  const add = (url: string, path: string) => {
+    if (!out.some((p) => p.url === url)) out.push({ url, path, name: path.slice(path.lastIndexOf('/') + 1) });
+  };
+  for (const m of items) {
+    if (m.k === 'work') continue;
+    let text = m.k === 'box' ? [m.t, m.tail].filter(Boolean).join('\n\n') : m.t;
+    const files: string[] = [];
+    if (m.k === 'you') {
+      // His quotes show as quiet text, without their pictures.
+      text = text
+        .split('\n')
+        .filter((l) => !l.startsWith('> '))
+        .join('\n');
+      if (attachDir && text.includes(attachDir + '/')) {
+        const parts = text.split(attsIn(attachDir));
+        text = parts.filter((_p, i) => i % 2 === 0).join(' ');
+        files.push(...parts.filter((_p, i) => i % 2 === 1));
+      }
+    }
+    // A command or a shell line shows as he typed it.
+    if (!(m.k === 'you' && /^\s*[/!]/.test(text))) for (const p of picsOf(text)) add(picUrl(p), p);
+    for (const f of files) if (IMAGE.test(f)) add(attUrl(f), f);
+  }
+  return out;
+}
+
+// A picture opened from somewhere the chat's own list leaves out.
+function picOfUrl(url: string, attachDir: string): Pic {
+  let name = '';
+  try {
+    name = decodeURIComponent(url.replace(/^cm-att:\/\/[fp]\//, ''));
+  } catch {}
+  const path = url.startsWith('cm-att://f/') && attachDir ? `${attachDir}/${name}` : name;
+  return { url, path, name: path.slice(path.lastIndexOf('/') + 1) };
 }
 
 type Pop =
@@ -498,7 +550,6 @@ export function ChatView({
   note,
   waiting,
   onResume,
-  onOpen,
   onSend,
   onLost,
   onError,
@@ -537,6 +588,9 @@ export function ChatView({
 }) {
   const [draft, setDraft] = useState(initial?.text ?? '');
   const [sending, setSending] = useState(false);
+  // A picture opens in the chat's own viewer, with every picture of this box.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const onOpen = useMemo(() => (url: string) => setViewing(url), []);
   const [limit, setLimit] = useState(PAGE);
   // Once he scrolls up: the rows on screen, from and to (null: to the
   // newest), at most three pages, so a long chat stays quick.
@@ -587,6 +641,11 @@ export function ChatView({
   // chat keeps no second copy of its questions.
   const foldIds = Object.keys(folds).join(' ');
   const items = useMemo(() => (chat?.items ?? []).map((i) => (i.asks && i.id in folds ? { ...i, asks: undefined } : i)), [chat?.items, foldIds]);
+  const viewPics = useMemo(() => {
+    if (!viewing) return [];
+    const all = picsOfChat(chat?.items ?? [], attachDir);
+    return all.some((p) => p.url === viewing) ? all : [...all, picOfUrl(viewing, attachDir)];
+  }, [viewing, chat?.items, attachDir]);
   const menu = box.menu;
   const starting = box.status === 'starting';
   const resuming = box.status === 'resuming';
@@ -2026,6 +2085,18 @@ export function ChatView({
           </div>
         </div>
       </div>
+      {viewing && (
+        <ImageViewer
+          pics={viewPics}
+          start={viewing}
+          onClose={() => setViewing(null)}
+          onNote={(quote, text) => {
+            keepQuote(quote, text);
+            setViewing(null);
+            setTimeout(() => input.current?.focus(), 0);
+          }}
+        />
+      )}
     </>
   );
 }

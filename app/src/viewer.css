@@ -1,0 +1,407 @@
+/* Pictures in a chat: several as one fanned stack (ImageStack.tsx), and one
+   opened alone on black with the strip of the box's pictures
+   (ImageViewer.tsx). The viewer is black in light and dark alike, so its
+   glass is the dark glass. */
+
+/* ---- the stack ---- */
+
+.stack {
+  width: min(340px, 100%);
+  margin: 6px 0 12px;
+  user-select: none;
+}
+.stack:last-child {
+  margin-bottom: 2px;
+}
+/* Room on the right for the pictures fanned behind. */
+.stack-deck {
+  position: relative;
+  width: calc(100% - 40px);
+  aspect-ratio: 3 / 2;
+  margin-bottom: 14px;
+}
+.stack-card {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card, 16px);
+  overflow: hidden;
+  background: var(--fill, #f0f0f3);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 18px rgba(0, 0, 0, 0.1);
+  transform-origin: 50% 100%;
+  line-height: 0;
+  /* A swipe follows the fingers one to one. */
+  transition: none;
+}
+.stack-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+}
+.stack-card.top {
+  cursor: zoom-in;
+}
+.stack-card.top:hover img {
+  opacity: 0.94;
+}
+.stack-card.top:active img {
+  opacity: 0.86;
+}
+.stack-card.ease {
+  transition: transform var(--move, 100ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.stack-card.b0 {
+  transform: none;
+}
+.stack-card.b1 {
+  transform: translate(14px, 3px) rotate(4deg);
+}
+.stack-card.b2 {
+  transform: translate(24px, 6px) rotate(8deg);
+}
+.stack-card.b3 {
+  transform: translate(31px, 9px) rotate(11deg);
+}
+.stack-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--t3, #9b9ba3);
+  font-size: var(--small, 12px);
+  line-height: 16px;
+}
+/* In his slate bubble. */
+.you .stack {
+  margin: 4px 0 2px;
+}
+.you .stack-count {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ---- the viewer ---- */
+
+.viewer {
+  --below: 84px;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #f2f2f5;
+  outline: none;
+  user-select: none;
+  animation: viewer-in var(--move, 100ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+.viewer.noting {
+  --below: 164px;
+}
+.viewer.solo {
+  --below: 12px;
+}
+.viewer.solo.noting {
+  --below: 92px;
+}
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Close left of centre, past the window's lights; Note in the middle;
+   Share on the right. The band moves the window. */
+.viewer-top {
+  position: relative;
+  flex: none;
+  height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 84px;
+  -webkit-app-region: drag;
+}
+.viewer-mid {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.viewer-share {
+  position: relative;
+}
+.viewer .glass-btn {
+  -webkit-app-region: no-drag;
+  background: rgba(44, 45, 52, 0.62);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  color: #a4a4ae;
+}
+.viewer .glass-btn:hover,
+.viewer .glass-btn[aria-expanded='true'] {
+  color: #f2f2f5;
+}
+/* The pencil lights up while a note is open. */
+.viewer .glass-btn.on {
+  background: #f2f2f5;
+  color: #0c0c0e;
+  box-shadow: none;
+}
+.viewer .tip::after {
+  background: #f2f2f5;
+  color: #0c0c0e;
+}
+.viewer [aria-expanded='true'].tip::after {
+  visibility: hidden;
+}
+
+/* Share: Copy image and Save, one click each. */
+.viewer-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 2;
+  min-width: 168px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: var(--r-card, 16px);
+  background: rgba(44, 45, 52, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.5);
+  -webkit-app-region: no-drag;
+}
+.viewer-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-control, 10px);
+  background: transparent;
+  color: #f2f2f5;
+  font-size: var(--body, 13px);
+  text-align: left;
+  cursor: pointer;
+}
+.viewer-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.viewer-menu svg {
+  stroke-width: 1.75;
+  color: #a4a4ae;
+}
+
+/* What Copy image or Save did, for a moment. */
+.viewer-done {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(44, 45, 52, 0.86);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  color: #f2f2f5;
+  font-size: var(--body, 13px);
+  white-space: nowrap;
+}
+.viewer-done button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8fb2ff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 24px;
+}
+.viewer-pic {
+  position: relative;
+  line-height: 0;
+}
+.viewer-pic img {
+  display: block;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 72px - var(--below));
+  border-radius: var(--r-card, 16px);
+  cursor: crosshair;
+}
+.viewer-gone {
+  color: #a4a4ae;
+  font-size: var(--body, 13px);
+}
+/* The spot his note is about. */
+.viewer-pin {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: var(--r-full, 999px);
+  background: var(--accent, #3e7bfa);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+/* One line under the picture for his note. */
+.viewer-note {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px 12px;
+}
+.viewer-hint {
+  color: #a4a4ae;
+  font-size: var(--small, 12px);
+  line-height: 16px;
+}
+.viewer-line {
+  width: min(560px, 100%);
+  height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border-radius: var(--r-sheet, 22px);
+  background: rgba(44, 45, 52, 0.62);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+.vl-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full, 999px);
+  background: rgba(255, 255, 255, 0.08);
+  color: #a4a4ae;
+}
+.viewer-line input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f2f2f5;
+  font-size: var(--talk, 15px);
+  user-select: text;
+}
+.viewer-line input::placeholder {
+  color: #6c6c76;
+}
+.vl-send {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full, 999px);
+  background: #f2f2f5;
+  color: #0c0c0e;
+  cursor: pointer;
+}
+.vl-send:disabled {
+  background: rgba(255, 255, 255, 0.12);
+  color: #6c6c76;
+}
+.vl-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* Every picture in this box, the one he sees lit. */
+.viewer-strip {
+  flex: none;
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 24px 20px;
+  scrollbar-width: none;
+}
+.viewer-strip::-webkit-scrollbar {
+  display: none;
+}
+.viewer-strip button {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control, 10px);
+  overflow: hidden;
+  background: #1b1c21;
+  opacity: 0.5;
+  line-height: 0;
+  cursor: pointer;
+}
+.viewer-strip button:hover {
+  opacity: 0.85;
+}
+.viewer-strip button[aria-selected='true'] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #000, 0 0 0 4px #f2f2f5;
+}
+.viewer-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- a picture quoted by his note: small, in the tray and his bubble ---- */
+
+.quote-pic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.quote-pic img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.you-quote .quote-pic img {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-card.ease {
+    transition: none;
+  }
+  .viewer {
+    animation: none;
+  }
+}

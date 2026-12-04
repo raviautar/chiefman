@@ -511,6 +511,7 @@ app.whenReady().then(() => {
   wireReview({ stateDir: cfg.stateDir, log, handle, session: session.defaultSession, getWin: () => win });
   require('./settings').wireSettings({ cfg, handle, getWin: () => win, log });
   require('./insights').wireInsights({ cfg, log, handle, emit: send });
+  require('./images').wireImages({ cfg, log, handle });
   createWindow();
   hub.boot();
   hook();

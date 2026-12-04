@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { api } from './api';
 import type { Bundle, Entry } from './Answers';
 import { Check, Icon } from './icons';
+import { picUrl } from './Markdown';
+import './viewer.css';
 
 // A longer quote is cut: the box already has the whole text.
 const MAX = 1500;
@@ -27,6 +29,27 @@ export function quoteText(b: Bundle | undefined) {
   return quotesOf(b)
     .map(([, e]) => [...e.quote!.split('\n').map((l) => '> ' + l), e.text.trim()].filter(Boolean).join('\n'))
     .join('\n\n');
+}
+
+// A note on a picture quotes the picture: its path, for the box to open,
+// and the spot he pinned, if any.
+export function imageQuote(path: string, spot?: { x: number; y: number } | null) {
+  const pin = spot ? ` · pin at ${Math.round(spot.x * 100)}% from the left, ${Math.round(spot.y * 100)}% from the top` : '';
+  return `Image: ${path}${pin}`;
+}
+
+const IMAGE_QUOTE = /^Image: (\S+\.(?:png|jpe?g|gif|webp))( · pin at .+)?$/i;
+
+// A quoted picture shows as itself, small, with "Image" or "Pinned spot".
+export function QuoteHead({ quote }: { quote: string }) {
+  const m = IMAGE_QUOTE.exec(quote);
+  if (!m) return <>{quote}</>;
+  return (
+    <span className="quote-pic" title={m[1]}>
+      <img src={picUrl(m[1])} alt="" />
+      {m[2] ? 'Pinned spot' : 'Image'}
+    </span>
+  );
 }
 
 interface Pick {
@@ -453,7 +476,9 @@ export function Tray({
       {quotes.map(([key, e]) =>
         editing?.key === key ? (
           <div key={key} className="qt-line editing">
-            <span className="qt-quote">{e.quote}</span>
+            <span className="qt-quote">
+              <QuoteHead quote={e.quote!} />
+            </span>
             <Field
               value={editing.text}
               label="Your reply to the quote"
@@ -473,7 +498,9 @@ export function Tray({
         ) : (
           <div key={key} className="qt-line">
             <button className="qt-main" title="Edit your reply" onClick={() => setEditing({ key, text: e.text })}>
-              <span className="qt-quote">{e.quote}</span>
+              <span className="qt-quote">
+                <QuoteHead quote={e.quote!} />
+              </span>
               {e.text && <span className="qt-reply">{e.text}</span>}
             </button>
             <button className="qt-x" aria-label="Remove this reply" title="Remove this reply" onClick={() => onRemove(key)}>

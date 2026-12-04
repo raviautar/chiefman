@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('chiefman', {
   review: () => ipcRenderer.invoke('cm:review'),
   settings: (key, value) => ipcRenderer.invoke('cm:settings', key, value),
   insights: (what, arg) => ipcRenderer.invoke('cm:insights', what, arg),
+  image: (what, arg) => ipcRenderer.invoke('cm:image', what, arg),
   onEvent: (cb) => {
     const h = (_e, ev) => cb(ev);
     ipcRenderer.on('cm:event', h);

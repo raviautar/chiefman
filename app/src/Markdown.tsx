@@ -1,11 +1,16 @@
 import { createContext, Fragment, ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type Box } from './api';
 import { Check } from './icons';
+import { ImageStack } from './ImageStack';
 import './blocks.css';
 
 // Where a picture named in a reply opens large: the chat's lightbox. With
 // none, it opens in the Mac's default app.
 export const PictureOpen = createContext<((url: string) => void) | null>(null);
+
+// In a text with several pictures they show once, as one stack; where each
+// is named, its file name opens it.
+const Stacked = createContext(false);
 
 // Inside the chat row Cmd+F is on, the id of the item the place is in: the
 // row's folded parts show in full, and a turn's card with that id opens.
@@ -198,11 +203,19 @@ function link(href: string, label: ReactNode, key: number, short = false) {
 // shows its name and opens in the Mac's default app.
 function LocalFile({ p }: { p: string }) {
   const show = useContext(PictureOpen);
+  const stacked = useContext(Stacked);
   const [bad, setBad] = useState(false);
   const bare = p.replace(/(?::\d+){1,2}$/, '');
+  const view = () => (show ? show(picUrl(bare)) : api().openPath(bare));
+  if (PIC.test(bare) && stacked)
+    return (
+      <code className="md-file open" title={p} role="button" tabIndex={0} onClick={view} onKeyDown={(e) => e.key === 'Enter' && view()}>
+        {fileName(p)}
+      </code>
+    );
   if (PIC.test(bare) && !bad)
     return (
-      <button type="button" className="md-pic" title={p} onClick={() => (show ? show(picUrl(bare)) : api().openPath(bare))}>
+      <button type="button" className="md-pic" title={p} onClick={view}>
         <img src={picUrl(bare)} alt={fileName(p)} onError={() => setBad(true)} />
       </button>
     );
@@ -262,10 +275,16 @@ function LinkCard({ href, site, part, title }: { href: string; site: string; par
 const PIC_LINE = new RegExp('^(.*?)\\s*`?((?<![\\w/.~:-])' + PATH_SRC + ')`?\\s*$');
 
 // A paragraph's lines, with a link card for each line that is only a PR,
-// ticket or run link, and a picture under a line that ends with its path. A
+// ticket or run link, and a picture under a line that ends with its path
+// (with several pictures, the stack has them and the line keeps the name). A
 // line just before a card that only leads to it ("The pull request:")
 // becomes the card's words.
 function para(ls: string[], key: number) {
+  return <Para key={key} ls={ls} />;
+}
+
+function Para({ ls }: { ls: string[] }) {
+  const stacked = useContext(Stacked);
   const out: ReactNode[] = [];
   let run: string[] = [];
   const flush = () => {
@@ -274,7 +293,7 @@ function para(ls: string[], key: number) {
   };
   for (const l of ls) {
     const c = cardOf(l);
-    const pic = c ? null : PIC_LINE.exec(l);
+    const pic = c || stacked ? null : PIC_LINE.exec(l);
     if (!c && !(pic && PIC.test(pic[2].replace(/(?::\d+){1,2}$/, '')))) {
       run.push(l);
       continue;
@@ -299,7 +318,7 @@ function para(ls: string[], key: number) {
     out.push(<LinkCard key={out.length} href={c!.href} site={c!.site} part={c!.part} title={title} />);
   }
   flush();
-  return <Fragment key={key}>{out}</Fragment>;
+  return <>{out}</>;
 }
 
 // noLinks: inside a link's own text, where a second link cannot go.
@@ -350,6 +369,52 @@ function inline(s: string, noLinks = false): ReactNode[] {
   if (last < s.length) out.push(text(s.slice(last), k++));
   return out;
 }
+
+// The pictures inline() shows in a line, as their paths, the way it reads
+// them: in bold or italics, in code, bare, and in a link's own words.
+function picsInline(s: string, out: string[], noLinks = false) {
+  const add = (p: string) => {
+    const bare = p.replace(/(?::\d+){1,2}$/, '');
+    if (PIC.test(bare) && !out.includes(bare)) out.push(bare);
+  };
+  for (const m of s.matchAll(INLINE)) {
+    let t = m[0];
+    const bare = /^(https?:|~|\/)/.test(t);
+    if (bare) t = t.replace(/[.,;:!?'"]+$/, '');
+    if (bare && noLinks) continue;
+    if (t.startsWith('**') || t.startsWith('__') || t.startsWith('~~')) picsInline(t.slice(2, -2), out, noLinks);
+    else if (t.startsWith('`')) {
+      const c = t.slice(1, -1).trim();
+      if (PATH.test(c)) add(c);
+    } else if (t.startsWith('[')) {
+      const [, label, href] = /^\[([^\]]+)\]\((.+)\)$/.exec(t)!;
+      if (noLinks || /^(#|[a-z][\w+.-]*:)/i.test(href) || /\s/.test(label)) picsInline(label, out, true);
+    } else if (t.startsWith('*') || t.startsWith('_')) picsInline(t.slice(1, -1), out, noLinks);
+    else if (!t.startsWith('http')) add(t);
+  }
+}
+
+// Every picture a text's blocks show, in order, once each; none from code.
+function picsIn(bs: Block[], out: string[] = []): string[] {
+  const list = (l: List) => {
+    for (const it of l.items) {
+      if (!cardOf(it.text)) picsInline(it.text, out);
+      if (it.kids) list(it.kids);
+      picsIn(it.more, out);
+    }
+  };
+  for (const b of bs) {
+    if (b.k === 'p' || b.k === 'marks') b.ls.forEach((l) => picsInline(l, out));
+    else if (b.k === 'h') picsInline(b.t, out);
+    else if (b.k === 'list') list(b.l);
+    else if (b.k === 'table') [b.ls[0], ...b.ls.slice(2)].forEach((r) => cells(r).forEach((c) => picsInline(c, out)));
+    else if (b.k === 'quote') picsIn(b.bs, out);
+  }
+  return out;
+}
+
+// The pictures a text shows, as their paths.
+export const picsOf = (text: string) => picsIn(parse(text));
 
 function lines(ls: string[]) {
   return ls.map((l, i) => (
@@ -737,16 +802,39 @@ export function Markdown({ text, fold: may = true }: { text: string; fold?: bool
   const f = useFold();
   // Cmd+F on a place in this row shows it all.
   const found = useContext(Unfolded);
+  const show = useContext(PictureOpen);
   const fold = may && found == null;
   const long = fold && blocks.length > 1 && height(text.split('\n')) > 40;
-  if (!long) return <div className="md">{blocks.map((b, i) => block(b, i, fold))}</div>;
+  // Several pictures: one stack where the first is named, under its
+  // paragraph, or just before its list, table or quote.
+  const pics = useMemo(() => picsIn(blocks), [blocks]);
+  const stackAt = pics.length > 1 ? blocks.findIndex((b) => picsIn([b]).length > 0) : -1;
+  const stack = stackAt >= 0 && (
+    <ImageStack
+      key="stack"
+      pics={pics.map((p) => ({ url: picUrl(p), path: p, name: fileName(p) }))}
+      onOpen={(p) => (show ? show(p.url) : api().openPath(p.path))}
+    />
+  );
+  const draw = (b: Block, i: number, fold: boolean) => {
+    if (i !== stackAt) return block(b, i, fold);
+    return b.k === 'p' || b.k === 'marks' || b.k === 'h' ? [block(b, i, fold), stack] : [stack, block(b, i, fold)];
+  };
+  if (!long)
+    return (
+      <Stacked.Provider value={stackAt >= 0}>
+        <div className="md">{blocks.map((b, i) => draw(b, i, fold))}</div>
+      </Stacked.Provider>
+    );
   return (
-    <div className="md">
-      <div className={'md-body' + (f.open ? '' : ' cut')} ref={f.ref}>
-        {blocks.slice(0, -1).map((b, i) => block(b, i, false))}
+    <Stacked.Provider value={stackAt >= 0}>
+      <div className="md">
+        <div className={'md-body' + (f.open ? '' : ' cut')} ref={f.ref}>
+          {blocks.slice(0, -1).map((b, i) => draw(b, i, false))}
+        </div>
+        <More open={f.open} onClick={f.toggle} />
+        {draw(blocks[blocks.length - 1], blocks.length - 1, fold)}
       </div>
-      <More open={f.open} onClick={f.toggle} />
-      {block(blocks[blocks.length - 1], blocks.length - 1, fold)}
-    </div>
+    </Stacked.Provider>
   );
 }
