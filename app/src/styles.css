@@ -2817,10 +2817,22 @@ button:disabled {
   opacity: 0.84;
 }
 
+/* Reduce motion: nothing moves, ticks, fills or fades in; what comes on
+   screen is there at once, and state still reads from colour. A run's end
+   still fires, so what waits for it (the drill-down's close) goes on, and a
+   hover still waits its 100ms. */
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .spin,
   .drill-dock {
     animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

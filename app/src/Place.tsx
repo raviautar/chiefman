@@ -143,7 +143,7 @@ export function usePlace({
       if (!el) return;
       stick.current = true;
       setBelow(0);
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
   };
 }
