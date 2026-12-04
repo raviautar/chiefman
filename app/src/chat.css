@@ -288,14 +288,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
   color: var(--t2, #5f5f67);
   cursor: pointer;
+  transition: color 60ms ease;
 }
 .spark:hover,
 .spark.on {
-  background: var(--fill, #f0f0f3);
   color: var(--ink, #0c0c0e);
+}
+.spark.on {
+  background: var(--fill, #f0f0f3);
 }
 .spark:active {
   transform: scale(0.94);
@@ -481,6 +485,16 @@
   box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
   animation: rise 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.quick-title {
+  grid-column: 1 / -1;
+  padding: 0 4px 4px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t3, #9b9ba3);
+}
 .quick-item {
   display: flex;
   flex-direction: column;
@@ -529,7 +543,8 @@
 .composer-wrap .pop-list {
   width: 100%;
   max-width: 760px;
-  border-radius: 16px;
+  padding: 8px;
+  border-radius: 22px;
   background: var(--card, #fff);
   box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
   animation: rise 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -590,18 +605,25 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+/* Choice chips: outlined; the picked one ink with white words. */
 .picker-row button {
   height: 26px;
   padding: 0 11px;
-  background: var(--fill, #f0f0f3);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t3, #9b9ba3) 45%, transparent);
   color: var(--ink, #0c0c0e);
   font-size: 13px;
 }
 .picker-row button:hover {
-  background: color-mix(in srgb, var(--fill, #f0f0f3) 70%, var(--ink, #0c0c0e) 8%);
+  background: var(--fill, #f0f0f3);
+}
+.picker-row button:active {
+  transform: scale(0.96);
 }
 .picker-row button.on {
   background: var(--ink, #0c0c0e);
+  box-shadow: none;
   color: var(--card, #fff);
 }
 .picker-mode {

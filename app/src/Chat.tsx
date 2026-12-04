@@ -1836,7 +1836,7 @@ export function ChatView({
                 {/* With his words or quotes too, the pill's arrow sends it all. */}
                 {!arrow && (
                   <button type="button" className="btn dark ans-send" disabled={blocked || sending} onClick={() => void submit()}>
-                    {answerChips.length === 1 ? 'Send answer' : `Send ${answerChips.length} answers`}
+                    Send all
                   </button>
                 )}
               </div>

@@ -262,6 +262,9 @@ export function QuickSheet({ list, onClose }: { list: Quick[]; onClose: () => vo
   }, []);
   return (
     <div className="quick" ref={ref} role="menu" aria-label="Quick actions">
+      <span className="quick-title" aria-hidden="true">
+        Quick actions
+      </span>
       {list.map((q, i) => (
         <button
           key={q.key}
