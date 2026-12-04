@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, type Box, type LiveItem, type LiveSum, type Todo } from './api';
-import { Card } from './Card';
+import { Card, KindLine } from './Card';
 import { Markdown } from './Markdown';
 import { AgentIcon, Check, KindIcon, Ring, ShellIcon, STATE_WORD, stateClass, StepIcon, WatchIcon } from './icons';
 import { meterOf } from './Actions';
@@ -255,15 +255,9 @@ const lead = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() +
 // "Waiting · the deploy · 12m": one quiet line; what it does after on hover.
 function WaitLine({ wait }: { wait: Wait }) {
   return (
-    <div className="wcard-line still live-wait" title={wait.then ? `Then ${lead(wait.then)}` : undefined}>
-      <span className="wcard-icon">
-        <KindIcon kind="waiting" />
-      </span>
-      <span className="wcard-line-t live-line">
-        {waitingOn(wait.on)}
-        {wait.since != null && <Mins since={wait.since} pre=" · " />}
-      </span>
-    </div>
+    <KindLine kind="waiting" className="live-wait" title={wait.then ? `Then ${lead(wait.then)}` : undefined} state={wait.since != null ? <Mins since={wait.since} none="Waiting" /> : undefined}>
+      {waitingOn(wait.on)}
+    </KindLine>
   );
 }
 

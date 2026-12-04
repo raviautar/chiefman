@@ -1,8 +1,12 @@
-import { isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKey, type MouseEvent as ReactMouse, type PointerEvent as ReactPointer, type ReactNode, type WheelEvent as ReactWheel } from 'react';
-import { createRoot } from 'react-dom/client';
+import { isValidElement, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKey, type ReactNode } from 'react';
 import { Icon, KindIcon, type Kind } from './icons';
 import { plainText } from './plain';
+import { Swipe as Swiper, type SwipeSide } from './Swipe';
 import './card.css';
+
+export type { SwipeSide };
+// The app's one undo bar (UndoBar.tsx): a card's offer ends a row's.
+export { offerUndo, undoNow } from './UndoBar';
 
 // The state word on the right takes a colour only for a state.
 export type Tone = 'failed' | 'passed' | 'asks' | 'working' | 'waiting';
@@ -30,245 +34,43 @@ const LABEL: Record<Kind, string> = {
   draft: 'Draft',
   permission: 'Allow',
   plan: 'Plan',
-  runs: 'Runs',
+  runs: 'Agents and runs',
   made: 'Made',
 };
 
+// A kind's status word while the card waits on him or runs, when its
+// caller gives none: in the state's colour, else in the kind's.
+const WORD: Partial<Record<Kind, { word: string; tone?: Tone }>> = {
+  permission: { word: 'Asks you', tone: 'asks' },
+  plan: { word: 'Asks you', tone: 'asks' },
+  draft: { word: 'Ready' },
+  waiting: { word: 'Waiting', tone: 'waiting' },
+  runs: { word: 'Running', tone: 'working' },
+};
+
+// Kinds whose short form is a live one-row card above the message box, not
+// a finished grey line.
+const LIVE_LINE: Kind[] = ['waiting', 'runs'];
+
 const kindOf = (icon: ReactNode): Kind | undefined => (isValidElement(icon) && icon.type === KindIcon ? (icon.props as { kind: Kind }).kind : undefined);
 
-// ---- swipe and undo: local stand-ins with the call shape of Swipe.tsx and
-// UndoBar.tsx, until those reach this branch ----
+// ---- swipe ----
 
-// One side of a swipe: its words, its icon's name, the colour that grows
-// behind the card, and what it does once it goes.
-export type SwipeSide = { label: string; icon: string; color?: string; run: () => void };
-
-// A row or a card that swipes: two fingers on the trackpad, a mouse drag,
-// or the left and right keys while it has the focus. It follows the pointer
-// one to one; past 30% of its width, or a quick flick, it goes.
+// Slice 1's swipe (Swipe.tsx) around a card or a drill item. The arrow
+// keys swipe it only while the card itself or its head has the focus, so
+// an arrow on a choice inside never sends the card away.
 export function Swipe({ left, right, className, children }: { left?: SwipeSide | null; right?: SwipeSide | null; drag?: boolean; className?: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [x, setX] = useState(0);
-  const [moving, setMoving] = useState(false);
-  const drag = useRef<{ x0: number; y0: number; id: number; on: boolean; t: number; px: number; v: number } | null>(null);
-  const wheel = useRef<{ x: number; t: number; v: number; timer: number } | null>(null);
-  const calm = useRef(0);
-  const width = () => ref.current?.offsetWidth || 400;
-  const side = (dx: number) => (dx > 0 ? right : dx < 0 ? left : undefined);
-  const clamp = (dx: number) => (side(dx) ? Math.max(-width(), Math.min(width(), dx)) : dx / 6);
-
-  function go(s: SwipeSide, dir: number) {
-    calm.current = Date.now() + 500;
-    setMoving(false);
-    setX(dir * width());
-    window.setTimeout(() => {
-      s.run();
-      setX(0);
-    }, 100);
-  }
-  function settle(dx: number, v: number) {
-    const s = side(dx);
-    setMoving(false);
-    if (s && (Math.abs(dx) > width() * 0.3 || (Math.abs(v) > 0.8 && Math.sign(v) === Math.sign(dx)))) go(s, Math.sign(dx));
-    else setX(0);
-  }
-
-  // A drag may start anywhere but on a control; a card's head folds on a
-  // click, so a drag from there swipes and the click that ends it is dropped.
-  const busy = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('button:not(.wcard-head), a, input, textarea, select, [contenteditable="true"], .md-file, [role="checkbox"]');
-  const dragged = useRef(0);
-  const onPointerDown = (e: ReactPointer) => {
-    if (e.button !== 0 || busy(e.target) || (!left && !right)) return;
-    drag.current = { x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false, t: e.timeStamp, px: e.clientX, v: 0 };
+  const own = (e: ReactKey) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const t = e.target as Element;
+    if (t !== e.currentTarget && !t.closest('.wcard-head')) e.stopPropagation();
   };
-  const onPointerMove = (e: ReactPointer) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    const dx = e.clientX - d.x0;
-    const dy = e.clientY - d.y0;
-    if (!d.on) {
-      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
-        drag.current = null;
-        return;
-      }
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      d.on = true;
-      window.getSelection()?.removeAllRanges();
-      try {
-        ref.current?.setPointerCapture(e.pointerId);
-      } catch {}
-      setMoving(true);
-    }
-    const dt = Math.max(1, e.timeStamp - d.t);
-    d.v = (e.clientX - d.px) / dt;
-    d.px = e.clientX;
-    d.t = e.timeStamp;
-    setX(clamp(dx));
-  };
-  const onPointerUp = (e: ReactPointer) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d || !d.on) return;
-    dragged.current = Date.now();
-    settle(clamp(e.clientX - d.x0), d.v);
-  };
-  const onClickCapture = (e: ReactMouse) => {
-    if (Date.now() - dragged.current > 300) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  const onWheel = (e: ReactWheel) => {
-    if ((!left && !right) || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Date.now() < calm.current) return;
-    const w = wheel.current ?? { x: 0, t: e.timeStamp, v: 0, timer: 0 };
-    window.clearTimeout(w.timer);
-    const dt = Math.max(1, e.timeStamp - w.t);
-    w.v = -e.deltaX / dt;
-    w.t = e.timeStamp;
-    w.x = clamp(w.x - e.deltaX);
-    wheel.current = w;
-    setMoving(true);
-    setX(w.x);
-    if (side(w.x) && Math.abs(w.x) > width() * 0.3) {
-      wheel.current = null;
-      go(side(w.x)!, Math.sign(w.x));
-      return;
-    }
-    w.timer = window.setTimeout(() => {
-      wheel.current = null;
-      settle(w.x, 0);
-    }, 140);
-  };
-  const onKeyDown = (e: ReactKey) => {
-    if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'ArrowRight' && right) go(right, 1);
-    else if (e.key === 'ArrowLeft' && left) go(left, -1);
-    else return;
-    e.preventDefault();
-  };
-
-  const s = side(x);
-  const reach = Math.min(1, Math.abs(x) / (width() * 0.3));
   return (
-    <div
-      ref={ref}
-      className={'swipe' + (x !== 0 ? ' away' : '') + (className ? ' ' + className : '')}
-      tabIndex={left || right ? 0 : undefined}
-      aria-keyshortcuts={[right && 'ArrowRight', left && 'ArrowLeft'].filter(Boolean).join(' ') || undefined}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onClickCapture={onClickCapture}
-      onWheel={onWheel}
-      onKeyDown={onKeyDown}
-    >
-      {s && x !== 0 && (
-        <div className={'swipe-under ' + (x > 0 ? 'to-right' : 'to-left')} style={{ background: s.color || 'var(--t3, #9b9ba3)', opacity: 0.35 + 0.65 * reach }} aria-hidden="true">
-          <span className="swipe-icon" style={{ transform: `scale(${0.6 + 0.4 * reach})` }}>
-            <Icon name={s.icon} />
-          </span>
-          <span className="swipe-word">{s.label}</span>
-        </div>
-      )}
-      <div className={'swipe-top' + (moving ? ' moving' : '')} style={x ? { transform: `translateX(${x}px)` } : undefined}>
+    <Swiper left={left} right={right} className={className}>
+      <div className="swipe-keys" tabIndex={left || right ? 0 : undefined} onKeyDown={own}>
         {children}
       </div>
-    </div>
-  );
-}
-
-// The undo bar: one at a time, above the message box, for 4 s or until
-// Cmd+Z. What it holds runs only once the bar ends; a new bar ends the one
-// before it at once.
-interface Held {
-  text: string;
-  run: () => void;
-  undo?: () => void;
-  timer: number;
-}
-let held: Held | null = null;
-const heard = new Set<() => void>();
-const tell = () => heard.forEach((f) => f());
-const UNDO_MS = 4000;
-
-export function offerUndo({ text, run, undo }: { text: string; run: () => void; undo?: () => void }) {
-  const was = held;
-  if (was) {
-    window.clearTimeout(was.timer);
-    held = null;
-    was.run();
-  }
-  const me: Held = { text, run, undo, timer: 0 };
-  me.timer = window.setTimeout(() => {
-    if (held !== me) return;
-    held = null;
-    tell();
-    me.run();
-  }, UNDO_MS);
-  held = me;
-  mountUndo();
-  tell();
-}
-
-export function undoNow() {
-  const h = held;
-  if (!h) return false;
-  window.clearTimeout(h.timer);
-  held = null;
-  tell();
-  h.undo?.();
-  return true;
-}
-
-let mounted = false;
-function mountUndo() {
-  if (mounted) return;
-  mounted = true;
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  createRoot(host).render(<UndoBar />);
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      if (!held || e.key.toLowerCase() !== 'z' || !e.metaKey || e.shiftKey || e.altKey || e.ctrlKey) return;
-      const el = document.activeElement as HTMLInputElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.value) return;
-      e.preventDefault();
-      e.stopPropagation();
-      undoNow();
-    },
-    true,
-  );
-}
-
-// Where the bar sits: centred just above the message box, else at the foot
-// of the window.
-function undoPlace() {
-  const field = document.querySelector('.composer-wrap') || document.getElementById('composer');
-  const r = field?.getBoundingClientRect();
-  if (!r || !r.width) return { left: window.innerWidth / 2, bottom: 24 };
-  return { left: r.left + r.width / 2, bottom: window.innerHeight - r.top + 8 };
-}
-
-function UndoBar() {
-  const h = useSyncExternalStore(
-    (f) => {
-      heard.add(f);
-      return () => heard.delete(f);
-    },
-    () => held,
-  );
-  if (!h) return null;
-  const at = undoPlace();
-  return (
-    <div className="undo-bar" role="status" style={{ left: at.left, bottom: at.bottom }}>
-      <span className="undo-t">{h.text}</span>
-      {h.undo && (
-        <button type="button" className="undo-btn" title="⌘Z" onClick={undoNow}>
-          Undo
-        </button>
-      )}
-    </div>
+    </Swiper>
   );
 }
 
@@ -300,13 +102,40 @@ function Buttons({ list, only, hint }: { list: CardButton[]; only?: boolean; hin
   );
 }
 
+// What runs or what it waits on, as one row above the message box: the
+// kind's tile, its label, a few words, its status word at the end.
+function LineInside({ kind, icon, label, words, state }: { kind: Kind; icon?: ReactNode; label?: string; words: ReactNode; state?: ReactNode }) {
+  return (
+    <>
+      <span className="wcard-icon">{icon ?? <KindIcon kind={kind} />}</span>
+      <span className="wcard-label">{label ?? LABEL[kind]}</span>
+      <span className="wcard-line-t">{words}</span>
+      {state != null && <State word={state} />}
+    </>
+  );
+}
+
+// A word in capitals; minutes and other parts as they are.
+const State = ({ word }: { word: ReactNode }) => <span className={'wcard-state' + (typeof word === 'string' ? ' wcard-word' : '')}>{word}</span>;
+
+export function KindLine({ kind, label, state, tone, title, className, children }: { kind: Kind; label?: string; state?: ReactNode; tone?: Tone; title?: string; className?: string; children: ReactNode }) {
+  const w = WORD[kind];
+  const tn = tone ?? (state == null ? w?.tone : undefined);
+  return (
+    <div className={['wcard-line', 'still', 'wcard-dock', 'wcard-k-' + kind, tn && 'wcard-' + tn, className].filter(Boolean).join(' ')} title={title}>
+      <LineInside kind={kind} label={label} words={children} state={state ?? w?.word} />
+    </div>
+  );
+}
+
 // One card for every widget: white, lifted off the page, 16px corners. Its
 // head: a round tile in the kind's colour, the kind's label in that colour,
 // the status word on the right, and under them its title. A soft wash of
 // the kind's colour sits at its top left. The body folds and unfolds on a
 // click of the head, and a row of buttons ends it, the main one dark. A
 // finished card (done) is one grey line in place: a click opens it, and its
-// head folds it back to the line.
+// head folds it back to the line. What runs and what it waits on are live:
+// their short form is a one-row card with label and status word.
 // Its other forms: buttons only (no title: the row of buttons alone, close
 // under what it answers, on its left edge), fixed (always open, its head
 // does not fold it), floating (a shadow, for a card over the window), and a
@@ -374,10 +203,22 @@ export function Card({
     onOpen?.(v);
   };
   const k = kind ?? kindOf(icon);
+  const live = !!k && LIVE_LINE.includes(k);
+  // Its kind's own status word, while it waits on him or runs.
+  const dflt = k && state == null && (!done || live) ? WORD[k] : undefined;
+  const word = state ?? dflt?.word;
+  const tn = tone ?? dflt?.tone;
   // Prefixed: the app has bare classes such as .main and .asks.
-  const cls = (base: string) => [base, k && 'wcard-k-' + k, tone && 'wcard-' + tone, float && 'wcard-float', className].filter(Boolean).join(' ');
+  const cls = (base: string) => [base, k && 'wcard-k-' + k, tn && 'wcard-' + tn, float && 'wcard-float', className].filter(Boolean).join(' ');
 
   if (title == null) return buttons && buttons.length ? <Buttons list={buttons} only hint={hint} /> : null;
+
+  if (done && !isOpen && live)
+    return (
+      <button type="button" className={cls('wcard-line wcard-dock')} aria-expanded={false} title={hint} onClick={() => set(true)}>
+        <LineInside kind={k!} icon={icon} label={label} words={line ?? title} state={word} />
+      </button>
+    );
 
   if (done && !isOpen)
     return (
@@ -400,7 +241,7 @@ export function Card({
         {name && <span className="wcard-label">{name}</span>}
         {sub && <span className="wcard-title">{title}</span>}
       </span>
-      {state != null && <span className="wcard-state">{state}</span>}
+      {word != null && <State word={word} />}
       {folds && <Fold open={isOpen} />}
     </>
   );

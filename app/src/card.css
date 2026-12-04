@@ -156,6 +156,16 @@
   color: var(--wcard-grey);
   font-variant-numeric: tabular-nums;
 }
+/* A status word reads as the label does: capitals, in its state's colour,
+   else in the kind's. Minutes stay as they are. */
+.wcard-state.wcard-word {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wcard:where([class*='wcard-k-']) .wcard-state,
+.wcard-dock:where([class*='wcard-k-']) .wcard-state {
+  color: color-mix(in srgb, var(--kc) 72%, var(--ink, #0c0c0e));
+}
 .wcard-failed .wcard-state {
   color: var(--tone-failed);
 }
@@ -569,104 +579,69 @@
   }
 }
 
-/* ---- swipe (Card.tsx's Swipe): the card slides under the pointer while
-   a colour and an icon grow behind it ---- */
-.swipe {
-  position: relative;
-  border-radius: 16px;
-  outline: none;
-  touch-action: pan-y;
-}
-.swipe:focus-visible {
-  box-shadow: 0 0 0 2px var(--accent, #3e7bfa);
-}
+/* ---- swipe: slice 1's (swipe.css) around a card; the undo bar is its
+   one bar too ---- */
 .wcard-swipe {
   align-self: stretch;
   width: 100%;
+  border-radius: 16px;
 }
-.swipe-top {
-  position: relative;
-  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  will-change: transform;
-}
-.swipe-top.moving {
-  transition: none;
-  user-select: none;
-}
-/* Out of its place, a card is cut to its own slot: it never slides over
-   the sidebar or past the panel's edge. */
-.swipe.away {
-  overflow: hidden;
-}
-.swipe-under {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 20px;
+.swipe-keys {
   border-radius: inherit;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
+  outline: none;
 }
-.swipe-under.to-right {
-  justify-content: flex-start;
-}
-.swipe-under.to-left {
-  justify-content: flex-end;
-}
-.swipe-icon {
-  display: inline-flex;
-}
-.swipe-icon svg {
-  width: 18px;
-  height: 18px;
+.swipe-keys:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent, #3e7bfa);
 }
 
-/* ---- the undo bar: one dark line above the message box for 4 s ---- */
-.undo-bar {
-  position: fixed;
-  z-index: 60;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  max-width: min(560px, calc(100vw - 48px));
-  min-height: 36px;
-  box-sizing: border-box;
-  padding: 0 8px 0 16px;
-  border-radius: 999px;
-  background: var(--undo, #16171b);
-  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
-  /* The other theme's ink. */
-  color: var(--bg, #f7f7f9);
+/* ---- what runs and what it waits on: a one-row card above the message
+   box, its tile, label, a few words and its status word ---- */
+.wcard-line.wcard-dock {
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 14px 4px 7px;
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--kc) 10%, transparent), transparent 60%),
+    var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  color: var(--wcard-ink);
   font-size: 13px;
-  animation: wcard-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.undo-t {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.wcard-line.wcard-dock:not(.still):hover {
+  color: var(--wcard-ink);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--kc) 16%, transparent), transparent 60%),
+    var(--card, #fff);
 }
-.undo-btn {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--accent, #3e7bfa);
-  font: inherit;
+.wcard-line.wcard-dock.still:hover,
+.wcard-line.wcard-dock.still:active {
+  color: var(--wcard-ink);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--kc) 10%, transparent), transparent 60%),
+    var(--card, #fff);
+}
+.wcard-dock .kind {
+  background: var(--k);
+  color: #fff;
+}
+.wcard-dock .kind.st {
+  color: var(--on-st, #fff);
+}
+.wcard-dock .wcard-line-t {
+  color: var(--wcard-grey);
+}
+.wcard-dock .wcard-state {
+  margin-left: 4px;
   font-weight: 600;
-  cursor: pointer;
 }
-.undo-btn:hover {
-  background: color-mix(in srgb, var(--bg, #f7f7f9) 12%, transparent);
+.wcard-dock .wcard-state.wcard-word {
+  letter-spacing: 0.06em;
 }
-.undo-btn:active {
-  transform: scale(0.94);
+.dock-line:has(> .wcard-dock) {
+  align-items: center;
+  margin-left: 0;
 }
 
 @keyframes wcard-in {
@@ -688,7 +663,8 @@
     --tone-working: #5b8cff;
     --tone-waiting: #ff79c6;
   }
-  .wcard {
+  .wcard,
+  .wcard-line.wcard-dock {
     box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
   }
 }
@@ -696,9 +672,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wcard-body,
   .wcard-fold,
-  .ring-fill,
-  .swipe-top,
-  .undo-bar {
+  .ring-fill {
     animation: none;
     transition: none;
   }
