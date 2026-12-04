@@ -1,0 +1,76 @@
+/* ---- the "/" list over the message box (Commands.tsx) ---- */
+
+.slash-items {
+  max-height: 264px;
+}
+.slash-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+/* Most names fit 150px, so their lines start in one column. */
+.slash-name {
+  flex-shrink: 0;
+  min-width: 150px;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slash-desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--small);
+  color: var(--t3);
+}
+.slash-item.on .slash-desc {
+  color: var(--t2);
+}
+
+/* ---- /context as a card: a bar of what takes the context, then each part ---- */
+
+.reply-group.ctx-card {
+  width: min(100%, 520px);
+}
+.ctx-bar {
+  display: flex;
+  height: 6px;
+  margin: 2px 0 12px;
+  border-radius: var(--r-full);
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.ctx-seg {
+  height: 100%;
+  background: var(--ink);
+}
+.ctx-seg + .ctx-seg {
+  box-shadow: inset 1px 0 0 var(--white);
+}
+.ctx-buffer {
+  opacity: 1;
+  background: repeating-linear-gradient(135deg, var(--t3) 0 2px, transparent 2px 5px);
+}
+.ctx-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  column-gap: 24px;
+  row-gap: 3px;
+  font-size: var(--small);
+  color: var(--t2);
+}
+.ctx-part {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ctx-n {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ctx-free,
+.ctx-free .ctx-n {
+  color: var(--t3);
+}

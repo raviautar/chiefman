@@ -14,6 +14,7 @@ import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 import { BoxLinks } from './Markdown';
+import { useAutoTerminal } from './Commands';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -410,6 +411,8 @@ export function App() {
   useEffect(() => {
     if (renamed) setSelected(renamed.name);
   }, [renamed?.name]);
+  // A command whose answer is a panel shows the terminal until it closes.
+  const sentCommand = useAutoTerminal(box ?? undefined, view, setView);
 
   // Resume, or Resume and send: what he typed in an ended box goes along,
   // the way New Box's first message does, or stays in its field.
@@ -681,6 +684,7 @@ export function App() {
       if (mine) pending.current[to] = [...(pending.current[to] || []), { ...mine, queued: !!r.queued }];
     }
     setTick((t) => t + 1);
+    if (text.startsWith('/')) sentCommand(to, text, !!r.queued);
     return true;
   }
 

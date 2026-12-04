@@ -11,6 +11,7 @@ import { CardData, CardKeys, Cards, inferActions, isDismissed, type CardSend } f
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
+import { ContextCard, contextOf, StopButton, useSlash } from './Commands';
 
 export interface ChatState {
   items: Item[];
@@ -642,6 +643,18 @@ export function ChatView({
   const cardHeld = menuRow ? ticked.length > 0 || !!menuWords : liveKeys.some((k) => bundle[k]);
   const at = (id: string | null) => (id ? items.findIndex((i) => i.id === id) : -1);
   const questionsFirst = !!menuRow || (liveRows.length > 0 && at(asked.live) >= at(replies.owner));
+  // "/" at the start of the field: the box's commands and skills. A command
+  // runs on its own only when nothing else waits to go with it.
+  const slash = useSlash({
+    paneId: menu || blocked ? null : box.paneId,
+    draft,
+    onFill: (t) => {
+      setDraft(t);
+      setHist(null);
+      setTimeout(() => input.current?.setSelectionRange(t.length, t.length), 0);
+    },
+    onRun: (t) => (answers || quotes.length || atts.length ? setDraft(t + ' ') : void submit(t)),
+  });
 
   function setEntry(key: string, e: Entry | null) {
     setBundle((b) => {
@@ -1469,6 +1482,7 @@ export function ChatView({
               </div>
             );
           if (m.mono) return <ShellOut key={m.id} id={m.id} text={m.t} fresh={isFresh} />;
+          if (m.id.startsWith('o:') && contextOf(m.t)) return <ContextCard key={m.id} text={m.t} fresh={isFresh} />;
           // The box's reply sits in a soft bubble; its cards (its questions,
           // its blocks, the turn's facts) sit under it, outside the bubble,
           // in its column.
@@ -1699,7 +1713,8 @@ export function ChatView({
           if (e.dataTransfer.files.length) attach(e.dataTransfer.files);
         }}
       >
-        {!pop && !closed && <LiveDock box={box} hide={olderAgents} />}
+        {!pop && !slash.open && !closed && <LiveDock box={box} hide={olderAgents} />}
+        {!pop && slash.list}
         {pop && (
           <div className="pop-list" role="listbox" aria-label={popTitle}>
             <div className="pop-title">{popTitle}</div>
@@ -1771,10 +1786,10 @@ export function ChatView({
             spellCheck={false}
             value={draft}
             readOnly={blocked && !typeAhead}
-            aria-expanded={pop ? 'true' : 'false'}
+            aria-expanded={pop || slash.open ? 'true' : 'false'}
             // Escape here clears the newest card's picks first (App reads it).
             data-held={cardHeld && !draft ? '' : undefined}
-            placeholder={menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : ''}
+            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : ''}
             onChange={(e) => {
               setDraft(e.target.value);
               setHist(null);
@@ -1794,7 +1809,7 @@ export function ChatView({
                 if (e.key === 'Enter' && !e.shiftKey) e.preventDefault();
                 return;
               }
-              if (popKey(e)) return;
+              if (popKey(e) || slash.key(e)) return;
               // Esc with a menu or sheet open only closes that.
               if (e.key === 'Escape' && document.querySelector('[role="menu"], [role="dialog"]')) return;
               // The newest open card takes the keys while the field is empty:
@@ -1853,9 +1868,14 @@ export function ChatView({
             {draft.startsWith('!') && box.paneId ? <span className="shell-hint">Runs in {box.name}'s shell</span> : !closed && foot}
             <span className="tools-gap" />
             {tools}
-            <button aria-label="Send" data-tip="Send" className={'send tip up' + (!blocked && (menu ? question && !closed && (draft.trim() || ticked.length || menuWords.trim()) : draft.trim() || atts.length || answers || quotes.length) ? ' ready' : '')} onClick={() => submit()} disabled={blocked}>
-              <Arrow />
-            </button>
+            {/* While the box works, Send is Stop; Enter still queues his text. */}
+            {working && box.paneId ? (
+              <StopButton paneId={box.paneId} onError={onError} />
+            ) : (
+              <button aria-label="Send" data-tip="Send" className={'send tip up' + (!blocked && (menu ? question && !closed && (draft.trim() || ticked.length || menuWords.trim()) : draft.trim() || atts.length || answers || quotes.length) ? ' ready' : '')} onClick={() => submit()} disabled={blocked}>
+                <Arrow />
+              </button>
+            )}
           </div>
         </div>
       </div>
