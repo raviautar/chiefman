@@ -181,13 +181,14 @@
   }
 }
 
+/* The drawing stands on the foot band; nothing of it runs under a button. */
 .w-scene {
   position: absolute;
   right: 3vw;
-  bottom: 0;
+  bottom: 72px;
   width: min(56vw, 800px);
   aspect-ratio: 560 / 440;
-  max-height: 66vh;
+  max-height: min(66vh, calc(100vh - 72px - 24vh));
   pointer-events: none;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -455,14 +456,39 @@
   background: rgba(31, 42, 72, 0.08);
 }
 
+/* A flat band of night navy along the foot, the same on every page: Back,
+   the page dots with what the app is finding, and Next sit in it. */
 .w-foot {
   position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 32px;
-  display: flex;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  height: 72px;
+  padding: 0 32px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  background: #1f2a48;
+}
+.w-foot > .w-back {
+  justify-self: start;
+}
+.w-foot > .w-next {
+  justify-self: end;
+}
+.w-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.w-finding {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.66);
+  white-space: nowrap;
 }
 .w-back {
   display: inline-flex;
@@ -504,12 +530,12 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-width: 156px;
-  height: 52px;
-  padding: 0 22px 0 30px;
+  min-width: 148px;
+  height: 48px;
+  padding: 0 20px 0 28px;
   box-sizing: border-box;
   border: 1.5px solid rgba(255, 255, 255, 0.78);
-  border-radius: 26px;
+  border-radius: 24px;
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
   font: 600 17px var(--sans, system-ui);
@@ -561,9 +587,7 @@
     max-height: 42vh;
   }
   .w-foot {
-    left: 20px;
-    right: 20px;
-    bottom: 20px;
+    padding: 0 16px;
   }
 }
 @media (max-height: 640px) {
@@ -571,7 +595,7 @@
     top: 15vh;
   }
   .w-scene {
-    max-height: 58vh;
+    max-height: min(58vh, calc(100vh - 72px - 20vh));
   }
 }
 

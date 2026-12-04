@@ -254,10 +254,17 @@ export function Onboarding({ boxes, info, onOpen }: { boxes: Box[]; info: PhaseI
           <Chevron back />
           Back
         </button>
-        <span className="w-steps" aria-label={`Page ${page + 1} of 3`}>
-          {[0, 1, 2].map((i) => (
-            <i key={i} className={i === page ? 'on' : ''} />
-          ))}
+        <span className="w-mid">
+          <span className="w-steps" aria-label={`Page ${page + 1} of 3`}>
+            {[0, 1, 2].map((i) => (
+              <i key={i} className={i === page ? 'on' : ''} />
+            ))}
+          </span>
+          {busy && page < 2 && info.phase !== 'error' && (
+            <span className="w-finding" role="status">
+              Finding your boxes{back && back.total > 0 ? ` · ${back.done} of ${back.total} back` : ''}
+            </span>
+          )}
         </span>
         {page < 2 ? (
           <button ref={main} className="w-next" onClick={() => go(page + 1)}>
