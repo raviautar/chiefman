@@ -1,0 +1,80 @@
+/* ---- a small win under the turn that earned it (Wins.tsx) ---- */
+
+.win {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin-top: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  animation: win-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.win-tile {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #ff9e3d 16%, transparent);
+}
+.win-flame {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+.win-flame text {
+  font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.win-say {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink, #0c0c0e);
+}
+.win-view {
+  flex: none;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff5a43;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 60ms ease, background 60ms ease;
+}
+.win-view:hover {
+  background: #f0472f;
+}
+.win-view:active {
+  transform: scale(0.94);
+}
+.win-view:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 2px;
+}
+@keyframes win-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .win-tile {
+    background: color-mix(in srgb, #ff9e3d 22%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .win {
+    animation: none;
+  }
+}

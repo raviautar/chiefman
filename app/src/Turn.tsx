@@ -4,7 +4,11 @@ import { CardBtn } from './Card';
 import { Icon, StateDot } from './icons';
 import { Mins, useAgentRuns } from './Live';
 import { Markdown, Unfolded } from './Markdown';
+import { noteTurn } from './Protocols';
+import { WinLine } from './Wins';
 import './turn.css';
+
+export { SaveProtocol } from './Protocols';
 
 // ---- the timeline's marks: what kind of step, drawn on a 24 grid ----------
 
@@ -348,6 +352,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   const bad = t.failed.length > 0;
   // A turn that only read: its steps show as soon as it opens.
   const only = !bad && !t.git.length && !t.files.length && !t.outside.length && !(t.agents || []).length && !(t.background || []).length;
+  noteTurn(item.id, t.ms);
   return (
     <div className={'tl-turn' + (open ? ' open' : '')}>
       <button type="button" className="tl-row tl-fold" aria-expanded={open} title={open ? undefined : 'What it did'} onClick={() => setOpen(!open)}>
@@ -396,6 +401,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
             ))}
         </div>
       )}
+      <WinLine item={item} />
     </div>
   );
 }

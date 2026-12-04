@@ -3,13 +3,24 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, Box, Recent } from './api';
 import { SYMBOLS } from './icons';
+import { Protocols } from './Protocols';
 import dawnDesk from './drawings/dawn-desk.svg?raw';
 
 // New box: the empty chat shows the dawn desk and one question over the
-// message box, until his first message starts the box. With no boxes at
-// all it says how to start one. It lies over the chat's own area and takes
-// no clicks, so the chat under it works as always.
+// message box, and his protocols under it, until his first message starts
+// the box. With no boxes at all it says how to start one.
 export function NewBoxScene({ empty }: { empty?: boolean }) {
+  return (
+    <>
+      <Scene empty={empty} />
+      {!empty && <Protocols />}
+    </>
+  );
+}
+
+// The scene lies over the chat's own area and takes no clicks, so the chat
+// under it works as always.
+function Scene({ empty }: { empty?: boolean }) {
   const [main, setMain] = useState<Element | null>(null);
   const [at, setAt] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {

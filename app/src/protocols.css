@@ -1,0 +1,221 @@
+/* ---- his protocols (Protocols.tsx) ---- */
+
+/* Save as protocol: left of his bubble while he hovers it. The padding on
+   its right keeps the hover when the pointer crosses over to it. */
+.chat-col > .you {
+  position: relative;
+}
+.proto-save-at {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  padding: 4px 8px 0 0;
+  white-space: nowrap;
+  user-select: none;
+  visibility: hidden;
+}
+.proto-save::after {
+  content: attr(data-label);
+}
+.you:hover > .proto-save-at,
+.proto-save-at:focus-within {
+  visibility: visible;
+}
+.proto-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: color 60ms ease, transform 60ms ease;
+}
+.proto-save:hover,
+.proto-save.on {
+  color: var(--ink, #0c0c0e);
+}
+.proto-save:active {
+  transform: scale(0.94);
+}
+.proto-save:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 2px;
+}
+
+/* Under the message box of a new box: one card at a time, dots under it. */
+.protos {
+  width: 100%;
+  max-width: 784px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: proto-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Room for the card's shadow inside the clip: the view is 6 wider on each
+   side and each slide gives it back. */
+.proto-view {
+  width: calc(100% + 12px);
+  box-sizing: border-box;
+  margin: -4px -6px -12px;
+  padding: 4px 0 12px;
+  overflow: hidden;
+}
+.proto-track {
+  display: flex;
+  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.proto-slide {
+  position: relative;
+  flex: 0 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 6px;
+}
+.proto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 16px 10px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  color: var(--ink, #0c0c0e);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 60ms ease;
+}
+.proto:active {
+  transform: scale(0.99);
+}
+.proto:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 2px;
+}
+.proto-tile {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #fff 18%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--pc), color-mix(in srgb, var(--pc) 78%, #000));
+  color: #fff;
+}
+.proto-time {
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.proto-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proto-name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proto-line {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proto-go {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--t3, #9b9ba3);
+}
+.proto:hover .proto-go {
+  color: var(--ink, #0c0c0e);
+}
+.protos .proto-x {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  cursor: pointer;
+  visibility: hidden;
+}
+.protos .proto-x svg {
+  width: 12px;
+  height: 12px;
+}
+.proto-slide:hover .proto-x,
+.protos .proto-x:focus-visible {
+  visibility: visible;
+}
+.protos .proto-x:hover {
+  color: var(--ink, #0c0c0e);
+}
+.proto-dots {
+  display: flex;
+  gap: 6px;
+}
+.proto-dots button {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t3, #9b9ba3);
+  opacity: 0.45;
+  cursor: pointer;
+}
+.proto-dots button.on {
+  background: var(--ink, #0c0c0e);
+  opacity: 1;
+}
+@keyframes proto-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .protos {
+    animation: none;
+  }
+  .proto-track {
+    transition: none;
+  }
+}

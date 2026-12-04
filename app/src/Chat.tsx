@@ -5,7 +5,7 @@ import { Markdown, More, PictureOpen, Unfolded, useFold } from './Markdown';
 import { FindBar, findAll, paint, unpaint } from './Find';
 import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
-import { LiveTimeline, NowFailed, NowLine, TurnCard } from './Turn';
+import { LiveTimeline, NowFailed, NowLine, SaveProtocol, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
 import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, turnDid, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
@@ -1473,6 +1473,7 @@ export function ChatView({
             return (
               <div key={m.id} className={'you' + (isFresh && !quiet.has(m.id) ? ' sent' : '')}>
                 <YouText text={m.t} attachDir={attachDir} onOpen={onOpen} />
+                <SaveProtocol text={m.t} id={m.id} />
               </div>
             );
           // A skill button he pressed: a small tag on his side.
