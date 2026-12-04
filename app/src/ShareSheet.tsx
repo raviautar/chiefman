@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { drawFigure, figureShapes } from './Chart';
 import { escOnTop } from './Insights';
 
 // The share sheet: his insights as a set of bold image cards, one colour
-// each, swiped with dots. Each card is drawn on a canvas, so the picture he
-// copies or saves is exactly the card he sees. Box names never go on a card.
+// each, swiped with dots. Each card is drawn on a canvas and shown as that
+// canvas, so the picture he copies or saves is exactly the card he sees.
+// Box names never go on a card.
 
 type Base = { id: string; title: string; bg: string; ink?: boolean };
 export type Share = Base &
   (
     | { kind: 'numbers'; rows: [string, string][] }
-    | { kind: 'profile'; name: string; label: string; text: string; figure: string }
+    | { kind: 'profile'; name: string; label: string; text: string; marks: { colour: string; share: number }[] }
     | { kind: 'quote'; head: string; label: string; text: string }
     | { kind: 'bars'; label: string; rows: { word: string; n: number; colour: string }[] }
     | { kind: 'grid'; rows: [string, string][]; levels: number[]; todayDow: number; colour: string }
@@ -52,6 +54,7 @@ function caps(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
 }
 
+// The crown mark; a small one gets soft corners from a thin line round it.
 function crown(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, colour: string, alpha: number, turn = 0) {
   ctx.save();
   ctx.translate(x, y);
@@ -59,25 +62,18 @@ function crown(ctx: CanvasRenderingContext2D, x: number, y: number, size: number
   ctx.scale(size / 24, size / 24);
   ctx.globalAlpha = alpha;
   ctx.fillStyle = colour;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = colour;
-  ctx.lineWidth = 2;
   const p = new Path2D(CROWN);
   ctx.fill(p);
-  ctx.stroke(p);
+  if (size < 60) {
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2;
+    ctx.stroke(p);
+  }
   ctx.restore();
 }
 
-function loadSvg(svg: string) {
-  return new Promise<HTMLImageElement | null>((done) => {
-    const img = new Image();
-    img.onload = () => done(img);
-    img.onerror = () => done(null);
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  });
-}
-
-async function draw(s: Share, foot: string) {
+function draw(s: Share, foot: string) {
   const canvas = document.createElement('canvas');
   canvas.width = W * SCALE;
   canvas.height = H * SCALE;
@@ -89,8 +85,8 @@ async function draw(s: Share, foot: string) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  // A big faint crown runs off the corner, the card's own mark.
-  crown(ctx, 330, 70, 360, fg, s.ink ? 0.07 : 0.1, -0.18);
+  // A big faint crown rises behind the top right corner, the card's own mark.
+  crown(ctx, 372, -30, 300, fg, s.ink ? 0.08 : 0.12, 0.1);
   ctx.restore();
 
   ctx.fillStyle = fg;
@@ -139,10 +135,7 @@ async function draw(s: Share, foot: string) {
     wrap(ctx, s.text, textW)
       .slice(0, 5)
       .forEach((l, i) => ctx.fillText(l, px, iy + 104 + i * 21));
-    if (s.kind === 'profile') {
-      const img = await loadSvg(s.figure);
-      if (img) ctx.drawImage(img, ix + iw - 190, iy + 30, 176, 120);
-    }
+    if (s.kind === 'profile') drawFigure(ctx, figureShapes(s.marks), ix + iw - 198, iy + 40, 0.84);
   } else if (s.kind === 'bars') {
     caps(ctx, s.label, px, iy + 34, quiet);
     const max = Math.max(1, ...s.rows.map((r) => r.n));
@@ -223,10 +216,21 @@ const SAVE = 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14';
 const TICK = 'M5 12.5l4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
 
+// The page's rules allow no data pictures, so a card shows as its own canvas.
+function Pic({ c, label }: { c: HTMLCanvasElement; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    c.className = 'share-pic';
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', label);
+    ref.current?.replaceChildren(c);
+  }, [c, label]);
+  return <div ref={ref} />;
+}
+
 export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; start: number; foot: string; name: string; onClose: () => void }) {
   const [at, setAt] = useState(Math.max(0, Math.min(set.length - 1, start)));
-  const [pics, setPics] = useState<string[]>([]);
-  const canvases = useRef<HTMLCanvasElement[]>([]);
+  const [cards, setCards] = useState<HTMLCanvasElement[]>([]);
   const [drag, setDrag] = useState(0);
   const [done, setDone] = useState<{ what: 'copied' | 'saved' | 'failed'; path?: string; reason?: string } | null>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -235,17 +239,7 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
   const atRef = useRef(at);
   atRef.current = at;
 
-  useEffect(() => {
-    let live = true;
-    Promise.all(set.map((s) => draw(s, foot))).then((cs) => {
-      if (!live) return;
-      canvases.current = cs;
-      setPics(cs.map((c) => c.toDataURL('image/png')));
-    });
-    return () => {
-      live = false;
-    };
-  }, [set, foot]);
+  useEffect(() => setCards(set.map((s) => draw(s, foot))), [set, foot]);
 
   const go = (i: number) => {
     const n = Math.max(0, Math.min(set.length - 1, i));
@@ -309,13 +303,13 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
   };
 
   async function copy() {
-    const c = canvases.current[at];
+    const c = cards[at];
     const png = c && (await pngOf(c));
     const r = png ? await bridge().insights('copy', { png }) : { ok: false };
     setDone(r && r.ok ? { what: 'copied' } : { what: 'failed', reason: (r && r.reason) || "Couldn't copy it." });
   }
   async function save() {
-    const c = canvases.current[at];
+    const c = cards[at];
     const png = c && (await pngOf(c));
     const r = png ? await bridge().insights('save', { png, name: `${name}-${set[at].id}` }) : { ok: false };
     setDone(r && r.ok && r.path ? { what: 'saved', path: r.path } : { what: 'failed', reason: (r && r.reason) || "Couldn't save it." });
@@ -329,10 +323,10 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
           <Svg d={CLOSE} />
         </button>
         <div className="share-view" ref={view} onWheel={onWheel} onPointerDown={onDown}>
-          <div className={'share-track' + (drag ? ' dragging' : '')} style={{ transform: `translateX(calc(${-at * 100}% + ${drag}px))` }}>
+          <div className={'share-track' + (drag ? ' ins-dragging' : '')} style={{ transform: `translateX(calc(${-at * 100}% + ${drag}px))` }}>
             {set.map((s, i) => (
               <div className="share-slide" key={s.id} aria-hidden={i !== at}>
-                {pics[i] ? <img src={pics[i]} alt={s.title} draggable={false} /> : <div className="share-wait" style={{ background: s.bg }} />}
+                {cards[i] ? <Pic c={cards[i]} label={s.title} /> : <div className="share-wait" style={{ background: s.bg }} />}
               </div>
             ))}
           </div>
@@ -340,16 +334,16 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
         {set.length > 1 && (
           <div className="share-dots" role="tablist" aria-label="Cards">
             {set.map((s, i) => (
-              <button key={s.id} role="tab" aria-selected={i === at} aria-label={s.title} className={i === at ? 'on' : ''} onClick={() => go(i)} />
+              <button key={s.id} role="tab" aria-selected={i === at} aria-label={s.title} className={i === at ? 'ins-on' : ''} onClick={() => go(i)} />
             ))}
           </div>
         )}
         <div className="share-acts">
-          <button className="share-copy" onClick={copy} disabled={!pics[at]}>
+          <button className="share-copy" onClick={copy} disabled={!cards[at]}>
             {done?.what === 'copied' ? 'Copied' : 'Copy image'}
             <Svg d={done?.what === 'copied' ? TICK : COPY} />
           </button>
-          <button className="share-save tip" data-tip="Save to Downloads" aria-label="Save to Downloads" onClick={save} disabled={!pics[at]}>
+          <button className="share-save tip" data-tip="Save to Downloads" aria-label="Save to Downloads" onClick={save} disabled={!cards[at]}>
             <Svg d={done?.what === 'saved' ? TICK : SAVE} />
           </button>
         </div>

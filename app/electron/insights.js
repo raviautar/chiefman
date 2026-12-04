@@ -264,10 +264,12 @@ class Reader {
   }
 
   save() {
-    // Each log keeps its 300 most sent words.
+    // Each log keeps its 300 most sent words, and the last few answer ids
+    // that tell a split answer from a new one.
     for (const r of Object.values(this.cache.files)) {
       const w = Object.entries(r.words || {});
       if (w.length > 300) r.words = Object.fromEntries(w.sort((a, b) => b[1] - a[1]).slice(0, 300));
+      if (r.ids && r.ids.length > 8) r.ids = r.ids.slice(-8);
     }
     try {
       fs.mkdirSync(this.cfg.stateDir, { recursive: true, mode: 0o700 });

@@ -108,53 +108,45 @@ export function LineChart({
   const pts = values.map((v, i) => [x(i), y(v)] as [number, number]);
   const line = smooth(pts);
   const last = pts[pts.length - 1];
-  const id = useRef('ln' + Math.random().toString(36).slice(2, 8)).current;
   return (
-    <div className="chart" ref={ref}>
+    <div className="ins-chart" ref={ref}>
       {w > 0 && (
         <svg width={w} height={TOP + PLOT_H + AXIS} aria-hidden="true">
-          <defs>
-            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={colour} stopOpacity="0.14" />
-              <stop offset="1" stopColor={colour} stopOpacity="0" />
-            </linearGradient>
-          </defs>
           {band && (
             <>
-              <rect className="band" x={0} y={y(band[1])} width={pw} height={Math.max(2, y(band[0]) - y(band[1]))} rx={4} />
-              <text className="axis" x={pw + 6} y={(y(band[0]) + y(band[1])) / 2 + 4}>
+              <rect className="ins-band"x={0} y={y(band[1])} width={pw} height={Math.max(2, y(band[0]) - y(band[1]))} rx={4} />
+              <text className="ins-axis"x={pw + 6} y={(y(band[0]) + y(band[1])) / 2 + 4}>
                 Usual
               </text>
             </>
           )}
           {empty ? (
-            <path className="empty-line" d={`M4,${TOP + PLOT_H * 0.62} C${pw * 0.3},${TOP + PLOT_H * 0.4} ${pw * 0.6},${TOP + PLOT_H * 0.8} ${pw - 4},${TOP + PLOT_H * 0.5}`} />
+            <path className="ins-emptyline"d={`M4,${TOP + PLOT_H * 0.62} C${pw * 0.3},${TOP + PLOT_H * 0.4} ${pw * 0.6},${TOP + PLOT_H * 0.8} ${pw - 4},${TOP + PLOT_H * 0.5}`} />
           ) : (
             <>
-              {last && <path d={`${line}L${last[0]},${TOP + PLOT_H}L${pts[0][0]},${TOP + PLOT_H}Z`} fill={`url(#${id})`} />}
               <path d={line} fill="none" stroke={colour} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
               {last && (
                 <>
-                  <line className="now" x1={last[0]} x2={last[0]} y1={TOP - 4} y2={TOP + PLOT_H} />
+                  <line className="ins-nowline"x1={last[0]} x2={last[0]} y1={TOP - 4} y2={TOP + PLOT_H} />
                   <circle cx={last[0]} cy={last[1]} r={6} fill={colour} opacity={0.25} />
                   <circle cx={last[0]} cy={last[1]} r={3} fill={colour} />
                 </>
               )}
             </>
           )}
-          <text className="axis" x={0} y={TOP + PLOT_H + AXIS - 2}>
+          <text className="ins-axis"x={0} y={TOP + PLOT_H + AXIS - 2}>
             {labels[0]}
           </text>
-          <text className="axis" x={pw / 2} y={TOP + PLOT_H + AXIS - 2} textAnchor="middle">
+          <text className="ins-axis"x={pw / 2} y={TOP + PLOT_H + AXIS - 2} textAnchor="middle">
             {labels[1]}
           </text>
-          <text className="axis" x={pw} y={TOP + PLOT_H + AXIS - 2} textAnchor="end">
+          <text className="ins-axis"x={pw} y={TOP + PLOT_H + AXIS - 2} textAnchor="end">
             {labels[2]}
           </text>
         </svg>
       )}
       {chip && last && !empty && (
-        <span className="now-chip" style={{ right: Math.max(0, w - last[0] - 8) }}>
+        <span className="ins-nowchip"style={{ right: Math.max(0, w - last[0] - 8) }}>
           {chip}
         </span>
       )}
@@ -174,13 +166,13 @@ export function WeekBars({ values, labels, band, colour, empty }: { values: numb
   const step = pw / values.length;
   const bottom = top + PLOT_H + TOP - 8;
   return (
-    <div className="chart" ref={ref}>
+    <div className="ins-chart" ref={ref}>
       {w > 0 && (
         <svg width={w} height={bottom + AXIS + 4} aria-hidden="true">
           {band && !empty && (
             <>
-              <rect className="band" x={0} y={y(band[1])} width={pw} height={Math.max(2, y(band[0]) - y(band[1]))} rx={4} />
-              <text className="axis" x={pw + 6} y={(y(band[0]) + y(band[1])) / 2 + 4}>
+              <rect className="ins-band"x={0} y={y(band[1])} width={pw} height={Math.max(2, y(band[0]) - y(band[1]))} rx={4} />
+              <text className="ins-axis"x={pw + 6} y={(y(band[0]) + y(band[1])) / 2 + 4}>
                 Usual
               </text>
             </>
@@ -190,14 +182,14 @@ export function WeekBars({ values, labels, band, colour, empty }: { values: numb
             const today = i === values.length - 1;
             return (
               <g key={i}>
-                <rect className="track" x={cx - 3} y={top} width={6} height={bottom - top} rx={3} />
+                <rect className="ins-cell0"x={cx - 3} y={top} width={6} height={bottom - top} rx={3} />
                 {!empty && v > 0 && (
                   <>
                     {today && <circle cx={cx} cy={y(v)} r={7} fill={colour} opacity={0.25} />}
                     <circle cx={cx} cy={y(v)} r={4} fill={colour} />
                   </>
                 )}
-                <text className={'axis' + (today ? ' on' : '')} x={cx} y={bottom + AXIS} textAnchor="middle">
+                <text className={'ins-axis' + (today ? ' ins-today' : '')} x={cx} y={bottom + AXIS} textAnchor="middle">
                   {labels[i]}
                 </text>
               </g>
@@ -227,7 +219,7 @@ export function StreakGrid({ levels, colour, todayDow, empty }: { levels: number
   const tall = 7 * (cell + gap) - gap;
   const op = [0, 0.28, 0.5, 0.75, 1];
   return (
-    <div className="chart grid" ref={ref}>
+    <div className="ins-chart ins-gridwrap" ref={ref}>
       {w > 0 && (
         <svg width={pad * 2 + cols * (cell + gap) - gap} height={pad * 2 + tall} aria-hidden="true">
           {cells.map(({ c, r, v }) => (
@@ -238,29 +230,143 @@ export function StreakGrid({ levels, colour, todayDow, empty }: { levels: number
               width={cell}
               height={cell}
               rx={2.5}
-              className={!v || empty ? 'track' : undefined}
+              className={!v || empty ? 'ins-cell0' : undefined}
               style={!v || empty ? undefined : { fill: colour, fillOpacity: op[Math.min(4, v)] }}
             />
           ))}
-          <rect className="this-week" x={pad + (cols - 1) * (cell + gap) - 1.5} y={pad - 1.5} width={cell + 3} height={tall + 3} rx={4} />
+          <rect className="ins-thisweek"x={pad + (cols - 1) * (cell + gap) - 1.5} y={pad - 1.5} width={cell + 3} height={tall + 3} rx={4} />
         </svg>
       )}
     </div>
   );
 }
 
+// ---- the profile drawing ----
+
+// A faceless figure at a laptop, under three arcs; on each arc a small box
+// in the colour of a kind of work, further along the more of his work it is
+// (it moves with his numbers). One list of shapes draws it twice: as SVG in
+// the page and on a share card's canvas.
+type Shape = {
+  k: 'path' | 'rect' | 'circle' | 'ellipse';
+  d?: string;
+  a?: number[];
+  fill?: string;
+  op?: number;
+  stroke?: string;
+  sop?: number;
+  sw?: number;
+  t?: [number, number];
+  box?: boolean;
+};
+export const FIG_W = 220;
+export const FIG_H = 150;
+
+export function figureShapes(marks: { colour: string; share: number }[]): Shape[] {
+  const cx = 110;
+  const cy = 146;
+  const arcs = [
+    [100, 98],
+    [80, 78],
+    [60, 58],
+  ];
+  const t: [number, number] = [80, 90];
+  const out: Shape[] = [
+    { k: 'path', d: `M${cx - 100},${cy}A100,98 0 0 1 ${cx + 100},${cy}Z`, fill: 'sky' },
+    ...arcs.map(([rx, ry]) => ({ k: 'path' as const, d: `M${cx - rx},${cy}A${rx},${ry} 0 0 1 ${cx + rx},${cy}`, stroke: '#3b5b9a', sop: 0.22, sw: 1.5 })),
+    { k: 'ellipse', a: [30, 56, 34, 3.5], fill: '#1f2a48', op: 0.14, t },
+    { k: 'path', d: 'M13 54V33c0-8 7.6-13 17-13s17 5 17 13v21z', fill: '#3b5b9a', t },
+    { k: 'rect', a: [26, 15, 8, 8, 3], fill: '#f7ead6', t },
+    { k: 'circle', a: [30, 11, 9], fill: '#f7ead6', t },
+    { k: 'path', d: 'M21 11c0-6.5 4-10 9-10s9 3.4 9 9c-3-3.4-10.5-4.2-18 1z', fill: '#1f2a48', t },
+    { k: 'rect', a: [14, 34, 32, 20, 3], fill: '#f59a4a', t },
+    { k: 'path', d: 'M26.5 41.5l1.6 1.5 1.9-2.7 1.9 2.7 1.6-1.5-.8 4.2h-5.4z', fill: '#f7ead6', t },
+    { k: 'rect', a: [0, 53, 60, 4, 2], fill: '#1f2a48', t },
+    { k: 'path', d: 'M50 4l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z', fill: '#f59a4a', t },
+  ];
+  const most = Math.max(0.0001, ...marks.map((m) => m.share));
+  marks.slice(0, 3).forEach((m, i) => {
+    const [rx, ry] = arcs[i];
+    const at = Math.PI * (1 - (0.18 + 0.64 * Math.max(0, Math.min(1, m.share / most))));
+    const x = cx + rx * Math.cos(at);
+    const y = cy - ry * Math.sin(at);
+    out.push({ k: 'rect', a: [x - 8, y - 8, 16, 16, 4.5], fill: m.colour, box: true }, { k: 'circle', a: [x, y, 2], fill: '#ffffff', box: true });
+  });
+  return out;
+}
+
+const f1 = (n: number) => +n.toFixed(1);
+
+export function figureSvg(shapes: Shape[]) {
+  const el = (s: Shape) => {
+    const paint = [
+      s.fill ? `fill="${s.fill === 'sky' ? 'url(#fig-sky)' : s.fill}"` : 'fill="none"',
+      s.op != null ? `fill-opacity="${s.op}"` : '',
+      s.stroke ? `stroke="${s.stroke}" stroke-width="${s.sw ?? 1}"` : '',
+      s.sop != null ? `stroke-opacity="${s.sop}"` : '',
+      s.t ? `transform="translate(${s.t[0]} ${s.t[1]})"` : '',
+      s.box ? 'class="fig-box"' : '',
+    ].join(' ');
+    const a = (s.a || []).map(f1);
+    if (s.k === 'path') return `<path d="${s.d}" ${paint}/>`;
+    if (s.k === 'rect') return `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${a[4] ?? 0}" ${paint}/>`;
+    if (s.k === 'circle') return `<circle cx="${a[0]}" cy="${a[1]}" r="${a[2]}" ${paint}/>`;
+    return `<ellipse cx="${a[0]}" cy="${a[1]}" rx="${a[2]}" ry="${a[3]}" ${paint}/>`;
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FIG_W} ${FIG_H}" aria-hidden="true"><defs><linearGradient id="fig-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5b9a" stop-opacity=".16"/><stop offset="1" stop-color="#f59a4a" stop-opacity=".18"/></linearGradient></defs>${shapes
+    .map(el)
+    .join('')}</svg>`;
+}
+
+export function drawFigure(ctx: CanvasRenderingContext2D, shapes: Shape[], x: number, y: number, scale: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  for (const s of shapes) {
+    ctx.save();
+    if (s.t) ctx.translate(s.t[0], s.t[1]);
+    const a = s.a || [];
+    let p: Path2D;
+    if (s.k === 'path') p = new Path2D(s.d);
+    else {
+      p = new Path2D();
+      if (s.k === 'rect') p.roundRect(a[0], a[1], a[2], a[3], a[4] ?? 0);
+      else if (s.k === 'circle') p.arc(a[0], a[1], a[2], 0, Math.PI * 2);
+      else p.ellipse(a[0], a[1], a[2], a[3], 0, 0, Math.PI * 2);
+    }
+    if (s.fill) {
+      if (s.fill === 'sky') {
+        const g = ctx.createLinearGradient(0, 48, 0, 146);
+        g.addColorStop(0, 'rgba(59,91,154,0.16)');
+        g.addColorStop(1, 'rgba(245,154,74,0.18)');
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = s.fill;
+      ctx.globalAlpha = s.op ?? 1;
+      ctx.fill(p);
+    }
+    if (s.stroke) {
+      ctx.strokeStyle = s.stroke;
+      ctx.lineWidth = s.sw ?? 1;
+      ctx.globalAlpha = s.sop ?? 1;
+      ctx.stroke(p);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // A bar, a count and a word per kind of work.
 export function KindBars({ rows, empty }: { rows: { word: string; n: number; colour: string }[]; empty?: boolean }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
-    <div className="kinds">
+    <div className="ins-kinds">
       {rows.map((r) => (
-        <div className="kind" key={r.word}>
-          <span className="kind-bar">
+        <div className="ins-kind" key={r.word}>
+          <span className="ins-kindbar">
             <i style={{ width: empty ? '0%' : `max(6px, ${(r.n / max) * 100}%)`, background: r.colour }} />
           </span>
-          <span className="kind-n">{empty ? '–' : r.n}</span>
-          <span className="kind-w">{r.word}</span>
+          <span className="ins-kindn">{empty ? '–' : r.n}</span>
+          <span className="ins-kindw">{r.word}</span>
         </div>
       ))}
     </div>

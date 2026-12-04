@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { KindBars, LineChart, StreakGrid, usual, WeekBars } from './Chart';
+import { figureShapes, figureSvg, KindBars, LineChart, StreakGrid, usual, WeekBars } from './Chart';
 import { Share, ShareSheet } from './ShareSheet';
 import './insights.css';
 
@@ -203,46 +203,6 @@ function derive(data: InsightsData | null) {
 }
 type Derived = ReturnType<typeof derive>;
 
-// ---- the profile drawing ----
-
-// A faceless figure at a laptop, under three arcs; on each arc a small box
-// in the colour of a kind of work, placed further right the more of his
-// work it is (it moves with his numbers).
-export function figureSvg(marks: { colour: string; share: number }[]) {
-  const cx = 110;
-  const cy = 146;
-  const arcs = [
-    [100, 98],
-    [80, 78],
-    [60, 58],
-  ];
-  const arc = ([rx, ry]: number[]) => `<path d="M${cx - rx},${cy} A${rx},${ry} 0 0 1 ${cx + rx},${cy}" fill="none" stroke="#3b5b9a" stroke-opacity=".22" stroke-width="1.5"/>`;
-  const boxes = marks.slice(0, 3).map((m, i) => {
-    const [rx, ry] = arcs[i];
-    const t = Math.PI * (1 - (0.14 + 0.72 * Math.max(0, Math.min(1, m.share))));
-    const x = cx + rx * Math.cos(t);
-    const y = cy - ry * Math.sin(t);
-    return `<g class="fig-box" style="transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px"><rect x="${(x - 8).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="16" height="16" rx="4.5" fill="${m.colour}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#fff"/></g>`;
-  });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 150" width="220" height="150">
-<defs><linearGradient id="fig-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5b9a" stop-opacity=".16"/><stop offset="1" stop-color="#f59a4a" stop-opacity=".16"/></linearGradient></defs>
-<path d="M${cx - 100},${cy} A100,98 0 0 1 ${cx + 100},${cy} Z" fill="url(#fig-sky)"/>
-${arcs.map(arc).join('')}
-<g transform="translate(80 90)">
-<ellipse cx="30" cy="56" rx="34" ry="3.5" fill="#1f2a48" fill-opacity=".14"/>
-<path d="M13 54V33c0-8 7.6-13 17-13s17 5 17 13v21z" fill="#3b5b9a"/>
-<rect x="26" y="15" width="8" height="8" rx="3" fill="#f7ead6"/>
-<circle cx="30" cy="11" r="9" fill="#f7ead6"/>
-<path d="M21 11c0-6.5 4-10 9-10s9 3.4 9 9c-3-3.4-10.5-4.2-18 1z" fill="#1f2a48"/>
-<rect x="14" y="34" width="32" height="20" rx="3" fill="#f59a4a"/>
-<path d="M26.5 41.5l1.6 1.5 1.9-2.7 1.9 2.7 1.6-1.5-.8 4.2h-5.4z" fill="#f7ead6"/>
-<rect x="0" y="53" width="60" height="4" rx="2" fill="#1f2a48"/>
-<path d="M50 4l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#f59a4a"/>
-</g>
-${boxes.join('')}
-</svg>`;
-}
-
 // ---- small parts ----
 
 const Svg = ({ d, size = 16 }: { d: string; size?: number }) => (
@@ -258,7 +218,7 @@ const BARS = 'M5 20v-5 M12 20V9 M19 20V4';
 export function InsightsButton({ className = '' }: { className?: string }) {
   const [on] = useInsights();
   return (
-    <button className={`ins-glass ins-open tip up ${className}${on ? ' on' : ''}`} data-tip="Insights  ⌘I" aria-label="Insights" aria-pressed={on} onClick={() => showInsights()}>
+    <button className={`ins-glass ins-open tip up ${className}${on ? ' ins-on' : ''}`} data-tip="Insights  ⌘I" aria-label="Insights" aria-pressed={on} onClick={() => showInsights()}>
       <Svg d={BARS} />
     </button>
   );
@@ -289,7 +249,7 @@ function Tile({
   children?: React.ReactNode;
 }) {
   return (
-    <section className={'ins-card ' + className + (empty ? ' empty' : '')} style={{ '--k': colour[0], '--kt': colour[1] } as React.CSSProperties}>
+    <section className={'ins-card ' + className + (empty ? ' ins-blank' : '')} style={{ '--k': colour[0], '--kt': colour[1] } as React.CSSProperties}>
       <div className="ins-top">
         <span className="ins-label">{label}</span>
         {onShare && !empty && (
@@ -411,10 +371,10 @@ function Page() {
       <div className="ins-head">
         <h1>Insights</h1>
         <div className="ins-seg" role="tablist" aria-label="Insights">
-          <button role="tab" aria-selected={tab === 'usage'} className={tab === 'usage' ? 'on' : ''} onClick={() => pick('usage')}>
+          <button role="tab" aria-selected={tab === 'usage'} className={tab === 'usage' ? 'ins-on' : ''} onClick={() => pick('usage')}>
             Your usage
           </button>
-          <button role="tab" aria-selected={tab === 'style'} className={tab === 'style' ? 'on' : ''} onClick={() => pick('style')}>
+          <button role="tab" aria-selected={tab === 'style'} className={tab === 'style' ? 'ins-on' : ''} onClick={() => pick('style')}>
             Your style
           </button>
         </div>
@@ -495,13 +455,14 @@ function Usage({ m, empty, note, onShare }: { m: Derived; empty: boolean; note: 
         status={m.cost.word}
         empty={empty}
         note={note('What your boxes cost each week, from their own logs.')}
+        onShare={() => onShare('week')}
       >
         <LineChart values={m.cost.series} band={m.cost.band} colour={C.cost[0]} labels={m.labels} empty={empty} chip={`This week: ${money(m.cost.now)}`} />
       </Tile>
       <Tile
         label="Streak"
         colour={C.streak}
-        className="streak"
+        className="ins-streakcard"
         value={String(m.streak.now)}
         unit={plural(m.streak.now, 'day in a row', 'days in a row')}
         empty={empty}
@@ -546,7 +507,7 @@ function marksOf(m: Derived) {
 function Style({ data, m, empty, busy, onShare }: { data: InsightsData | null; m: Derived; empty: boolean; busy: boolean; onShare: (id: string) => void }) {
   const p = data?.profile;
   const named = !!(data && p && p.name);
-  const figure = useMemo(() => figureSvg(named ? marksOf(m) : []), [named, m]);
+  const figure = useMemo(() => figureSvg(figureShapes(named ? marksOf(m) : [])), [named, m]);
   const fill = p ? Math.min(100, Math.max(4, ((p.every - p.next) / p.every) * 100)) : 0;
   const [w1, w2, w3] = data?.words || [];
   const skill = data?.skills?.[0];
@@ -566,7 +527,7 @@ function Style({ data, m, empty, busy, onShare }: { data: InsightsData | null; m
           </span>
         </div>
       )}
-      <section className={'ins-card ins-profile' + (named ? '' : ' empty')} style={{ '--k': C.profile[0], '--kt': C.profile[1] } as React.CSSProperties}>
+      <section className={'ins-card ins-profile' + (named ? '' : ' ins-blank')} style={{ '--k': C.profile[0], '--kt': C.profile[1] } as React.CSSProperties}>
         <div className="ins-profile-text">
           <div className="ins-top">
             <span className="ins-label">Your profile</span>
@@ -581,8 +542,8 @@ function Style({ data, m, empty, busy, onShare }: { data: InsightsData | null; m
           </button>
         )}
       </section>
-      <div className="ins-grid two">
-        <Tile label="Most sent words" colour={C.words} empty={empty || !w1} note={note('The words you send your boxes most.')} onShare={() => onShare('words')} className="quote">
+      <div className="ins-grid ins-two">
+        <Tile label="Most sent words" colour={C.words} empty={empty || !w1} note={note('The words you send your boxes most.')} onShare={() => onShare('words')} className="ins-quotecard">
           {w1 && !empty && (
             <>
               <div className="ins-quote">“{w1[0]}”</div>
@@ -593,30 +554,30 @@ function Style({ data, m, empty, busy, onShare }: { data: InsightsData | null; m
             </>
           )}
         </Tile>
-        <Tile label="Most used skill" colour={C.skill} empty={empty || !skill} note={note('The skill your boxes run most for you.')} onShare={() => onShare('words')} className="quote">
+        <Tile label="Most used skill" colour={C.skill} empty={empty || !skill} note={note('The skill your boxes run most for you.')} onShare={() => onShare('words')} className="ins-quotecard">
           {skill && !empty && (
             <>
-              <div className="ins-quote plain">/{skill[0]}</div>
+              <div className="ins-quote ins-plain">/{skill[0]}</div>
               <p className="ins-line">
                 Used {skill[1]} {plural(skill[1], 'time', 'times')}.
               </p>
             </>
           )}
         </Tile>
-        <Tile label="Your peak time" colour={C.peak} empty={empty || !peak} note={note('When your boxes hear from you most.')} onShare={() => onShare('peak')} className="quote">
+        <Tile label="Your peak time" colour={C.peak} empty={empty || !peak} note={note('When your boxes hear from you most.')} onShare={() => onShare('peak')} className="ins-quotecard">
           {peak && !empty && (
             <>
-              <div className="ins-quote plain">
+              <div className="ins-quote ins-plain">
                 {DAY_NAMES[peak.dow]} at {clock(peak.hour)}
               </div>
               <p className="ins-line">Your boxes hear from you most then.</p>
             </>
           )}
         </Tile>
-        <Tile label="Busiest box" colour={C.busiest} empty={empty || !busiest} note={note('The box that worked the most hours, once boxes run.')} className="quote">
+        <Tile label="Busiest box" colour={C.busiest} empty={empty || !busiest} note={note('The box that worked the most hours, once boxes run.')} onShare={() => onShare('week')} className="ins-quotecard">
           {busiest && !empty && (
             <>
-              <div className="ins-quote plain">{busiest.name}</div>
+              <div className="ins-quote ins-plain">{busiest.name}</div>
               <p className="ins-line">{hours(busiest.hours)} hours of work in four weeks.</p>
             </>
           )}
@@ -643,7 +604,7 @@ function shareSet(data: InsightsData | null, m: Derived): Share[] {
     ],
   });
   if (data.profile.name)
-    out.push({ id: 'profile', kind: 'profile', title: 'My chiefman profile', bg: '#0d4a3e', name: data.profile.name, label: 'Profile', text: profileText(data, m), figure: figureSvg(marksOf(m)) });
+    out.push({ id: 'profile', kind: 'profile', title: 'My chiefman profile', bg: '#0d4a3e', name: data.profile.name, label: 'Profile', text: profileText(data, m), marks: marksOf(m) });
   if (data.peak)
     out.push({
       id: 'peak',
@@ -653,7 +614,7 @@ function shareSet(data: InsightsData | null, m: Derived): Share[] {
       ink: true,
       head: `${DAY_NAMES[data.peak.dow]} at ${clock(data.peak.hour)}`,
       label: 'Peak time',
-      text: `My boxes hear from me most then. This week they worked ${hours(m.hours.now)} hours, and I am on a ${m.streak.now} day streak.`,
+      text: `My boxes hear from me most then. This week they worked ${hours(m.hours.now)} hours, and they worked ${m.streak.now} ${plural(m.streak.now, 'day', 'days')} in a row.`,
     });
   if (m.kinds.rows.length) out.push({ id: 'kinds', kind: 'bars', title: 'What my boxes did', bg: '#3e7bfa', label: 'The last four weeks', rows: m.kinds.rows });
   out.push({
@@ -663,7 +624,7 @@ function shareSet(data: InsightsData | null, m: Derived): Share[] {
     bg: '#8b5cf6',
     rows: [
       [String(m.streak.now), plural(m.streak.now, 'day in a row', 'days in a row')],
-      [String(m.streak.longest), 'days at most'],
+      [String(m.streak.longest), plural(m.streak.longest, 'day at the longest', 'days at the longest')],
     ],
     levels: m.streak.levels,
     todayDow: m.streak.todayDow,
