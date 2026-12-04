@@ -1706,6 +1706,10 @@ export function ChatView({
   // Something to send: his words, a file, answers, quotes, or picks on
   // Claude Code's question.
   const ready = !blocked && !!(menu ? question && !closed && (draft.trim() || ticked.length || menuWords.trim()) : draft.trim() || atts.length || answers || quotes.length);
+  // The round arrow shows once there is something of his own: words, a
+  // file, a quote reply, a pick on Claude Code's question. Answers alone
+  // have the tray's Send.
+  const arrow = ready && !!(menu || draft.trim() || atts.length || quotes.length);
   const pillOpen = poked || quick || typed;
 
   function takeSuggest(s: string) {
@@ -1817,8 +1821,8 @@ export function ChatView({
         )}
         {quick && <QuickSheet list={quickList} onClose={closeQuick} />}
         {/* Above the pill, only while there is something: his answers, his
-            quote replies, one suggested next message. */}
-        {!pop && !slash.open && (answerChips.length > 0 || quotes.length > 0 || !!suggest) && (
+            quote replies, one suggested next message. ✦'s sheet covers it. */}
+        {!quick && !pop && !slash.open && (answerChips.length > 0 || quotes.length > 0 || !!suggest) && (
           <div className="above-pill">
             {answerChips.length > 0 && !menuRow && (
               <div className="ans-tray" role="group" aria-label="Your answers">
@@ -1829,9 +1833,12 @@ export function ChatView({
                   </span>
                 ))}
                 <span className="tools-gap" />
-                <button type="button" className="btn dark ans-send" disabled={blocked || sending} onClick={() => void submit()}>
-                  {answerChips.length === 1 ? 'Send answer' : `Send ${answerChips.length} answers`}
-                </button>
+                {/* With his words or quotes too, the pill's arrow sends it all. */}
+                {!arrow && (
+                  <button type="button" className="btn dark ans-send" disabled={blocked || sending} onClick={() => void submit()}>
+                    {answerChips.length === 1 ? 'Send answer' : `Send ${answerChips.length} answers`}
+                  </button>
+                )}
               </div>
             )}
             <Tray
@@ -2004,7 +2011,7 @@ export function ChatView({
           {working && box.paneId ? (
             <StopButton paneId={box.paneId} onError={onError} />
           ) : (
-            ready && (
+            arrow && (
               <button aria-label="Send" data-tip="Send" className="send tip up ready" onClick={() => submit()}>
                 <Arrow />
               </button>

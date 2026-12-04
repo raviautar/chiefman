@@ -379,7 +379,8 @@ interface List {
   ordered: boolean;
   start: number;
   indent: number;
-  items: { text: string; kids: List | null; more: Block[] }[];
+  // n: the item's own number, so "1. yes / 3. stage" reads as written.
+  items: { text: string; n?: number; kids: List | null; more: Block[] }[];
 }
 
 type Block =
@@ -417,7 +418,7 @@ function listOf(ls: string[]): List {
       if (!parent.kids) parent.kids = fresh();
       stack.push((top = parent.kids));
     }
-    top.items.push({ text: l.slice(m[0].length), kids: null, more: [] });
+    top.items.push({ text: l.slice(m[0].length), ...(n ? { n: Number(n[2]) } : {}), kids: null, more: [] });
   }
   return stack[0];
 }
@@ -667,7 +668,7 @@ function ListView({ l, fold }: { l: List; fold: boolean }) {
     const card = cardOf(it.text);
     if (card)
       return (
-        <li key={i}>
+        <li key={i} value={it.n}>
           <LinkCard href={card.href} site={card.site} part={card.part} title={card.label} />
           {it.kids && <ListView l={it.kids} fold={fold} />}
           {it.more.map((b, j) => block(b, j, fold))}
@@ -676,7 +677,7 @@ function ListView({ l, fold }: { l: List; fold: boolean }) {
     const t = TASK.exec(it.text);
     const done = !!t && t[1] !== ' ';
     return (
-      <li key={i} className={t ? 'task' + (done ? ' done' : '') : undefined}>
+      <li key={i} value={it.n} className={t ? 'task' + (done ? ' done' : '') : undefined}>
         {t && (
           <span className="task-box" role="img" aria-label={done ? 'Done' : 'To do'}>
             {done && <Check />}

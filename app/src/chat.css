@@ -127,8 +127,17 @@
 .md .md-marks {
   margin-bottom: 12px;
 }
-.md-code pre {
+/* On the white card, code sits on the quiet fill; inline code too. */
+.say .md-code pre,
+.turn-md .md-code pre {
   border-radius: 10px;
+  background: var(--fill, #f0f0f3);
+}
+.say .md code {
+  background: var(--fill, #f0f0f3);
+}
+.say .md-copy {
+  background: var(--card, #fff);
 }
 /* An older drill-down list, folded to one quiet line. */
 .work.fold {
@@ -550,6 +559,10 @@
 
 /* ---- the model picker: a glass sheet over the model chip ---- */
 
+/* It opens above the whole pill, its right edge on the chip's. */
+.composer.pill .picker {
+  bottom: calc(100% + 52px);
+}
 .picker {
   min-width: 300px;
   gap: 10px;
