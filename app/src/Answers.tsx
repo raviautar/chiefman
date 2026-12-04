@@ -1,7 +1,7 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { Card, type CardButton } from './Card';
+import { useContext, useRef, useState, type KeyboardEvent } from 'react';
+import { Card, handBack, holdUndo, putAway, useAlive, usePutAway, type CardButton } from './Card';
 import { Check, KindIcon } from './icons';
-import { Markdown } from './Markdown';
+import { BoxLinks, Markdown } from './Markdown';
 import { plainText } from './plain';
 
 // His answers waiting to go, by key: a question's answer (n), his own words
@@ -133,9 +133,11 @@ export function decided(rows: QRow[]) {
 
 // One click answers once: a new card ignores clicks for its first 250 ms, so
 // the second half of a double click that sent the last one cannot answer it.
-const WAKE = 250;
+export const WAKE = 250;
 
-function Row({
+// One question: its number, its words, and its choices as chips (or a line
+// for words). Nothing starts picked; the recommended choice is a hint.
+export function QuestionRow({
   r,
   live,
   now,
@@ -143,10 +145,13 @@ function Row({
   onPick,
   onField,
   onEnter,
+  fact,
 }: {
   r: QRow;
   live: boolean;
   now: boolean;
+  // One fact about it, in a chip after its words.
+  fact?: string;
   // The keys 1 to 9 pick here: each choice shows its number on hover.
   keys: boolean;
   onPick: (picks: string[]) => void;
@@ -169,6 +174,7 @@ function Row({
         <div className="q-q">
           <Markdown text={r.q} fold={false} />
         </div>
+        {fact && <span className="fact-chip">{fact}</span>}
         {!live ? (
           gave && <span className={'q-ans' + (unanswered(r) ? ' skipped' : '')}>{gave}</span>
         ) : choices.length ? (
@@ -253,15 +259,39 @@ export function QuestionCard({
   sending?: boolean;
 }) {
   const [writing, setWriting] = useState(false);
+  const [handing, setHanding] = useState(false);
   const born = useRef(Date.now());
+  const alive = useAlive();
+  const here = useContext(BoxLinks)?.here;
+  const away = usePutAway(`q:${rows[0]?.key ?? ''}`);
   const on = live && !done;
   const count = rows.filter(counts).length;
   const ready = rows.some(given) || !!words?.trim();
   const head = title ?? (rows.length === 1 && (done || !count) ? (done ? (count ? 'Answered' : 'Skipped') : 'One question') : `${count} of ${rows.length} answered`);
+  const label = rows.length > 1 ? 'Questions' : 'Question';
   const cur = on ? currentRow(rows) : undefined;
   const awake = () => Date.now() - born.current >= WAKE;
   const send = () => {
     if (!sending) onSend?.();
+  };
+  // You decide, or a swipe right: the card folds at once and the undo bar
+  // shows; the box gets it only once the bar ends.
+  const decide = () => {
+    if (!onDecide || sending || handing || !awake()) return;
+    setHanding(true);
+    holdUndo(
+      `Handed back to ${here || 'the box'}`,
+      () => {
+        onDecide();
+        if (alive.current) setHanding(false);
+      },
+      () => alive.current && setHanding(false),
+    );
+  };
+  // A swipe left: one grey line until he opens it again; Undo brings it back.
+  const putItAway = () => {
+    away.set(true);
+    holdUndo('Put away', () => {}, () => away.set(false));
   };
 
   // Keys on the card itself: 1 to 9 pick on the current question, Enter on
@@ -290,7 +320,7 @@ export function QuestionCard({
   const list = (
     <div className="q-rows">
       {rows.map((r) => (
-        <Row
+        <QuestionRow
           key={r.key}
           r={r}
           live={on}
@@ -321,15 +351,17 @@ export function QuestionCard({
     </div>
   );
 
+  // Sent: one grey line per question, exactly what went.
   if (done)
     return (
       <div className="qcard-wrap">
         <Card
           className="qcard"
           done
-          bare
           lines
+          label={label}
           icon={<KindIcon kind="ask" />}
+          lineIcon={<Check />}
           title={head}
           hint="Show the questions"
           line={
@@ -347,13 +379,51 @@ export function QuestionCard({
       </div>
     );
 
+  if (on && handing)
+    return (
+      <div className="qcard-wrap">
+        <div className="wcard-line still" role="status">
+          <span className="wcard-icon">
+            <Check />
+          </span>
+          <span className="wcard-line-t">You decide · handed back to {here || 'the box'}</span>
+        </div>
+      </div>
+    );
+
+  if (on && away.gone)
+    return (
+      <div className="qcard-wrap">
+        <button type="button" className="wcard-line" title="Show the questions" onClick={() => away.set(false)}>
+          <span className="wcard-icon">
+            <KindIcon kind="ask" />
+          </span>
+          <span className="wcard-line-t">
+            {rows.length > 1 ? `${rows.length} questions` : plainText(rows[0]?.q ?? 'A question')} · put away
+          </span>
+        </button>
+      </div>
+    );
+
   const buttons: CardButton[] = [];
-  if (on && onDecide) buttons.push({ label: 'You decide', quiet: true, left: true, onClick: () => !sending && awake() && onDecide(), disabled: sending, title: 'It takes its recommended choice, else its own best call, and goes on' });
-  if (on && words != null && onWords) buttons.push({ label: 'In your words', left: !onDecide, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
-  if (on && onCancel) buttons.push({ label: 'Cancel', onClick: onCancel, title: 'Esc' });
+  if (on && onDecide) buttons.push({ label: 'You decide', quiet: true, left: true, onClick: decide, disabled: sending, title: 'It takes its recommended choice, else its own best call, and goes on' });
+  if (on && words != null && onWords) buttons.push({ label: 'In your words', quiet: true, left: !onDecide, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
+  if (on && onCancel) buttons.push({ label: 'Cancel', quiet: true, onClick: onCancel, title: 'Esc' });
+  const state = rows.length > 1 && count ? `${count} of ${rows.length}` : undefined;
   return (
     <div className="qcard-wrap" onKeyDown={key}>
-      <Card className={'qcard' + (on ? '' : ' still')} icon={<KindIcon kind="ask" />} title={head} hint={on ? '1 to 9 picks, Enter sends, Esc clears' : undefined} buttons={buttons}>
+      <Card
+        className={'qcard' + (on ? '' : ' still')}
+        icon={<KindIcon kind="ask" />}
+        label={label}
+        title={title ?? ''}
+        state={state}
+        tone={state ? 'asks' : undefined}
+        hint={on ? '1 to 9 picks, Enter takes the blue one, Esc clears' : undefined}
+        buttons={buttons}
+        fixed
+        swipe={on ? { right: onDecide ? handBack('You decide', decide) : undefined, left: putAway(putItAway) } : undefined}
+      >
         {list}
       </Card>
     </div>

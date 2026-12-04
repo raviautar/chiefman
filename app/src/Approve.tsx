@@ -112,6 +112,10 @@ export function planWords(label: string) {
   return rest ? `Approve, ${rest}` : 'Approve';
 }
 
+// How a choice reads on its button: "Go ahead" where the words, which also
+// count his picks, say "Approve".
+const goAhead = (words: string) => words.replace(/^Approve\b/, 'Go ahead');
+
 // Claude Code's approval of a plan: the plan folded and each choice Claude
 // Code shows, his most used one dark, the others quiet. With the message
 // field empty, 1 to 9 pick by Claude Code's numbers and Enter takes the dark
@@ -136,9 +140,9 @@ export function PlanCard({ menu, busy, onPick }: { menu: Menu; busy: boolean; on
   // Before he has picked one, the one Claude Code has selected.
   const main = best.find((o) => o.n === menu.selected) || best[0];
   const key = (n: number) => (n <= 9 ? String(n) : undefined);
-  const keep: CardButton[] = no ? [{ label: 'Keep planning', quiet: true, left: true, title: `${no.label} · Esc`, disabled: busy, k: key(no.n), onClick: () => onPick(no.n) }] : [];
+  const keep: CardButton[] = no ? [{ label: 'Change it', quiet: true, left: true, title: `${no.label} · Esc`, disabled: busy, k: key(no.n), onClick: () => onPick(no.n) }] : [];
   const approves: CardButton[] = yes.map((o) => ({
-    label: o.words,
+    label: goAhead(o.words),
     main: o === main,
     quiet: o !== main,
     title: o === main ? `${o.label} · Enter` : o.label,
@@ -181,7 +185,7 @@ export function PlanCard({ menu, busy, onPick }: { menu: Menu; busy: boolean; on
   const head = titled ? first.replace(/^#+\s*/, '').replace(/^plan:\s*/i, '') : '';
   const plan = titled ? lines.slice(at + 1).join('\n').trim() : all;
   return (
-    <Card className="ask-card plan-card rise" icon={<KindIcon kind="plan" />} title={head ? `Plan: ${head}` : 'Its plan'} hint="Esc keeps planning" buttons={buttons} fixed>
+    <Card className="ask-card plan-card rise" icon={<KindIcon kind="plan" />} title={head || 'Its plan'} hint="Esc keeps planning" buttons={buttons} fixed>
       {plan ? <PlanText text={plan} /> : <div className="ask-note">The plan shows in Terminal.</div>}
     </Card>
   );

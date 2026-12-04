@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { api, Widget } from './api';
-import { Card, type CardButton } from './Card';
+import { Card, handBack, holdUndo, putAway, useAlive, type CardButton, type SwipeSide } from './Card';
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
 import { Check, KindIcon, Ring, Spinner } from './icons';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
@@ -90,10 +90,19 @@ interface Common {
   live: boolean;
   keys?: MutableRefObject<CardKeys | null>;
   onDismiss: () => void;
+  // Undo of a put away: the card is open again.
+  onRestore: () => void;
 }
 
 const enter = (keys: unknown) => (keys ? 'Enter' : undefined);
 const away = (keys: unknown) => (keys ? 'Esc puts it away' : undefined);
+
+// A swipe left on an open card: one grey line at once; Undo brings it back.
+const swipeAway = (c: Common): SwipeSide =>
+  putAway(() => {
+    c.onDismiss();
+    holdUndo('Put away', () => {}, c.onRestore);
+  });
 
 // What each card's quiet hand-back sends: the box takes its own call.
 export const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
@@ -105,6 +114,9 @@ const FOR_ME = 'or find a way that does not need me.';
 // answered in his own words, his message says it: the row goes.
 function Actions({ buttons, hint, live, chose, keys, onDismiss, onSend }: Common & { buttons: string[]; hint?: string; chose?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
   const { busy, go } = useSend(onSend);
+  const [handing, setHanding] = useState(false);
+  const alive = useAlive();
+  const where = useContext(BoxLinks)?.here || 'the box';
   useKeys(keys, {
     pick: (n) => {
       if (!buttons[n - 1]) return false;
@@ -123,6 +135,15 @@ function Actions({ buttons, hint, live, chose, keys, onDismiss, onSend }: Common
         <span className="wcard-line-t">{chose.trim() === YOU_DECIDE ? 'You decide' : chose}</span>
       </div>
     );
+  if (handing)
+    return (
+      <div className="wcard-line still" role="status">
+        <span className="wcard-icon">
+          <Check />
+        </span>
+        <span className="wcard-line-t">You decide · handed back to {where}</span>
+      </div>
+    );
   const list: CardButton[] = buttons.map((b, i) => ({
     label: b,
     main: i === 0,
@@ -131,7 +152,17 @@ function Actions({ buttons, hint, live, chose, keys, onDismiss, onSend }: Common
     k: keys ? String(i + 1) : undefined,
     onClick: () => go(b),
   }));
-  list.push({ label: 'You decide', quiet: true, disabled: busy, title: 'Let it pick and go on', onClick: () => go(YOU_DECIDE, 'You decide') });
+  // You decide waits for the undo bar, as on every card.
+  const decide = () => {
+    if (busy || handing) return;
+    setHanding(true);
+    holdUndo(
+      `Handed back to ${where}`,
+      () => void go(YOU_DECIDE, 'You decide').finally(() => alive.current && setHanding(false)),
+      () => alive.current && setHanding(false),
+    );
+  };
+  list.push({ label: 'You decide', quiet: true, disabled: busy, title: 'Let it pick and go on', onClick: decide });
   return <Card hint={hint} buttons={list} />;
 }
 
@@ -145,7 +176,8 @@ function whereTitle(where: string) {
 }
 
 // Text he posts himself: where it goes, the text, Copy and Change.
-function Draft({ where, text, live, keys, onDismiss, onQuote }: Common & { where: string; text: string; onQuote: (q: string) => void }) {
+function Draft({ where, text, onQuote, ...c }: Common & { where: string; text: string; onQuote: (q: string) => void }) {
+  const { live, keys, onDismiss } = c;
   const [copied, setCopied] = useState(false);
   const title = whereTitle(where);
   const copy = () => {
@@ -162,7 +194,7 @@ function Draft({ where, text, live, keys, onDismiss, onQuote }: Common & { where
     { label: copied ? 'Copied' : 'Copy', main: true, onClick: copy, title: enter(keys) },
   ];
   return (
-    <Card icon={PEN} title={title} done={!live} line={`${title} draft`} hint={away(keys)} buttons={buttons}>
+    <Card icon={PEN} lineIcon={<Check />} title={title} done={!live} line={`${title} draft`} hint={away(keys)} buttons={buttons} swipe={live ? { left: swipeAway(c) } : undefined}>
       <div className="bk-draft">
         <Markdown text={text} fold={false} />
       </div>
@@ -202,13 +234,26 @@ function forMeText(n: number, ticked: number[], jobs: { n: number; job: Job }[],
   return out.join(' ');
 }
 
+// The steps he ticked on each your-turn card, while the app runs.
+const ticks = new Map<string, Set<number>>();
+
 // Steps only he can do: a checklist; Done says which he left. Do it for me
 // hands them back: a step that is a command or words for one of his boxes
 // the app types there itself and ticks; the rest the box does or finds a
 // way around.
 // did: what happened once it is finished ("done", "done by chiefman").
-function Turn({ id, steps, live, did, keys, onDismiss, onSend }: Common & { id: string; steps: { text: string; url?: string }[]; did?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
-  const [on, setOn] = useState<Set<number>>(() => new Set());
+function Turn({ id, steps, did, onSend, ...c }: Common & { id: string; steps: { text: string; url?: string }[]; did?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
+  const { live, keys, onDismiss } = c;
+  const [on, setOwnOn] = useState<Set<number>>(() => ticks.get(id) ?? new Set());
+  // His ticks outlive the chat, which mounts again when he comes back.
+  const setOn = (f: (s: Set<number>) => Set<number>) =>
+    setOwnOn((s) => {
+      const next = f(s);
+      ticks.set(id, next);
+      return next;
+    });
+  const [handing, setHanding] = useState(false);
+  const alive = useAlive();
   const { busy, go } = useSend(onSend);
   const links = useContext(BoxLinks);
   const job = useTyping();
@@ -261,23 +306,46 @@ function Turn({ id, steps, live, did, keys, onDismiss, onSend }: Common & { id: 
     main: done,
     dismiss: onDismiss,
   });
+  // Do it for me, or a swipe right: the card folds at once and the undo bar
+  // shows; the box gets it only once the bar ends.
+  const where = links?.here || 'the box';
+  function handOver() {
+    if (doing || handing) return;
+    setHanding(true);
+    holdUndo(
+      `Handed back to ${where}`,
+      () => void forMe().finally(() => alive.current && setHanding(false)),
+      () => alive.current && setHanding(false),
+    );
+  }
   const n = steps.length;
   const count = steps.filter((_s, i) => ticked(i)).length;
+  if (live && handing)
+    return (
+      <div className="wcard-line still" role="status">
+        <span className="wcard-icon">
+          <Check />
+        </span>
+        <span className="wcard-line-t">Your turn · handed back to {where}</span>
+      </div>
+    );
   // Open, the head says only what the list does not: how far he got, or
   // which box it waits for.
   return (
     <Card
       icon={HAND}
+      lineIcon={<Check />}
       title="Your turn"
       state={live ? (pending ? `Waits for ${pending.box}` : count ? `${count} of ${n}` : undefined) : undefined}
       tone={live ? 'asks' : undefined}
       done={!live}
       line={did ? `Your turn · ${did}` : 'Your turn'}
       hint={away(keys)}
+      swipe={live ? { right: handBack('Do it for me', handOver), left: swipeAway(c) } : undefined}
       buttons={
         live
           ? [
-              { label: 'Do it for me', quiet: true, left: true, onClick: () => void forMe(), disabled: doing, title: 'It does these itself, or finds a way without you' },
+              { label: 'Do it for me', quiet: true, left: true, onClick: handOver, disabled: doing, title: 'It does these itself, or finds a way without you' },
               { label: 'Done', main: true, onClick: done, disabled: doing, title: enter(keys) },
             ]
           : undefined
@@ -420,6 +488,11 @@ export function Cards({
           keys: i === newest ? keys : undefined,
           onDismiss: () => {
             dismissed.add(`${id}:${i}`);
+            setTick((t) => t + 1);
+            onDismiss();
+          },
+          onRestore: () => {
+            dismissed.delete(`${id}:${i}`);
             setTick((t) => t + 1);
             onDismiss();
           },

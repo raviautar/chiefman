@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Item, Turn } from './api';
 import { Card } from './Card';
 import { FileRow, LinkRow, Section } from './Turn';
@@ -84,8 +84,34 @@ export function madeOf(items: Item[], open: { id: string; q: string }[]): Made {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// "Made in this box": one card with all of it, grouped by kind, newest
-// first, each row opening its link, its change or its message.
+// The coach form's top: one number with its word, a headline, a few lines.
+// The number is the first of PRs, commits, files that has any; the status
+// word says how many PRs merged, or that it is still open.
+function coach(m: Made) {
+  const merged = m.prs.filter((r) => r.kind === 'merged').length;
+  const [num, word] = m.prs.length ? [m.prs.length, m.prs.length === 1 ? 'PR' : 'PRs'] : m.commits.length ? [m.commits.length, m.commits.length === 1 ? 'commit' : 'commits'] : [m.files.length, m.files.length === 1 ? 'file' : 'files'];
+  const status = m.prs.length ? (merged ? `${merged} merged` : 'open') : num ? 'not in a PR' : 'nothing yet';
+  const pr = m.prs[0];
+  const headline = pr ? `${pr.say}${pr.kind ? ` ${pr.kind}` : ''}` : m.commits[0]?.say || (m.files.length ? `${plural(m.files.length, 'file', 'files')} changed` : 'Nothing made yet');
+  const parts = [
+    m.prs.length ? plural(m.prs.length, 'PR', 'PRs') : '',
+    m.commits.length ? plural(m.commits.length, 'commit', 'commits') : '',
+    m.files.length ? `${plural(m.files.length, 'file', 'files')} changed` : '',
+  ].filter(Boolean);
+  const say = [
+    parts.length ? `${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]}.` : '',
+    m.drafts.length ? `${plural(m.drafts.length, 'draft waits', 'drafts wait')} for you to post.` : '',
+    m.outside.length ? `${plural(m.outside.length, 'change', 'changes')} sent elsewhere.` : '',
+    m.questions.length ? `${plural(m.questions.length, 'question is', 'questions are')} still open.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return { num, word, status, merged: merged > 0, headline, say };
+}
+
+// "Made in this box": one card in the coach form (its number, a headline,
+// a few lines), then all of it grouped by kind, newest first, each row
+// opening its link, its change or its message.
 export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: string; paneId: string | null; made: Made; onJump: (id: string) => void; onClose: () => void }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -97,20 +123,29 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   }, [onClose]);
+  const [more, setMore] = useState(false);
   const m = made;
-  const total = m.prs.length + m.commits.length + m.drafts.length + m.outside.length + m.files.length;
-  const state = [
-    m.prs.length ? plural(m.prs.length, 'PR', 'PRs') : '',
-    m.commits.length ? plural(m.commits.length, 'commit', 'commits') : '',
-    m.files.length ? plural(m.files.length, 'file', 'files') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const c = coach(m);
+  const long = c.say.length > 180;
   return (
     <>
       <div className="scrim" onMouseDown={onClose} />
       <div className="made-sheet" role="dialog" aria-label={`Made in ${name}`}>
-        <Card className="made-card" icon={<KindIcon kind="made" />} title={`Made in ${name}`} state={state || undefined} fixed float>
+        <Card className="made-card" icon={<KindIcon kind="made" />} label={`Made in ${name}`} title="" fixed float>
+          <div className="coach">
+            <div className="coach-num">
+              <span className="coach-n">{c.num}</span>
+              <span className="coach-word">{c.word}</span>
+              <span className={'coach-status' + (c.merged ? ' good' : '')}>{c.status}</span>
+            </div>
+            <div className="coach-head">{c.headline}</div>
+            {c.say && <p className={'coach-say' + (long && !more ? ' cut' : '')}>{c.say}</p>}
+            {long && (
+              <button type="button" className="coach-more" onClick={() => setMore(!more)}>
+                {more ? 'Less' : 'More'}
+              </button>
+            )}
+          </div>
           {m.prs.length > 0 && (
             <Section title="PRs">
               {m.prs.map((r) => (
@@ -155,7 +190,6 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
               ))}
             </Section>
           )}
-          {!total && !m.questions.length && <div className="made-none">Nothing made yet.</div>}
         </Card>
       </div>
     </>

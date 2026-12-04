@@ -1,48 +1,91 @@
-/* ---- the widget card (Card.tsx): every widget is one of these ---- */
+/* ---- the widget card (Card.tsx): every widget is one of these ----
+   The tokens (--card, --fill, --ink, --t2, --t3, --pop, --float, --glass,
+   --undo, --accent) come from styles.css; each has its light value here as
+   a fallback. */
 
 .wcard,
 .wcard-line,
 .wcard-only {
-  /* The Mono values, named at the top of styles.css. */
-  --wcard-line: var(--line);
-  --wcard-ink: var(--ink);
-  --wcard-grey: var(--t2);
-  --wcard-hover: var(--fill);
-  --wcard-failed: var(--failed);
-  --wcard-passed: var(--done);
-  --wcard-asks: var(--asks);
-  --wcard-working: var(--working);
-  --wcard-waiting: var(--waiting);
+  --wcard-ink: var(--ink, #0c0c0e);
+  --wcard-grey: var(--t2, #5f5f67);
+  --wcard-quiet: var(--t3, #9b9ba3);
+  --wcard-hover: var(--fill, #f0f0f3);
+  /* The status words: the small text colour on light, the base on dark. */
+  --tone-failed: #b91c1c;
+  --tone-passed: #4d7c0f;
+  --tone-asks: #c2410c;
+  --tone-working: #2563eb;
+  --tone-waiting: #be185d;
 }
 
-/* As wide as where it sits allows; the chat column narrows its own. */
+/* A kind's colour (--kc), for its tile, its label and its wash. */
+.wcard-k-ask,
+.kind-ask {
+  --kc: #f5883a;
+}
+.wcard-k-turn,
+.kind-turn {
+  --kc: #f5b722;
+}
+.wcard-k-waiting,
+.kind-waiting {
+  --kc: #e5559f;
+}
+.wcard-k-permission,
+.kind-permission {
+  --kc: #e5484d;
+}
+.wcard-k-plan,
+.kind-plan {
+  --kc: #8b5cf6;
+}
+.wcard-k-draft,
+.kind-draft {
+  --kc: #14a39a;
+}
+.wcard-k-made,
+.kind-made {
+  --kc: #5b5fe6;
+}
+.wcard-k-runs,
+.kind-runs {
+  --kc: #64748b;
+}
+
+/* As wide as where it sits allows; the chat column narrows its own. Lifted
+   off the page with one soft shadow and no line; the kind's colour washes
+   in from the top left and is gone by the middle. */
 .wcard {
   align-self: flex-start;
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  background: var(--white);
-  border: 1px solid var(--wcard-line);
-  border-radius: var(--r-card);
+  background: var(--card, #fff);
+  border-radius: 16px;
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
   overflow: hidden;
   color: var(--wcard-ink);
-  font-size: var(--body);
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 18px;
 }
-/* Over the window (a hover card, a sheet): the one shadow, no line. */
+.wcard[class*='wcard-k-'] {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--kc) 10%, transparent), transparent 50%),
+    var(--card, #fff);
+}
+/* Over the window (a hover card, a sheet): the floating shadow. */
 .wcard-float {
-  border-color: transparent;
-  box-shadow: var(--shadow);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
 }
 
 .wcard-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  min-height: 40px;
+  min-height: 48px;
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 12px 16px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -53,16 +96,13 @@
 .wcard-head.still {
   cursor: default;
 }
-.wcard-head:not(.still):hover {
-  background: var(--wcard-hover);
-}
-.wcard-head:not(.still):active {
-  background: var(--fill-2);
+.wcard-head:not(.still):hover .wcard-fold {
+  color: var(--wcard-ink);
 }
 .wcard-head:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent, #3e7bfa);
   outline-offset: -2px;
-  border-radius: var(--r-card);
+  border-radius: 16px;
 }
 
 .wcard-icon {
@@ -79,11 +119,27 @@
   height: 16px;
 }
 
-.wcard-title {
+/* The label in the kind's colour over the title. */
+.wcard-names {
   flex: 1;
   min-width: 0;
-  font-size: var(--body);
-  font-weight: var(--bold);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wcard-label {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--kc, var(--t2, #5f5f67)) 72%, #000);
+}
+.wcard-title {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,69 +147,56 @@
 
 .wcard-state {
   flex-shrink: 0;
-  font-size: var(--small);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--wcard-grey);
   font-variant-numeric: tabular-nums;
 }
 .wcard-failed .wcard-state {
-  color: var(--wcard-failed);
+  color: var(--tone-failed);
+}
+.wcard-passed .wcard-state {
+  color: var(--tone-passed);
+}
+.wcard-asks .wcard-state {
+  color: var(--tone-asks);
 }
 .wcard-working .wcard-state {
-  color: var(--wcard-working);
+  color: var(--tone-working);
 }
-/* Green, orange and pink are too light for small text on white: the word
-   stays grey; the card's icon tile carries the colour. */
+.wcard-waiting .wcard-state {
+  color: var(--tone-waiting);
+}
 
-/* A card's kind: a 20px tile in its colour, lit from the top, its icon in
-   white. On a finished grey line it is the plain grey icon again, except
-   for what runs now above the message box. */
+/* A kind's tile: a 24px circle in its colour, its icon in white (your
+   turn's yellow takes an ink icon). On a finished grey line it is the plain
+   grey icon again, except for what runs now above the message box. */
 .wcard-icon:has(> .kind) {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 .kind {
-  --k: var(--t2);
+  --k: var(--kc, var(--t2, #5f5f67));
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 72%, #fff), var(--k) 62%, color-mix(in srgb, var(--k) 86%, #000));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 1.5px rgba(12, 12, 14, 0.2);
-  color: var(--white);
+  background: var(--k);
+  color: #fff;
 }
 .wcard-icon .kind svg {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2.6;
-}
-.kind-ask {
-  --k: var(--k-ask);
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
 }
 .kind-turn {
-  --k: var(--k-turn);
-  color: var(--on-k-turn);
-}
-.kind-waiting {
-  --k: var(--k-waiting);
-}
-.kind-draft {
-  --k: var(--k-draft);
-}
-.kind-permission {
-  --k: var(--k-permission);
-}
-.kind-plan {
-  --k: var(--k-plan);
-}
-.kind-runs {
-  --k: var(--k-runs);
-}
-.kind-made {
-  --k: var(--k-made);
+  color: #0c0c0e;
 }
 .kind.st {
   --k: var(--st);
@@ -189,18 +232,16 @@
 .live-dock .wcard-line .kind {
   width: 18px;
   height: 18px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 72%, #fff), var(--k) 62%, color-mix(in srgb, var(--k) 86%, #000));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 1.5px rgba(12, 12, 14, 0.2);
-  color: var(--white);
+  background: var(--k);
+  color: #fff;
 }
 .live-dock .wcard-line .kind.st {
   color: var(--on-st);
 }
 .live-dock .wcard-line .kind svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.6;
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.4;
 }
 
 /* A share as a ring that fills, within 100ms of a change: the todo list in
@@ -208,7 +249,7 @@
    context in ink (orange from 80%). */
 .ring {
   --ring: var(--working);
-  --ring-track: var(--fill-2);
+  --ring-track: var(--fill, #f0f0f3);
 }
 .ring circle {
   fill: none;
@@ -219,7 +260,7 @@
 }
 .ring-fill {
   stroke: var(--ring);
-  transition: stroke-dasharray var(--move) ease-out;
+  transition: stroke-dasharray var(--move, 100ms) ease-out;
 }
 .ring-tick {
   fill: none;
@@ -237,8 +278,8 @@
 }
 .wcard-icon:has(> .ring-result),
 .wcard-icon .ring-result {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 .ring-ctx {
   --ring: var(--ink);
@@ -254,10 +295,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .snap {
-    animation: snap var(--move) steps(2, start);
+    animation: snap var(--move, 100ms) steps(2, start);
   }
   .tick-num.hop {
-    animation: hop var(--move) step-end;
+    animation: hop var(--move, 100ms) step-end;
   }
 }
 @keyframes snap {
@@ -284,28 +325,28 @@
   width: 16px;
   height: 16px;
   stroke-width: 2;
-  color: var(--wcard-grey);
-  transition: transform var(--quick) ease;
+  color: var(--wcard-quiet);
+  transition: transform 60ms ease;
 }
 .wcard-fold.open {
   transform: rotate(90deg);
 }
 
 .wcard-body {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--wcard-line);
-  animation: wcard-in var(--quick) ease-out both;
+  padding: 0 16px 16px;
+  animation: wcard-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* A card with a tile: its body lines up under the label. */
+.wcard.named > .wcard-body {
+  padding-left: 50px;
 }
 
 .wcard-buttons {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
-  padding: 0 12px 12px;
-}
-.wcard-head.still + .wcard-buttons {
-  padding-top: 2px;
+  gap: 8px;
+  padding: 0 16px 16px;
 }
 /* Buttons only: the row alone, close under what it answers, on its left
    edge. */
@@ -313,7 +354,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: -4px;
 }
 
@@ -321,7 +362,7 @@
   margin-right: auto;
 }
 
-/* A finished card: one grey line in place. */
+/* A finished card: one grey line in place, a check before it. */
 .wcard-line {
   align-self: flex-start;
   display: inline-flex;
@@ -331,24 +372,24 @@
   padding: 2px 6px;
   margin: 0 -6px;
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: 10px;
   background: transparent;
   color: var(--wcard-grey);
   font: inherit;
-  font-size: var(--small);
+  font-size: 12px;
   line-height: 18px;
   text-align: left;
   cursor: pointer;
 }
 .wcard-line:hover {
   color: var(--wcard-ink);
-  background: var(--hover);
+  background: var(--hover, rgba(12, 12, 14, 0.04));
 }
 .wcard-line:active {
-  background: var(--press);
+  background: var(--press, rgba(12, 12, 14, 0.08));
 }
 .wcard-line:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent, #3e7bfa);
   outline-offset: 0;
 }
 .wcard-line .wcard-icon {
@@ -361,7 +402,7 @@
   white-space: nowrap;
 }
 .wcard-line:disabled {
-  color: var(--t3);
+  color: var(--wcard-quiet);
   background: transparent;
   cursor: default;
 }
@@ -380,6 +421,246 @@
 .wcard-lines .wcard-line-t {
   white-space: normal;
 }
+.wcard-line .wcard-state {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Choices on a card: outlined chips, 22 high; a picked one is ink with
+   white words; the recommended one, not picked, has its words in the
+   accent, a hint that Enter and You decide take it. */
+.wcard .q-chip,
+.drill .q-chip {
+  min-height: 22px;
+  height: 22px;
+  padding: 0 10px;
+  gap: 4px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t3, #9b9ba3) 55%, transparent);
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  line-height: 16px;
+}
+.wcard .q-chip:hover:not(:disabled),
+.drill .q-chip:hover:not(:disabled) {
+  background: var(--fill, #f0f0f3);
+}
+.wcard .q-chip.on,
+.drill .q-chip.on,
+.wcard .q-chip.on:hover:not(:disabled),
+.drill .q-chip.on:hover:not(:disabled) {
+  background: var(--ink, #0c0c0e);
+  box-shadow: none;
+  color: var(--card, #fff);
+}
+.wcard .q-chip.rec:not(.on),
+.drill .q-chip.rec:not(.on) {
+  color: var(--accent, #3e7bfa);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #3e7bfa) 45%, transparent);
+}
+.wcard .q-chip.check,
+.drill .q-chip.check {
+  padding-left: 4px;
+}
+.wcard .q-box,
+.drill .q-box {
+  width: 14px;
+  height: 14px;
+  background: transparent;
+}
+.wcard .q-chip.on .q-box,
+.drill .q-chip.on .q-box {
+  border-color: var(--card, #fff);
+  background: var(--card, #fff);
+  color: var(--ink, #0c0c0e);
+}
+.wcard .q-row,
+.drill .q-row {
+  border-top: 0;
+  padding: 6px 0;
+}
+.wcard .q-row:first-child,
+.drill .q-row:first-child {
+  padding-top: 0;
+}
+.wcard .q-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.wcard .q-q {
+  padding: 2px 0 0;
+}
+.wcard .q-n {
+  line-height: 22px;
+}
+
+/* ---- the coach form (Made cards): a label, a serif number with its
+   status word, a serif headline, a paragraph of three lines at most ---- */
+.made-card.named > .wcard-body {
+  padding-left: 16px;
+}
+.coach {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+.coach-num {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.coach-n {
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 28px;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.coach-word {
+  font-size: 13px;
+  color: var(--t2, #5f5f67);
+}
+.coach-status {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t2, #5f5f67);
+}
+.coach-status.good {
+  color: #4d7c0f;
+}
+.coach-head {
+  font-family: ui-serif, 'New York', Georgia, serif;
+  font-size: 22px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.coach-say {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+}
+.coach-say.cut {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.coach-more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #3e7bfa);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .coach-status.good {
+    color: #9ece6a;
+  }
+}
+
+/* ---- swipe (Card.tsx's Swipe): the card slides under the pointer while
+   a colour and an icon grow behind it ---- */
+.swipe {
+  position: relative;
+  border-radius: 16px;
+  outline: none;
+  touch-action: pan-y;
+}
+.swipe:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent, #3e7bfa);
+}
+.wcard-swipe {
+  align-self: stretch;
+  width: 100%;
+}
+.swipe-top {
+  position: relative;
+  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+.swipe-top.moving {
+  transition: none;
+  user-select: none;
+}
+.swipe-under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: inherit;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.swipe-under.to-right {
+  justify-content: flex-start;
+}
+.swipe-under.to-left {
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+}
+.swipe-icon {
+  display: inline-flex;
+}
+.swipe-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- the undo bar: one dark line above the message box for 4 s ---- */
+.undo-bar {
+  position: fixed;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(560px, calc(100vw - 48px));
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px 0 16px;
+  border-radius: 999px;
+  background: var(--undo, #16171b);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  color: #f2f2f5;
+  font-size: 13px;
+  animation: wcard-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.undo-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-on-undo, #8fb0ff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.undo-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.undo-btn:active {
+  transform: scale(0.94);
+}
 
 @keyframes wcard-in {
   from {
@@ -390,10 +671,47 @@
   }
 }
 
+@media (prefers-color-scheme: dark) {
+  .wcard,
+  .wcard-line,
+  .wcard-only {
+    --tone-failed: #dc2626;
+    --tone-passed: #9ece6a;
+    --tone-asks: #ff9e64;
+    --tone-working: #5b8cff;
+    --tone-waiting: #ff79c6;
+  }
+  .wcard {
+    box-shadow: 0 0 0 0.5px var(--glass-line, rgba(255, 255, 255, 0.1)), 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .wcard[class*='wcard-k-'] {
+    background:
+      linear-gradient(135deg, color-mix(in srgb, var(--kc) 14%, transparent), transparent 50%),
+      var(--card, #fff);
+  }
+  .wcard-label {
+    color: var(--kc, var(--t2, #a4a4ae));
+  }
+  .wcard-line:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .undo-btn {
+    color: var(--accent, #3e7bfa);
+  }
+  .undo-btn:hover {
+    background: rgba(0, 0, 0, 0.08);
+  }
+  .undo-bar {
+    color: #0c0c0e;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wcard-body,
   .wcard-fold,
-  .ring-fill {
+  .ring-fill,
+  .swipe-top,
+  .undo-bar {
     animation: none;
     transition: none;
   }
