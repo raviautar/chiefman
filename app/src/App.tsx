@@ -16,6 +16,7 @@ import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 import { openSettings, Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
+import { Insights, InsightsButton } from './Insights';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -1271,6 +1272,7 @@ export function App() {
             {planInfo.workspace.name}
           </div>
         )}
+        <InsightsButton />
       </nav>
 
       <main className="main">
@@ -1322,6 +1324,7 @@ export function App() {
             )}
           </div>
         </header>
+        <Insights at={newConv ? 'new' : box?.name ?? ''} />
 
         {toast && (
           <div className="toast" key={toast.id} role="status">
