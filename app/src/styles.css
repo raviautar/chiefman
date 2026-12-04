@@ -340,7 +340,7 @@ svg {
   border-radius: var(--r-full);
   background: var(--thumb);
 }
-.row-swipe {
+.swipe.row-swipe {
   flex-shrink: 0;
   border-radius: var(--r-control);
   -webkit-app-region: no-drag;
@@ -3058,9 +3058,15 @@ button:disabled {
   }
 }
 @media (max-width: 899px) {
+  /* The window's lights are wider than the rail: its edge line starts below
+     them. */
   .nav {
     width: 64px;
     padding: 0 8px 10px;
+    box-shadow: none;
+    background:
+      linear-gradient(var(--glass-line), var(--glass-line)) right bottom / 0.5px calc(100% - 48px) no-repeat,
+      var(--panel);
   }
   .nav-top {
     height: 84px;

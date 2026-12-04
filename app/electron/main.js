@@ -493,8 +493,10 @@ app.whenReady().then(() => {
     cb(!!win && wc === win.webContents && (perm === 'display-capture' || perm === 'clipboard-sanitized-write')),
   );
   protocol.handle('cm-att', serveAttachment);
-  // Light or dark follows the Mac; the page swaps its colours with it.
-  nativeTheme.themeSource = 'system';
+  // Light or dark follows the Mac; the page swaps its colours with it. A
+  // test copy may pin one (CHIEFMAN_THEME=light or dark).
+  const pin = process.env.CHIEFMAN_THEME;
+  nativeTheme.themeSource = pin === 'light' || pin === 'dark' ? pin : 'system';
   log('start', { session: cfg.session, stateDir: cfg.stateDir, dev: !!cfg.devUrl, version: app.getVersion() });
   // The hook is shared by every copy of the app: its "rules sent" folder is
   // the user's own, whatever state folder this copy runs with.

@@ -142,8 +142,10 @@ function lineOf(b: Box, need: string | null) {
   if (b.status === 'resuming') return 'Coming back…';
   if (b.status === 'failed') return "Didn't start";
   if (b.ended || b.status === 'ended') return 'Ended';
-  // Compacting and a limit say their state in the word; the line says why.
-  const stops = b.tab === 'compacting' ? null : b.tab === 'limit' ? b.wait || null : stateLine(b);
+  // Compacting, a limit and waiting say their state in the word; the line
+  // says why.
+  const why = b.tab === 'compacting' ? null : b.tab === 'limit' ? b.wait || null : stateLine(b);
+  const stops = why && b.tab === 'waiting' ? why.replace(/^Waiting( · |: | on )/, (_m, sep: string) => (sep === ' on ' ? 'On ' : '')) : why;
   if (b.menu?.perm) return `Asks to ${b.menu.perm.say.charAt(0).toLowerCase()}${b.menu.perm.say.slice(1)}`;
   if (b.menu && b.menu.plan !== undefined) return 'Asks to approve its plan';
   if (b.menu) return plainText(b.menu.question.split('\n')[0]) || 'Asks you';

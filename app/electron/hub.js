@@ -128,9 +128,12 @@ class Hub {
     this.drill = null;
     this.term = null;
     this.working = new Map();
-    // When each pane was last seen at rest (its prompt back, or a stop the
-    // app sent): a window's "working" flag older than that has lagged.
+    // Panes stopped since their last turn began (a stop the app sent, or
+    // Claude's "Interrupted" line on screen): their window's "working" flag
+    // has lagged.
     this.restAt = new Map();
+    // Since when a pane's flag says working with no spinner on its screen.
+    this.quietAt = new Map();
     // A turn that ended while he looked at another box: done until he opens it.
     this.doneAt = new Map();
     // Each pane's tab: its window's @claude_state and @compacting options,
@@ -472,8 +475,8 @@ class Hub {
     // the box said it waits); a limit or a question for him still shows.
     // A command of its own that still runs keeps a done tab working.
     let own = TAB_STATES[t.state];
-    // Claude's flag can stay "working" for half a minute after a stop: the
-    // screen at rest since the last turn began wins.
+    // Claude's flag can stay "working" for half a minute after a stop: a
+    // stop since the last turn began, with the screen at rest, wins.
     if (own === 'working' && !this.working.has(b.paneId) && this.restAt.has(b.paneId)) own = null;
     // Done lasts until he opens the box in the app.
     if (own === 'done' && !this.doneAt.has(b.paneId)) own = null;
@@ -1091,7 +1094,7 @@ class Hub {
     this.boxes = boxes;
     this.panes = new Set(boxes.map((b) => b.paneId));
     for (const p of [...this.working.keys()]) if (!this.panes.has(p)) this.working.delete(p);
-    for (const m of [this.restAt, this.doneAt]) for (const p of [...m.keys()]) if (!this.panes.has(p)) m.delete(p);
+    for (const m of [this.restAt, this.quietAt, this.doneAt]) for (const p of [...m.keys()]) if (!this.panes.has(p)) m.delete(p);
     for (const p of [...this.screens.keys()]) if (!this.panes.has(p)) this.screens.delete(p);
     this.syncUsage();
     this.recordState();
@@ -1209,11 +1212,22 @@ class Hub {
           changed = true;
         } else if (!w && this.working.has(b.paneId)) {
           this.working.delete(b.paneId);
-          this.restAt.set(b.paneId, Date.now());
           this.markDone(b.paneId);
           changed = true;
-        } else if (!w && !this.restAt.has(b.paneId)) this.restAt.set(b.paneId, Date.now());
+        }
         let menu = parseMenu(text);
+        // Stopped in the pane itself, while its window's flag still says
+        // working: Claude's "Interrupted" line, or no spinner for 3 s under
+        // that flag (a turn shows its spinner throughout).
+        const flag = (tabs.get(b.paneId) || {}).state;
+        if (w || menu || flag !== 'working') this.quietAt.delete(b.paneId);
+        else if (!this.quietAt.has(b.paneId)) this.quietAt.set(b.paneId, Date.now());
+        const quiet =
+          !w && !menu && (tail.slice(-14).some((l) => /\bInterrupted\b/.test(l)) || Date.now() - (this.quietAt.get(b.paneId) || Date.now()) > 3000);
+        if (quiet && !this.restAt.has(b.paneId)) {
+          this.restAt.set(b.paneId, Date.now());
+          changed = true;
+        }
         // The Remote Control dialog the icon's click opens is answered by the app.
         if (menu && this.remoteBusy.has(b.claude.pid) && menu.options.some((o) => /^Disconnect this session\b/.test(o.label))) menu = null;
         // So is the review step after his last answer to a question menu.

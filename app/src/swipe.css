@@ -45,12 +45,21 @@
   color: var(--swipe);
   background: color-mix(in srgb, var(--swipe) calc(14% + var(--p) * 20%), transparent);
 }
+/* It fills only the room the row leaves, so the row's own words never sit
+   on top of it. */
 .swipe-back.to-right {
+  right: auto;
+  width: var(--w);
   justify-content: flex-start;
 }
 .swipe-back.to-left {
-  justify-content: flex-end;
+  left: auto;
+  width: var(--w);
   flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+.swipe-back {
+  overflow: hidden;
 }
 .swipe-back.past {
   background: var(--swipe);

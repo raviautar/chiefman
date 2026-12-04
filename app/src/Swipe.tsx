@@ -173,7 +173,9 @@ export function Swipe({ right, left, drag = true, className, style, children }: 
       }
       if (Math.abs(dx) < SLOP || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       s.on = true;
-      root.current?.setPointerCapture(e.pointerId);
+      try {
+        root.current?.setPointerCapture(e.pointerId);
+      } catch {}
       window.getSelection()?.removeAllRanges();
       samples.current = [];
       setPhase('follow');
@@ -226,7 +228,7 @@ export function Swipe({ right, left, drag = true, className, style, children }: 
       {side && (
         <div
           className={'swipe-back' + (x > 0 ? ' to-right' : ' to-left') + (p >= 1 ? ' past' : '')}
-          style={{ '--swipe': side.color || 'var(--t3, #9b9ba3)', '--p': p } as CSSProperties}
+          style={{ '--swipe': side.color || 'var(--t3, #9b9ba3)', '--p': p, '--w': `${Math.abs(x)}px` } as CSSProperties}
           aria-hidden="true"
         >
           <span className="swipe-ic">
