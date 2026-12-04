@@ -1,5 +1,5 @@
 import { useContext, useRef, useState, type KeyboardEvent } from 'react';
-import { Card, handBack, holdUndo, putAway, useAlive, usePutAway, type CardButton } from './Card';
+import { Card, handBack, offerUndo, putAway, useAlive, usePutAway, type CardButton } from './Card';
 import { Check, KindIcon } from './icons';
 import { BoxLinks, Markdown } from './Markdown';
 import { plainText } from './plain';
@@ -279,19 +279,19 @@ export function QuestionCard({
   const decide = () => {
     if (!onDecide || sending || handing || !awake()) return;
     setHanding(true);
-    holdUndo(
-      `Handed back to ${here || 'the box'}`,
-      () => {
+    offerUndo({
+      text: `Handed back to ${here || 'the box'}`,
+      run: () => {
         onDecide();
         if (alive.current) setHanding(false);
       },
-      () => alive.current && setHanding(false),
-    );
+      undo: () => alive.current && setHanding(false),
+    });
   };
   // A swipe left: one grey line until he opens it again; Undo brings it back.
   const putItAway = () => {
     away.set(true);
-    holdUndo('Put away', () => {}, () => away.set(false));
+    offerUndo({ text: 'Put away', run: () => {}, undo: () => away.set(false) });
   };
 
   // Keys on the card itself: 1 to 9 pick on the current question, Enter on

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { api, Widget } from './api';
-import { Card, handBack, holdUndo, putAway, useAlive, type CardButton, type SwipeSide } from './Card';
+import { Card, handBack, offerUndo, putAway, useAlive, type CardButton, type SwipeSide } from './Card';
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
 import { Check, KindIcon, Ring, Spinner } from './icons';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
@@ -101,7 +101,7 @@ const away = (keys: unknown) => (keys ? 'Esc puts it away' : undefined);
 const swipeAway = (c: Common): SwipeSide =>
   putAway(() => {
     c.onDismiss();
-    holdUndo('Put away', () => {}, c.onRestore);
+    offerUndo({ text: 'Put away', run: () => {}, undo: c.onRestore });
   });
 
 // What each card's quiet hand-back sends: the box takes its own call.
@@ -156,11 +156,11 @@ function Actions({ buttons, hint, live, chose, keys, onDismiss, onSend }: Common
   const decide = () => {
     if (busy || handing) return;
     setHanding(true);
-    holdUndo(
-      `Handed back to ${where}`,
-      () => void go(YOU_DECIDE, 'You decide').finally(() => alive.current && setHanding(false)),
-      () => alive.current && setHanding(false),
-    );
+    offerUndo({
+      text: `Handed back to ${where}`,
+      run: () => void go(YOU_DECIDE, 'You decide').finally(() => alive.current && setHanding(false)),
+      undo: () => alive.current && setHanding(false),
+    });
   };
   list.push({ label: 'You decide', quiet: true, disabled: busy, title: 'Let it pick and go on', onClick: decide });
   return <Card hint={hint} buttons={list} />;
@@ -312,11 +312,11 @@ function Turn({ id, steps, did, onSend, ...c }: Common & { id: string; steps: { 
   function handOver() {
     if (doing || handing) return;
     setHanding(true);
-    holdUndo(
-      `Handed back to ${where}`,
-      () => void forMe().finally(() => alive.current && setHanding(false)),
-      () => alive.current && setHanding(false),
-    );
+    offerUndo({
+      text: `Handed back to ${where}`,
+      run: () => void forMe().finally(() => alive.current && setHanding(false)),
+      undo: () => alive.current && setHanding(false),
+    });
   }
   const n = steps.length;
   const count = steps.filter((_s, i) => ticked(i)).length;

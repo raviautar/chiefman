@@ -1,6 +1,6 @@
 import { isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKey, type MouseEvent as ReactMouse, type PointerEvent as ReactPointer, type ReactNode, type WheelEvent as ReactWheel } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Check, Icon, KindIcon, type Kind } from './icons';
+import { Icon, KindIcon, type Kind } from './icons';
 import { plainText } from './plain';
 import './card.css';
 
@@ -36,24 +36,17 @@ const LABEL: Record<Kind, string> = {
 
 const kindOf = (icon: ReactNode): Kind | undefined => (isValidElement(icon) && icon.type === KindIcon ? (icon.props as { kind: Kind }).kind : undefined);
 
-// ---- swipe and undo, until the app's own Swipe and UndoBar take over ----
+// ---- swipe and undo: local stand-ins with the call shape of Swipe.tsx and
+// UndoBar.tsx, until those reach this branch ----
 
-// One side of a swipe: what it does, the colour and the icon that grow
-// behind the card, and the words on the undo bar.
-export interface SwipeSide {
-  label: string;
-  icon: ReactNode;
-  // go: green, away: grey, end: red, or any colour.
-  tone: 'go' | 'away' | 'end' | string;
-  run: () => void;
-}
-
-const TONE: Record<string, string> = { go: 'var(--done, #9ece6a)', away: 'var(--t3, #9b9ba3)', end: 'var(--limit, #dc2626)' };
+// One side of a swipe: its words, its icon's name, the colour that grows
+// behind the card, and what it does once it goes.
+export type SwipeSide = { label: string; icon: string; color?: string; run: () => void };
 
 // A row or a card that swipes: two fingers on the trackpad, a mouse drag,
 // or the left and right keys while it has the focus. It follows the pointer
 // one to one; past 30% of its width, or a quick flick, it goes.
-export function Swipe({ left, right, className, children }: { left?: SwipeSide; right?: SwipeSide; className?: string; children: ReactNode }) {
+export function Swipe({ left, right, className, children }: { left?: SwipeSide | null; right?: SwipeSide | null; drag?: boolean; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [x, setX] = useState(0);
   const [moving, setMoving] = useState(false);
@@ -170,9 +163,9 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide; 
       onKeyDown={onKeyDown}
     >
       {s && x !== 0 && (
-        <div className={'swipe-under ' + (x > 0 ? 'to-right' : 'to-left')} style={{ background: TONE[s.tone] || s.tone, opacity: 0.35 + 0.65 * reach }} aria-hidden="true">
+        <div className={'swipe-under ' + (x > 0 ? 'to-right' : 'to-left')} style={{ background: s.color || 'var(--t3, #9b9ba3)', opacity: 0.35 + 0.65 * reach }} aria-hidden="true">
           <span className="swipe-icon" style={{ transform: `scale(${0.6 + 0.4 * reach})` }}>
-            {s.icon}
+            <Icon name={s.icon} />
           </span>
           <span className="swipe-word">{s.label}</span>
         </div>
@@ -198,7 +191,7 @@ const heard = new Set<() => void>();
 const tell = () => heard.forEach((f) => f());
 const UNDO_MS = 4000;
 
-export function holdUndo(text: string, run: () => void, undo?: () => void) {
+export function offerUndo({ text, run, undo }: { text: string; run: () => void; undo?: () => void }) {
   const was = held;
   if (was) {
     window.clearTimeout(was.timer);
@@ -440,8 +433,8 @@ export function Card({
 
 // The two ways a card swipes. Right hands the ask back (its words: what the
 // hand-back is called); left puts the card away. Both wait for the undo bar.
-export const handBack = (label: string, run: () => void): SwipeSide => ({ label, icon: <Check />, tone: 'go', run });
-export const putAway = (run: () => void, label = 'Put away'): SwipeSide => ({ label, icon: <Icon name="down" />, tone: 'away', run });
+export const handBack = (label: string, run: () => void): SwipeSide => ({ label, icon: 'tick', color: 'var(--done, #9ece6a)', run });
+export const putAway = (run: () => void, label = 'Put away'): SwipeSide => ({ label, icon: 'down', color: 'var(--t3, #9b9ba3)', run });
 
 // Cards he put away, while the app runs, by their own key.
 const away = new Set<string>();

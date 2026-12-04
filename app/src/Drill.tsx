@@ -3,7 +3,7 @@ import { Drill, DrillItem } from './api';
 import { BoxIcon, Check, Icon } from './icons';
 import { arrange } from './Chat';
 import { answerText, choiceOf, currentRow, DECIDE_TAIL, keyPick, QRow, QuestionRow, recommendedPick, WAKE, type Kind } from './Answers';
-import { handBack, holdUndo, putAway, Swipe } from './Card';
+import { handBack, offerUndo, putAway, Swipe } from './Card';
 import { shortUrl } from './Markdown';
 
 // His answer to one item so far: his picks, his words, or You decide.
@@ -148,26 +148,26 @@ export function DrillPanel({
   function decideAll() {
     if (!open.length || sending || handing) return;
     setHanding(true);
-    holdUndo(
-      'Handed back to the chief',
-      () => {
+    offerUndo({
+      text: 'Handed back to the chief',
+      run: () => {
         const n = now.current;
         void n.send(n.open.map((x) => ({ n: x.r.n, text: said(x.r, x.p) || 'you decide', key: x.r.key }))).finally(() => setHanding(false));
       },
-      () => setHanding(false),
-    );
+      undo: () => setHanding(false),
+    });
   }
 
   // A swipe right: this item is the chief's call; it joins the tray.
   function decideOne(key: string, n: number) {
     const was = picks[key];
     setPick(key, { picks: [], words: '', decide: true });
-    holdUndo(`${n} · You decide`, () => {}, () => setPick(key, was ?? null));
+    offerUndo({ text: `${n} · You decide`, run: () => {}, undo: () => setPick(key, was ?? null) });
   }
   // A swipe left: skipped here; the chief still has it.
   function skipOne(key: string, n: number) {
     setSkip(key, true);
-    holdUndo(`${n} · Skipped`, () => {}, () => setSkip(key, false));
+    offerUndo({ text: `${n} · Skipped`, run: () => {}, undo: () => setSkip(key, false) });
   }
 
   // Keys inside the panel: 1 to 9 pick on the current item, Enter on a
