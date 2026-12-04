@@ -685,6 +685,23 @@ svg {
   right: 0;
   transform: none;
 }
+/* The feedback toolbar, its pins and its comment list take clicks where they
+   lie over the bars that drag the window; its layer over the whole window
+   stays out of this. */
+[data-reviewlution] button,
+[data-reviewlution] aside,
+[data-reviewlution] [role='dialog'],
+[data-reviewlution] > div:has(> [aria-label='Drag to move']) {
+  -webkit-app-region: no-drag;
+}
+/* While its comment list is open, the toolbar keeps clear of the list's
+   head and sits at the list's empty foot. */
+[data-reviewlution]:has(> aside) > div:has(> [aria-label='Drag to move']) {
+  top: auto !important;
+  left: auto !important;
+  right: 18px !important;
+  bottom: 18px !important;
+}
 
 /* Remote Control: a phone, quiet while on, crossed out while off; it
    flickers while his click is being done. */

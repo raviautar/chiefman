@@ -328,6 +328,11 @@ function wireIpc() {
   });
 }
 
+// The smallest window: the drill-down still fits beside the chat (the page
+// docks it from 1180px), the message box stays whole and in view.
+const MIN_W = 1180;
+const MIN_H = 600;
+
 // The window opens where he left it, at its size, while that place is still
 // on a screen.
 const PLACE_FILE = path.join(cfg.stateDir, 'window.json');
@@ -335,7 +340,7 @@ function lastPlace() {
   try {
     const p = JSON.parse(fs.readFileSync(PLACE_FILE, 'utf8'));
     const ok = ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(p[k]));
-    if (!ok || p.width < 960 || p.height < 600) return null;
+    if (!ok || p.width < MIN_W || p.height < MIN_H) return null;
     const seen = screen.getAllDisplays().some((d) => {
       const a = d.workArea;
       return p.x < a.x + a.width - 80 && p.x + p.width > a.x + 80 && p.y >= a.y - 40 && p.y < a.y + a.height - 80;
@@ -359,8 +364,8 @@ function createWindow() {
     width: place ? place.width : 1280,
     height: place ? place.height : 800,
     ...(place ? { x: place.x, y: place.y } : {}),
-    minWidth: 960,
-    minHeight: 600,
+    minWidth: MIN_W,
+    minHeight: MIN_H,
     title: 'chiefman',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 22, y: 22 },

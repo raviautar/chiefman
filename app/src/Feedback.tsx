@@ -28,34 +28,32 @@ export function useFeedbackSwitch() {
   return [on, toggle] as const;
 }
 
-// The toolbar's own spot, 18 px from the bottom right corner, covers Send in
-// a narrow window. There it sits just above the message box, at the right,
-// and is placed again when the window changes size. A spot he drags it to is
-// kept, unless it would cover the message box. True when the spot changed.
+// The toolbar sits in the chat's top bar, just left of its two icons: there
+// it covers no message box, card or drill-down at any window size. A spot he
+// drags it to is kept, unless it covers the message box or the drill-down.
+// Placed again when the chat's column changes size. True when the spot
+// changed.
 const POS = 'reviewlution-bubble-pos';
 const AUTO = 'chiefman.bubble-auto';
 function placeButton() {
   try {
-    const c = document.querySelector('.composer')?.getBoundingClientRect();
-    if (!c) return false;
+    const main = document.querySelector('.main')?.getBoundingClientRect();
+    if (!main) return false;
     const el = document.querySelector('[data-reviewlution] [aria-label="Drag to move"]')?.parentElement?.getBoundingClientRect();
-    const w = el?.width || 200;
+    const w = el?.width || 180;
     const h = el?.height || 42;
-    const covers = (x: number, y: number) => x < c.right && x + w > c.left && y < c.bottom && y + h > c.top;
+    const keep = ['.composer', '.drill'].map((s) => document.querySelector(s)?.getBoundingClientRect()).filter((r): r is DOMRect => !!r);
+    const covers = (x: number, y: number) => keep.some((c) => x < c.right && x + w > c.left && y < c.bottom && y + h > c.top);
     const was = localStorage.getItem(POS);
     if (was && was !== localStorage.getItem(AUTO)) {
       const p = JSON.parse(was);
       if (!covers(Math.min(Math.max(p.x, 8), innerWidth - w - 8), Math.min(Math.max(p.y, 8), innerHeight - h - 8))) return false;
     }
-    const spot = covers(innerWidth - 18 - w, innerHeight - 18 - h) ? JSON.stringify({ x: Math.round(innerWidth - w - 18), y: Math.round(c.top - h - 12) }) : null;
+    // 52 is the top bar's height; 94 keeps its two icons and their margin clear.
+    const spot = JSON.stringify({ x: Math.round(main.right - 94 - w), y: Math.round(main.top + (52 - h) / 2) });
     if (spot === was) return false;
-    if (spot) {
-      localStorage.setItem(POS, spot);
-      localStorage.setItem(AUTO, spot);
-    } else {
-      localStorage.removeItem(POS);
-      localStorage.removeItem(AUTO);
-    }
+    localStorage.setItem(POS, spot);
+    localStorage.setItem(AUTO, spot);
     return true;
   } catch {
     return false;
@@ -78,10 +76,15 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       clearTimeout(t);
       t = setTimeout(() => !feedbackBusy() && placeButton() && setGen((n) => n + 1), 150);
     };
+    // The drill-down opening beside the chat narrows it without a resize.
+    const sized = new ResizeObserver(resized);
+    const main = document.querySelector('.main');
+    if (main) sized.observe(main);
     window.addEventListener('resize', resized);
     return () => {
       live = false;
       clearTimeout(t);
+      sized.disconnect();
       window.removeEventListener('resize', resized);
     };
   }, []);
