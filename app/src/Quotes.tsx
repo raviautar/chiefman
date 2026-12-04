@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { api } from './api';
 import type { Bundle, Entry } from './Answers';
 import { Check, Icon } from './icons';
 
@@ -172,8 +173,10 @@ function Field({
 
 // Lives inside the scrolling chat. A selection in a box's reply gets a small
 // Reply button at its end; Reply opens a bubble there for his words. A reply
-// under the pointer gets a reply button just outside its right edge, for the
-// whole reply; the keyboard reaches it with Tab, and Up and Down move it.
+// under the pointer gets a reply button and a copy button just outside its
+// right edge, for the whole reply; the keyboard reaches them with Tab, and Up
+// and Down move them. Copy takes the reply's Markdown, which its bubble
+// carries in data-quote.
 export function Quoter({
   scroller,
   on,
@@ -193,8 +196,11 @@ export function Quoter({
   const [reply, setReply] = useState('');
   // The reply the whole-reply button is on.
   const [over, setOver] = useState<HTMLElement | null>(null);
+  // The reply just copied, while its tick shows.
+  const [copied, setCopied] = useState<HTMLElement | null>(null);
+  const tick = useRef(0);
   const btn = useRef<HTMLButtonElement>(null);
-  const whole = useRef<HTMLButtonElement>(null);
+  const whole = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const now = useRef({ open, reply, onKeep, onLeave, onDone, over });
   now.current = { open, reply, onKeep, onLeave, onDone, over };
@@ -248,7 +254,7 @@ export function Quoter({
       setOver(null);
       return;
     }
-    const keyboard = () => document.activeElement === whole.current;
+    const keyboard = () => !!whole.current?.contains(document.activeElement);
     const move = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (!t || whole.current?.contains(t)) return;
@@ -260,7 +266,8 @@ export function Quoter({
       const h = now.current.over;
       if (!h || keyboard()) return;
       const r = h.getBoundingClientRect();
-      if (e.clientX >= r.right - 2 && e.clientX <= r.right + 44 && e.clientY >= r.top - 6 && e.clientY <= r.top + 40) return;
+      const end = whole.current ? whole.current.getBoundingClientRect().right + 4 : r.right + 44;
+      if (e.clientX >= r.right - 2 && e.clientX <= end && e.clientY >= r.top - 6 && e.clientY <= r.top + 40) return;
       setOver(null);
     };
     const leave = () => {
@@ -286,10 +293,25 @@ export function Quoter({
     el.style.top = r.top - o.top + root.scrollTop + 'px';
   });
 
-  function quoteWhole() {
+  const target = () => {
     const root = scroller.current;
     const o = now.current.over;
-    const host = o?.isConnected ? o : root ? repliesIn(root).pop() : undefined;
+    return o?.isConnected ? o : root ? repliesIn(root).pop() : undefined;
+  };
+
+  function copyWhole() {
+    const host = target();
+    const md = host?.dataset.quote;
+    if (!host || !md) return;
+    api().copy(md);
+    setCopied(host);
+    clearTimeout(tick.current);
+    tick.current = window.setTimeout(() => setCopied(null), 800);
+  }
+  useEffect(() => () => clearTimeout(tick.current), []);
+
+  function quoteWhole() {
+    const host = target();
     const p = host && wholePick(host);
     if (!p) return;
     setOver(null);
@@ -356,17 +378,17 @@ export function Quoter({
         </button>
       )}
       {on && !open && !pick && (
-        <button
+        <div
           ref={whole}
-          className={'say-reply icon-btn tip' + (over?.isConnected ? ' on' : '')}
-          aria-label="Reply to this message"
-          data-tip="Reply"
+          className={'say-tools' + (over?.isConnected ? ' on' : '')}
           onMouseDown={(e) => e.preventDefault()}
           onFocus={() => {
             const root = scroller.current;
             if (root && !now.current.over) setOver(repliesIn(root).pop() ?? null);
           }}
-          onBlur={() => setOver(null)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+          }}
           onKeyDown={(e) => {
             const root = scroller.current;
             if (!root || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -378,10 +400,14 @@ export function Quoter({
             setOver(next);
             next.scrollIntoView({ block: 'nearest' });
           }}
-          onClick={quoteWhole}
         >
-          <Icon name="reply" />
-        </button>
+          <button className="icon-btn tip" aria-label="Reply to this message" data-tip="Reply" onClick={quoteWhole}>
+            <Icon name="reply" />
+          </button>
+          <button className="icon-btn tip" aria-label="Copy this reply" data-tip="Copy" onClick={copyWhole}>
+            {copied && copied === over ? <Check snap /> : <Icon name="copy" />}
+          </button>
+        </div>
       )}
       {open && (
         <div ref={bubble} className="quote-bubble">

@@ -44,6 +44,7 @@ const MARK: Record<string, string> = {
   failed: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 9l6 6 M15 9l-6 6',
   clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7v5l3 2',
   reply: 'M9.5 14.5L4.5 9.5l5-5 M4.5 9.5H14a5.5 5.5 0 0 1 5.5 5.5v4',
+  copy: 'M10.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9 18.5v-8A1.5 1.5 0 0 1 10.5 9z M15 6V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H6',
 };
 
 export const SYMBOLS = ['doc', 'crown', 'columns', 'check', 'wrench', 'eye', 'bubble', 'window'];
@@ -58,7 +59,7 @@ function Svg({ d, className }: { d: string; className?: string }) {
 
 // One of the app's marks by name: tick, up, plus, close, down, above, right,
 // terminal, chat, ask, steps, out, jump, pen, hand, passed, failed, clock,
-// reply.
+// reply, copy.
 export function Icon({ name, className }: { name: string; className?: string }) {
   return <Svg d={MARK[name] || MARK.tick} className={className} />;
 }

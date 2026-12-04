@@ -1501,7 +1501,7 @@ export function ChatView({
           const t = under.get(m.id);
           if (!m.asks?.length && !cards && !t)
             return !text.trim() ? null : (
-              <div key={m.id} className={'say' + (isFresh ? ' rise' : '')} data-quote="">
+              <div key={m.id} className={'say' + (isFresh ? ' rise' : '')} data-quote={text}>
                 <Markdown text={text} />
               </div>
             );
@@ -1509,7 +1509,7 @@ export function ChatView({
           return (
             <div key={m.id} className={'reply-group wide' + (cards ? ' has-cards' : '') + (isFresh ? ' rise' : '')} data-item={m.id}>
               {text.trim() && (
-                <div className="say" data-quote="">
+                <div className="say" data-quote={text}>
                   <Markdown text={text} />
                 </div>
               )}
