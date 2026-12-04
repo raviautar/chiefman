@@ -128,6 +128,11 @@ class Hub {
     this.drill = null;
     this.term = null;
     this.working = new Map();
+    // When each pane was last seen at rest (its prompt back, or a stop the
+    // app sent): a window's "working" flag older than that has lagged.
+    this.restAt = new Map();
+    // A turn that ended while he looked at another box: done until he opens it.
+    this.doneAt = new Map();
     // Each pane's tab: its window's @claude_state and @compacting options,
     // and for a limit or waiting tab the words of what it waits on.
     this.tabs = new Map();
@@ -466,7 +471,12 @@ class Hub {
     // its tab went pink or green (the agent waits on a shell of its own, or
     // the box said it waits); a limit or a question for him still shows.
     // A command of its own that still runs keeps a done tab working.
-    const own = TAB_STATES[t.state];
+    let own = TAB_STATES[t.state];
+    // Claude's flag can stay "working" for half a minute after a stop: the
+    // screen at rest since the last turn began wins.
+    if (own === 'working' && !this.working.has(b.paneId) && this.restAt.has(b.paneId)) own = null;
+    // Done lasts until he opens the box in the app.
+    if (own === 'done' && !this.doneAt.has(b.paneId)) own = null;
     if (live && live.agents && (own === 'waiting' || own === 'done')) return 'working';
     if (live && live.commands && own === 'done') return 'working';
     if (own) return own;
@@ -474,7 +484,22 @@ class Hub {
     if (turn && /^compacting\b/i.test(sc.activity || '')) return 'compacting';
     if (turn || (live && live.agents)) return 'working';
     if (sc.menu) return 'asks';
-    return live ? 'waiting' : null;
+    if (live) return 'waiting';
+    return this.doneAt.has(b.paneId) ? 'done' : null;
+  }
+
+  // A turn ended where he was not looking: Done until he opens it, unless
+  // he stopped it himself.
+  markDone(paneId) {
+    const stopped = this.stoppedAt.get(paneId);
+    if (stopped && Date.now() - stopped < 5000) return;
+    if (this.watch && this.watch.paneId === paneId) return;
+    this.doneAt.set(paneId, Date.now());
+  }
+
+  // Seen: opened in the app, or swiped as seen.
+  markSeen(paneId) {
+    if (this.doneAt.delete(paneId)) this.emitBoxes();
   }
 
   // What a limit or waiting tab waits on, from the file Claude's tab hooks
@@ -1065,6 +1090,7 @@ class Hub {
     this.boxes = boxes;
     this.panes = new Set(boxes.map((b) => b.paneId));
     for (const p of [...this.working.keys()]) if (!this.panes.has(p)) this.working.delete(p);
+    for (const m of [this.restAt, this.doneAt]) for (const p of [...m.keys()]) if (!this.panes.has(p)) m.delete(p);
     for (const p of [...this.screens.keys()]) if (!this.panes.has(p)) this.screens.delete(p);
     this.syncUsage();
     this.recordState();
@@ -1140,6 +1166,11 @@ class Hub {
         return;
       }
       if (JSON.stringify([...tabs]) !== JSON.stringify([...this.tabs])) changed = true;
+      // A tab that turns done (also one already done when the app starts).
+      for (const [p, t] of tabs) {
+        const was = this.tabs.get(p);
+        if (t.state === 'done' && (!was || was.state !== 'done')) this.markDone(p);
+      }
       this.tabs = tabs;
       for (const b of this.boxes) {
         if (!b.paneId) continue;
@@ -1172,11 +1203,15 @@ class Hub {
         const w = tail.some((l) => /[(·].*esc to interrupt/.test(l));
         if (w && !this.working.has(b.paneId)) {
           this.working.set(b.paneId, Date.now());
+          this.restAt.delete(b.paneId);
+          this.doneAt.delete(b.paneId);
           changed = true;
         } else if (!w && this.working.has(b.paneId)) {
           this.working.delete(b.paneId);
+          this.restAt.set(b.paneId, Date.now());
+          this.markDone(b.paneId);
           changed = true;
-        }
+        } else if (!w && !this.restAt.has(b.paneId)) this.restAt.set(b.paneId, Date.now());
         let menu = parseMenu(text);
         // The Remote Control dialog the icon's click opens is answered by the app.
         if (menu && this.remoteBusy.has(b.claude.pid) && menu.options.some((o) => /^Disconnect this session\b/.test(o.label))) menu = null;
@@ -1275,6 +1310,7 @@ class Hub {
   }
 
   watchPane(paneId) {
+    this.markSeen(paneId);
     const w = this.watch;
     if (w && w.paneId === paneId && w.tr && w.tr.loaded) {
       this.out({ type: 'chat-reset', paneId, items: w.tr.items, now: w.tr.now });
@@ -1618,6 +1654,11 @@ class Hub {
     await this.keys(paneId, ['Escape']);
     this.touch(paneId);
     this.log('interrupt', { pane: paneId });
+    // Stopped is at rest at once; the next look at its screen says if not.
+    this.working.delete(paneId);
+    this.restAt.set(paneId, Date.now());
+    this.emitBoxes();
+    this.soon('poll', 300, () => this.pollScreens());
     const box = this.boxes.find((b) => b.paneId === paneId);
     const sid = box && box.claude && box.claude.sessionId;
     if (sid) {

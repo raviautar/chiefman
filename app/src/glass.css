@@ -1,0 +1,69 @@
+/* Round glass buttons and the pill that holds two (Glass.tsx). */
+
+.glass-btn,
+.glass-pill {
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.glass-btn {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--t2, #5f5f67);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: color var(--quick, 60ms) ease, transform var(--quick, 60ms) ease, background-color var(--quick, 60ms) ease;
+}
+.glass-btn svg,
+.glass-pill svg {
+  stroke-width: 1.75;
+}
+.glass-btn:hover {
+  color: var(--ink, #0c0c0e);
+}
+.glass-btn:active {
+  transform: scale(0.94);
+}
+.glass-btn.on {
+  color: var(--ink, #0c0c0e);
+  background: var(--card, #fff);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06));
+}
+.glass-btn:disabled {
+  opacity: 0.4;
+}
+
+.glass-pill {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 999px;
+  -webkit-app-region: no-drag;
+}
+.glass-pill .glass-btn,
+.glass-pill .icon-btn {
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--t2, #5f5f67);
+}
+.glass-pill .glass-btn:hover,
+.glass-pill .icon-btn:hover {
+  background: transparent;
+  color: var(--ink, #0c0c0e);
+}
+.glass-pill .icon-btn:active {
+  background: transparent;
+  transform: scale(0.94);
+}

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('chiefman', {
   init: () => ipcRenderer.invoke('cm:init'),
   watch: (paneId) => ipcRenderer.send('cm:watch', paneId),
+  seen: (paneId) => ipcRenderer.send('cm:seen', paneId),
   term: (paneId) => ipcRenderer.send('cm:term', paneId),
   termInput: (paneId, data) => ipcRenderer.send('cm:term-input', paneId, data),
   send: (paneId, text, replace) => ipcRenderer.invoke('cm:send', paneId, text, replace === true),

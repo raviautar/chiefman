@@ -160,19 +160,14 @@ function Glyph({ icon }: { icon: string }) {
   );
 }
 
-// The small still mark a state puts on a box's tile, in its row's colours;
-// working moves the icon instead, and compacting has the row alone.
-const STATE_MARK: Partial<Record<State, string>> = {
-  done: 'M5.5 12.5l4 4L18.5 7.5',
-  asks: 'M8.6 9.2a3.4 3.4 0 1 1 4.9 3c-.9.5-1.5 1.1-1.5 2.1v.4 M12 19v.01',
-  waiting: 'M5.5 12h.01 M12 12h.01 M18.5 12h.01',
-  limit: 'M6.5 12h11',
-};
+// Done puts a check on a box's tile that pops in once; the row's tint and
+// word say every other state.
+const DONE_MARK = 'M5.5 12.5l4 4L18.5 7.5';
 
 // A box's state as its tmux tab shows it, in words.
 export const STATE_WORD: Record<State, string> = {
   working: 'Working',
-  limit: 'Limit',
+  limit: 'At limit',
   asks: 'Asks you',
   waiting: 'Waiting',
   done: 'Done',
@@ -215,24 +210,62 @@ export function StateMark({ box }: { box: Box }) {
 }
 
 // A sidebar row's picture: the box's icon, filled, on a tile in the box's
-// own colour (the chief's gold crown on ink). Done, asks, waiting and limit
-// put a small mark on it; while it works, the icon hops with the row's
-// flicker (styles.css).
+// own colour (the chief's gold crown on ink). Alive: it bounces once when
+// the box starts to ask, a done check pops in once, and while it works the
+// icon hops with the row's flicker (styles.css). Keyed by state where it is
+// used, so each change plays once.
 export function Avatar({ box }: { box: Box }) {
   const chief = box.name === 'chief';
-  const mark = box.tab ? STATE_MARK[box.tab] : undefined;
   const tile = !chief && box.color ? ({ '--tile': box.color } as CSSProperties) : undefined;
   return (
-    <span className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '')} style={tile} role="img" aria-label={saidOf(box)}>
+    <span
+      className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '') + (box.tab === 'asks' ? ' ask' : '')}
+      style={tile}
+      role="img"
+      aria-label={saidOf(box)}
+    >
       {box.status === 'resuming' && !box.tab ? <Spinner /> : chief ? <Crown /> : <Glyph icon={box.icon} />}
-      {mark && (
+      {box.tab === 'done' && (
         <span className="av-mark" aria-hidden="true">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d={mark} />
+            <path d={DONE_MARK} />
           </svg>
         </span>
       )}
     </span>
+  );
+}
+
+// chiefman's own mark: a cream crown with three jewels (asks orange,
+// working blue, done green) on a rounded square that runs from night navy
+// to working blue, lit softly from the top. The app icon draws the same
+// (build/icon.svg).
+export function Logo({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="logo" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg-sq" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1f2a48" />
+          <stop offset="0.55" stopColor="#2c4a92" />
+          <stop offset="1" stopColor="#3e7bfa" />
+        </linearGradient>
+        <radialGradient id="lg-light" cx="0.3" cy="0.12" r="0.85">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="lg-crown" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffaf0" />
+          <stop offset="1" stopColor="#f0dcbc" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#lg-sq)" />
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#lg-light)" />
+      <path d="M15 43.5L12.6 23l10.6 8.4L32 17l8.8 14.4L51.4 23 49 43.5z" fill="url(#lg-crown)" stroke="url(#lg-crown)" strokeWidth="2.6" strokeLinejoin="round" />
+      <rect x="14.6" y="44.6" width="34.8" height="5.4" rx="2.7" fill="#f7ead6" />
+      <circle cx="23" cy="38" r="2.9" fill="#ff9e64" />
+      <circle cx="32" cy="35.6" r="3.2" fill="#3e7bfa" stroke="#f7ead6" strokeWidth="1" />
+      <circle cx="41" cy="38" r="2.9" fill="#9ece6a" />
+    </svg>
   );
 }
 

@@ -335,6 +335,7 @@ export interface Result {
 interface Bridge {
   init(): Promise<Snapshot>;
   watch(paneId: string): void;
+  seen(paneId: string): void;
   term(paneId: string | null): void;
   termInput(paneId: string, data: string): void;
   send(paneId: string, text: string, replace?: boolean): Promise<Result>;

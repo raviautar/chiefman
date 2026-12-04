@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, clipboard, Notification, protocol, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, clipboard, Notification, protocol, screen, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -160,11 +160,17 @@ function notice(boxes) {
   for (const b of boxes) {
     if (!b.paneId) continue;
     const prev = lastSeen.get(b.paneId);
-    const now = { status: b.status, menu: !!b.menu };
+    const now = { status: b.status, menu: !!b.menu, tab: b.tab };
     lastSeen.set(b.paneId, now);
     if (!prev) continue;
-    // A box still waiting on something it started, or on its own agent, is not done yet.
-    const done = prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting' && b.tab !== 'working';
+    // A box still waiting on something it started, or on its own agent, is
+    // not done yet; one he stopped himself is not done at all. Its row turns
+    // done (the hub) when its turn ends while he looks at another box.
+    const stopped = hub && hub.stoppedAt && hub.stoppedAt.get(b.paneId);
+    const byHim = !!stopped && Date.now() - stopped < 10000;
+    const done =
+      !byHim &&
+      ((prev.tab !== 'done' && b.tab === 'done') || (prev.status === 'working' && b.status === 'idle' && b.tab !== 'waiting' && b.tab !== 'working'));
     const asks = !prev.menu && now.menu;
     if (!done && !asks) continue;
     const front = win && win.isFocused() && hub && hub.watch && hub.watch.paneId === b.paneId;
@@ -238,6 +244,12 @@ function wireIpc() {
     seen(p);
     // Its question is checked again the moment he switches to it.
     hub.soon('poll', 30, () => hub.pollScreens());
+  });
+  // A done row swiped as seen.
+  on('cm:seen', (p) => {
+    if (!PANE.test(p)) return;
+    hub.markSeen(p);
+    seen(p);
   });
   on('cm:term', (p) => hub.openTerm(PANE.test(p) ? p : null));
   on('cm:term-input', (p, d) => PANE.test(p) && typeof d === 'string' && hub.termInput(p, d));
@@ -330,10 +342,13 @@ function wireIpc() {
   });
 }
 
-// The smallest window: the drill-down still fits beside the chat (the page
-// docks it from 1180px), the message box stays whole and in view.
-const MIN_W = 1180;
+// The smallest window sits half a 1440 screen: below 900 the sidebar is a
+// rail of avatars and the drill-down floats; from 1180 it docks.
+const MIN_W = 720;
 const MIN_H = 600;
+const RAIL = 900;
+// The window's lights over the sidebar: closer to the edge in the rail.
+const lightsAt = (w) => (w < RAIL ? { x: 10, y: 18 } : { x: 18, y: 18 });
 
 // The window opens where he left it, at its size, while that place is still
 // on a screen.
@@ -370,8 +385,11 @@ function createWindow() {
     minHeight: MIN_H,
     title: 'chiefman',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 22, y: 22 },
-    backgroundColor: '#FFFFFF',
+    trafficLightPosition: lightsAt(place ? place.width : 1280),
+    // The sidebar lets the desktop show through; the page paints the rest.
+    vibrancy: 'sidebar',
+    visualEffectState: 'followWindow',
+    backgroundColor: '#00000000',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -393,6 +411,13 @@ function createWindow() {
   };
   win.on('resize', soonKeep);
   win.on('move', soonKeep);
+  let lights = lightsAt(win.getSize()[0]);
+  win.on('resize', () => {
+    const next = lightsAt(win.getSize()[0]);
+    if (next.x === lights.x || !win.setWindowButtonPosition) return;
+    lights = next;
+    win.setWindowButtonPosition(next);
+  });
   win.on('close', keepPlace);
   win.once('ready-to-show', () => {
     if (place && place.maximized) win.maximize();
@@ -466,6 +491,8 @@ app.whenReady().then(() => {
     cb(!!win && wc === win.webContents && (perm === 'display-capture' || perm === 'clipboard-sanitized-write')),
   );
   protocol.handle('cm-att', serveAttachment);
+  // Light or dark follows the Mac; the page swaps its colours with it.
+  nativeTheme.themeSource = 'system';
   log('start', { session: cfg.session, stateDir: cfg.stateDir, dev: !!cfg.devUrl, version: app.getVersion() });
   // The hook is shared by every copy of the app: its "rules sent" folder is
   // the user's own, whatever state folder this copy runs with.
