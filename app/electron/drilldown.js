@@ -63,8 +63,10 @@ function answerWords(raw) {
   return [...new Set(words)].slice(0, 4);
 }
 
-// One short line: the first sentence that is not only "Say ...", links gone,
-// brackets that hold the answer words gone, at most about 110 characters.
+// One short line: the question's own words (its first sentence that asks),
+// else the first sentence that is not only "Say ...", links gone, brackets
+// that hold the answer words gone, at most about 110 characters. The context
+// before the question shows on hover.
 function shortLine(raw) {
   let s = stripMarks(raw)
     .replace(/\s*\((?=[^)]*[“"])[^)]*\)/g, '')
@@ -72,7 +74,7 @@ function shortLine(raw) {
     .replace(/\s{2,}/g, ' ')
     .trim();
   const parts = sentences(s);
-  let pick = parts[0] || s;
+  let pick = parts.find((p) => /\?["”]?$/.test(p) && !/^say\b/i.test(p)) || parts[0] || s;
   if (parts.length > 1 && /^say\b/i.test(pick)) pick = parts[1];
   pick = pick.replace(/[:\s]+$/, '').trim();
   if (pick.length > 110) pick = pick.slice(0, 107).replace(/\s+\S*$/, '') + '…';
@@ -81,7 +83,8 @@ function shortLine(raw) {
 
 // Two shapes. The chiefman shape opens with "Needs you: <n>" and numbers only
 // what needs him, links on their own line, an "Also:" line last. The two-part
-// shape has a "Needs you now" part and an "Everything else" part.
+// shape has a "Needs you now" part and an "Everything else" part. Any other
+// numbered reply (his answers read back, a plan) is a reply, never a list.
 function parseList(text) {
   const lines = text.split('\n');
   const head = lines.findIndex((l) => /^\s*\**\s*needs you:\s*\d+/i.test(l));
@@ -132,7 +135,20 @@ function parseList(text) {
     const raw = m[2];
     items.push({ n, text: shortLine(raw), full: stripMarks(raw).trim(), words: answerWords(raw), now: !rest });
   }
-  return items.length >= (parts ? 1 : 2) ? items : null;
+  return parts && items.length ? items : null;
+}
+
+// A questions block alone, with no list around it: each question an item.
+function askList(asks) {
+  const items = asks.map((a) => {
+    const q = stripMarks(String(a.q || '')).trim();
+    const x = { n: a.n, text: shortLine(q) || q, full: q, words: [], now: true };
+    if (a.kind !== 'words' && a.kind !== 'text') x.ask = { kind: a.kind, options: a.options };
+    return x;
+  });
+  items.cards = true;
+  items.also = null;
+  return items;
 }
 
 // Numbers he answered after the list: a line of his that starts "3." or "3 ".
@@ -145,13 +161,18 @@ function answeredNumbers(text) {
 // The chief's log is read again on every change: each message is parsed once.
 // Lines in a code block are never items. A list made for the app's Drill
 // down click brings its questions (asks): an item with one answers with a
-// widget; any other item is read as before.
+// widget and shows the question's own words; any other item is read as
+// before. A questions block with no list is a list of its own (cards), so
+// the chief's questions are answered in the panel only.
 const parsed = new Map();
 function listOf(it) {
   const hit = parsed.get(it.id);
-  if (hit && hit.t === it.t) return hit.list;
-  const list = parseList(it.t.replace(/```[\s\S]*?(```|$)/g, ''));
-  if (list && Array.isArray(it.asks)) {
+  // A questions block still being written comes in after its text.
+  const asksNow = it.asks ? JSON.stringify(it.asks) : '';
+  if (hit && hit.t === it.t && hit.asks === asksNow) return hit.list;
+  let list = parseList(it.t.replace(/```[\s\S]*?(```|$)/g, ''));
+  if (!list && Array.isArray(it.asks) && it.asks.length) list = askList(it.asks);
+  else if (list && Array.isArray(it.asks)) {
     // The questions block names the items that need him by their numbers:
     // those, and only those, need him, whatever "Needs you: n" counted.
     if (it.asks.some((q) => list.some((x) => x.n === q.n))) {
@@ -160,12 +181,41 @@ function listOf(it) {
     }
     for (const x of list) {
       const a = it.asks.find((q) => q.n === x.n);
-      if (a && a.kind !== 'words' && a.kind !== 'text') x.ask = { kind: a.kind, options: a.options };
+      if (!a) continue;
+      const q = stripMarks(String(a.q || '')).trim();
+      if (q) x.text = shortLine(q) || q;
+      if (a.kind !== 'words' && a.kind !== 'text') x.ask = { kind: a.kind, options: a.options };
     }
   }
   if (parsed.size > 5000) parsed.clear();
-  parsed.set(it.id, { t: it.t, list });
+  parsed.set(it.id, { t: it.t, asks: asksNow, list });
   return list;
+}
+
+// Words that say what an item is about, for matching a question asked again.
+const STOP = new Set('the a an to of in on for and or is it be do you your this that which what should can will with by from at as are we i me my its run now'.split(' '));
+const keyWords = (s) => new Set(same(s).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
+const labelsOf = (x) => (x.ask ? x.ask.options.map((o) => same(String(o.label ?? o))) : x.words.map(same)).sort().join('|');
+
+// The open item of an earlier list that a question asked again is about:
+// the same choices, else most of its words.
+function againOf(q, open) {
+  const lq = labelsOf(q);
+  const byChoices = lq ? open.filter((x) => labelsOf(x) === lq) : [];
+  if (byChoices.length === 1) return byChoices[0];
+  const wq = keyWords(q.full);
+  let best = null;
+  let most = 0;
+  for (const x of open) {
+    const wx = keyWords(x.full);
+    let n = 0;
+    for (const w of wq) if (wx.has(w)) n++;
+    if (n > most) {
+      best = x;
+      most = n;
+    }
+  }
+  return most >= Math.min(2, wq.size) && most > 0 ? best : null;
 }
 
 const same = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -201,12 +251,35 @@ function drillFolds(items, lists) {
 
 // The chief's newest list, without the lines he already answered, and how
 // each older list folds. Output of a slash command is never a list.
+// A questions block that only asks again about open items of the list before
+// it updates those items in place (over: by number, the newer words and
+// widget); it is not a list of its own. Its text stays in the chat (cards),
+// its card does not: one question shows in one place.
 function newestDrill(items) {
   const lists = [];
+  const cards = [];
   items.forEach((it, i) => {
     if (it.k !== 'box' || it.id.startsWith('o:')) return;
     const list = listOf(it);
-    if (list) lists.push({ i, id: it.id, it, list, now: list.filter((x) => x.now) });
+    if (!list) return;
+    if (list.cards) cards.push(it.id);
+    const prev = lists[lists.length - 1];
+    if (list.cards && prev) {
+      const answered = new Set();
+      for (const later of items.slice(prev.i + 1, i)) if (later.k === 'you') for (const n of answeredNumbers(later.t)) answered.add(n);
+      const open = prev.now.filter((x) => !answered.has(x.n)).map((x) => ({ ...x, ...prev.over[x.n] }));
+      const pairs = [];
+      for (const q of list) {
+        const x = againOf(q, open.filter((y) => !pairs.some((p) => p.x === y)));
+        if (!x) break;
+        pairs.push({ x, q });
+      }
+      if (pairs.length === list.length) {
+        for (const { x, q } of pairs) prev.over[x.n] = { text: q.text, words: q.words, ask: q.ask };
+        return;
+      }
+    }
+    lists.push({ i, id: it.id, it, list, now: list.filter((x) => x.now), over: {} });
   });
   const last = lists[lists.length - 1];
   if (!last) return null;
@@ -218,7 +291,9 @@ function newestDrill(items) {
     for (const n of answeredNumbers(later.t)) answered.add(n);
     for (const m of later.t.matchAll(/(?:^|\n)\s*(\d{1,2})[.):]?\s+(\S[^\n]*)/g)) if (last.list.some((x) => x.n === Number(m[1]))) said[Number(m[1])] = m[2].trim();
   }
-  const open = last.list.filter((x) => !answered.has(x.n));
+  // An item asked again keeps its own words as its key (full), so his picks
+  // stay with it.
+  const open = last.list.filter((x) => !answered.has(x.n)).map((x) => (last.over[x.n] ? { ...x, ...last.over[x.n] } : x));
   // total: what needed him when the list came, answered or not.
   return {
     id: last.id,
@@ -228,6 +303,7 @@ function newestDrill(items) {
     rest: open.filter((x) => !x.now).length,
     also: last.list.also || null,
     said,
+    cards,
     folds: drillFolds(items, lists),
   };
 }

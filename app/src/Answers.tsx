@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Card, handBack, offerUndo, putAway, useAlive, usePutAway, type CardButton } from './Card';
 import { Check, KindIcon } from './icons';
 import { BoxLinks, Markdown } from './Markdown';
@@ -135,6 +135,61 @@ export function decided(rows: QRow[]) {
 // the second half of a double click that sent the last one cannot answer it.
 export const WAKE = 250;
 
+// A field for his words: one line, the full width, that grows a line at a
+// time as his words wrap (up to 6, then it scrolls). Enter sends.
+export function Field({
+  value,
+  onText,
+  onEnter,
+  onKey,
+  className,
+  placeholder,
+  label,
+  autoFocus,
+}: {
+  value: string;
+  onText: (t: string) => void;
+  onEnter: () => void;
+  onKey?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
+  className?: string;
+  placeholder?: string;
+  label?: string;
+  autoFocus?: boolean;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = '';
+    const most = parseFloat(getComputedStyle(el).lineHeight) * 6 + 12;
+    el.style.height = `${Math.min(el.scrollHeight + 2, most || 120)}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className={'q-field grow' + (className ? ' ' + className : '')}
+      value={value}
+      autoFocus={autoFocus}
+      placeholder={placeholder}
+      aria-label={label}
+      onChange={(e) => onText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          onEnter();
+        } else onKey?.(e);
+      }}
+    />
+  );
+}
+
+// What he set on a live card, by box and question, so a switch to another
+// box and back finds it as he left it, as the message box keeps his draft.
+// Kept for an hour.
+const held = new Map<string, { words: string; picks: Record<string, string[]>; at: number }>();
+
 // One question: its number, its words, and its choices as chips (or a line
 // for words). Nothing starts picked; the recommended choice is a hint.
 export function QuestionRow({
@@ -201,20 +256,7 @@ export function QuestionRow({
             })}
           </span>
         ) : (
-          <input
-            className="q-field"
-            value={r.words}
-            placeholder="Your answer"
-            aria-label={`Your answer to ${r.n}`}
-            onChange={(e) => onField(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                onEnter();
-              }
-            }}
-          />
+          <Field value={r.words} placeholder="Your answer" label={`Your answer to ${r.n}`} onText={onField} onEnter={onEnter} />
         )}
       </div>
       {live && note && <div className="q-note">{note}</div>}
@@ -271,6 +313,28 @@ export function QuestionCard({
   const label = rows.length > 1 ? 'Questions' : 'Question';
   const cur = on ? currentRow(rows) : undefined;
   const awake = () => Date.now() - born.current >= WAKE;
+
+  // His words and picks outlive a switch to another box: kept as he sets
+  // them, and given back when the card comes again with nothing set.
+  const memo = `${here ?? ''}|${rows.map((r) => `${r.key}:${r.q}`).join('|')}`;
+  const picked = rows.map((r) => r.picks.join('\u0001')).join('\u0002');
+  const first = useRef(true);
+  useEffect(() => {
+    if (!on) return;
+    if (first.current) {
+      first.current = false;
+      const h = held.get(memo);
+      if (h && Date.now() - h.at < 3600000) {
+        if (h.words && !words && onWords) onWords(h.words);
+        for (const r of rows) if (!r.picks.length && h.picks[r.key]?.length) onPick?.(r, h.picks[r.key]);
+        return;
+      }
+    }
+    const picks = Object.fromEntries(rows.filter((r) => r.picks.length).map((r) => [r.key, r.picks]));
+    if (words?.trim() || Object.keys(picks).length) held.set(memo, { words: words ?? '', picks, at: Date.now() });
+    else held.delete(memo);
+  }, [on, memo, words, picked]);
+
   const send = () => {
     if (!sending) onSend?.();
   };
@@ -332,21 +396,7 @@ export function QuestionCard({
         />
       ))}
       {on && words != null && (writing || !!words) && (
-        <input
-          className="q-field q-own"
-          autoFocus={writing}
-          value={words}
-          placeholder="In your words"
-          aria-label="Your answer in your words"
-          onChange={(e) => onWords?.(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
+        <Field className="q-own" autoFocus={writing} value={words} placeholder="In your words" label="Your answer in your words" onText={(t) => onWords?.(t)} onEnter={send} />
       )}
     </div>
   );

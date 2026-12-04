@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Drill, DrillItem } from './api';
 import { BoxIcon, Check, Icon } from './icons';
 import { arrange } from './Chat';
-import { answerText, choiceOf, currentRow, DECIDE_TAIL, keyPick, QRow, QuestionRow, recommendedPick, WAKE, type Kind } from './Answers';
+import { answerText, choiceOf, currentRow, DECIDE_TAIL, Field, keyPick, QRow, QuestionRow, recommendedPick, WAKE, type Kind } from './Answers';
 import { handBack, offerUndo, putAway, Swipe } from './Card';
 import { shortUrl } from './Markdown';
 
@@ -197,7 +197,13 @@ export function DrillPanel({
           <BoxIcon icon="crown" />
         </span>
         <span className="drill-name">Chief</span>
-        {open.length > 0 && <span className="state-chip asks">{open.length} ask</span>}
+        {/* What else the chief has on shows on the chip's hover only. */}
+        {open.length > 0 && (
+          <span className="drill-asks" tabIndex={drill?.also ? 0 : undefined}>
+            <span className="state-chip asks">{open.length} ask</span>
+            {drill?.also && <span className="drill-also-tip">Also: {drill.also}</span>}
+          </span>
+        )}
         <button className="icon-btn tip drill-hide" aria-label="Hide" data-tip="Hide" onClick={onClose}>
           <Icon name="close" />
         </button>
@@ -260,19 +266,16 @@ export function DrillPanel({
             </div>
           )}
           {writing && (
-            <input
-              className="q-field drill-words"
+            <Field
+              className="drill-words"
               autoFocus
               value={words}
               placeholder="Your words for the chief"
-              aria-label="Your words for the chief"
-              onChange={(e) => setWords(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void send();
-                } else if (e.key === 'Escape' && !words) {
+              label="Your words for the chief"
+              onText={setWords}
+              onEnter={() => void send()}
+              onKey={(e) => {
+                if (e.key === 'Escape' && !words) {
                   e.stopPropagation();
                   setWriting(false);
                 }
@@ -294,7 +297,6 @@ export function DrillPanel({
           </div>
         </div>
       )}
-      {drill?.also && <div className="drill-also">Also: {drill.also}</div>}
     </aside>
   );
 }

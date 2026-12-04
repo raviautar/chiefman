@@ -9,6 +9,7 @@ import { askState, ChatState, ChatView, Pending, norm } from './Chat';
 import { quotesOf, quoteText } from './Quotes';
 import { TerminalView } from './Terminal';
 import { DrillPanel } from './Drill';
+import { DECIDE_TAIL } from './Answers';
 import { inferName, lookFor, resumeName, ResumeList } from './NewBox';
 import { copyLink, RemoteButton } from './Remote';
 import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
@@ -169,13 +170,8 @@ function lastPick(config: Snapshot['config'] | null) {
   return { model, effort };
 }
 
-// A wide window remembers whether the panel was docked open. A narrow one
-// always starts with it closed: there it opens only on his click.
-function panelFor(narrow: boolean) {
-  if (narrow) return false;
-  const v = store.get('chiefman.panel.wide');
-  return (v ?? store.get('chiefman.panel')) === '1';
-}
+// The list he hid: it stays hidden; the next list opens by itself again.
+const PANEL_HID = 'chiefman.panel.hid';
 
 // The quiet line under a box's name in the sidebar: what it asks, what
 // stops it ("Limit · …", "Waiting · …", "Compacting"), what it left
@@ -250,7 +246,8 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(store.get('chiefman.selected'));
   const [view, setView] = useState<'chat' | 'terminal'>('chat');
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
-  const [panel, setPanel] = useState(() => panelFor(window.matchMedia(NARROW).matches));
+  const [panel, setPanel] = useState(false);
+  const [hid, setHid] = useState(() => store.get(PANEL_HID) || '');
   const [full, setFull] = useState<string | null>(null);
   const [draftsReady, setDraftsReady] = useState(false);
   const saved = useRef<Record<string, Draft>>({});
@@ -320,8 +317,10 @@ export function App() {
 
   const asks = drill ? drill.items.filter((i) => !sent[`${drill.id}:${i.n}`]).length : 0;
   // The panel takes room only while something needs him, and for 2 s after
-  // his answer to the last item.
-  const drillShown = panel && (asks > 0 || linger);
+  // his answer to the last item. It opens by itself: docked from 1180 px,
+  // floating below that while he is on the chief, unless he hid this list.
+  const auto = !!drill && hid !== drill.id && (!narrow || !selected || selected === 'chief');
+  const drillShown = (panel || auto) && (asks > 0 || linger);
   // A docked panel slides shut instead of vanishing, so the chat glides wide.
   const wasShown = useRef(drillShown);
   useLayoutEffect(() => {
@@ -405,10 +404,7 @@ export function App() {
     const clock = setInterval(() => setNow(Date.now()), 20000);
     const mq = window.matchMedia(NARROW);
     // An open panel stays open as the window narrows or widens.
-    const onWidth = () => {
-      setNarrow(mq.matches);
-      setPanel((p) => p || panelFor(mq.matches));
-    };
+    const onWidth = () => setNarrow(mq.matches);
     mq.addEventListener('change', onWidth);
     return () => {
       off();
@@ -699,7 +695,13 @@ export function App() {
       text: `Handed back to ${b.name}`,
       run: async () => {
         const p = boxesRef.current.find((x) => x.name === b.name)?.paneId;
-        const r = p ? await api().send(p, YOU_DECIDE) : { ok: false, reason: `${b.name} is not running.` };
+        // Its open questions go back by number, as its card's You decide
+        // sends them, so the card says "you decide".
+        const items = (p && chats[p]?.items) || [];
+        const open = askState(items).live;
+        const qs = (open && items.find((i) => i.id === open)?.asks) || [];
+        const text = qs.length ? [...qs.map((a) => `${a.n}. you decide`), DECIDE_TAIL].join('\n') : YOU_DECIDE;
+        const r = p ? await api().send(p, text) : { ok: false, reason: `${b.name} is not running.` };
         setHanding((h) => without(h, b.name));
         if (!r.ok) show(r.ask === 'replace' ? `Something is typed in ${b.name}'s terminal. Open it to hand it back.` : r.reason || 'Not sent.', true);
       },
@@ -782,10 +784,12 @@ export function App() {
     return () => clearTimeout(t);
   }, [overlay]);
 
-  // Only his click or key opens or closes the panel, and only that is saved.
+  // His Hide hides this list only, also after a restart.
   function showPanel(open: boolean) {
     setPanel(open);
-    if (!narrow) store.set('chiefman.panel.wide', open ? '1' : '0');
+    const id = open ? '' : drill?.id ?? '';
+    setHid(id);
+    store.set(PANEL_HID, id);
   }
 
   // A box whose window closed is still read from its old pane's log.
@@ -828,7 +832,7 @@ export function App() {
       // types; Esc on it, or with nothing in focus, puts it away. Esc in its
       // reply field closes only the field.
       const fa = document.activeElement;
-      const onPanel = !fa || fa === document.body || (!!fa.closest('.drill') && fa.tagName !== 'INPUT');
+      const onPanel = !fa || fa === document.body || (!!fa.closest('.drill') && fa.tagName !== 'INPUT' && fa.tagName !== 'TEXTAREA');
       if (e.key === 'Escape' && narrow && drillShown && !overlay && !ask && onPanel) {
         e.preventDefault();
         e.stopPropagation();
@@ -1287,7 +1291,7 @@ export function App() {
     ...(endedLine.length
       ? [{ label: endedLine.length === 1 ? 'Remove the ended box' : `Remove the ${endedLine.length} ended boxes`, run: () => void clearEnded(endedLine.map((b) => b.name)) }]
       : []),
-    { label: feedback ? 'Stop feedback' : 'Feedback on the app', run: toggleFeedback },
+    { label: feedback ? 'Feedback pins off' : 'Feedback pins', run: toggleFeedback },
     { label: 'Insights', hint: '⌘I', run: () => setPage('insights') },
     { label: 'Settings', hint: '⌘,', run: openSettings },
   ];
@@ -1322,12 +1326,6 @@ export function App() {
               >
                 {s.label}
               </button>
-              {/* The list he has not answered yet: its count opens it again. */}
-              {chiefList && asks > 0 && !drillShown && (
-                <button className="skill-btn count" title={`Show the ${asks} that need${asks === 1 ? 's' : ''} you`} onClick={() => showPanel(true)}>
-                  <span className="badge">{asks}</span>
-                </button>
-              )}
             </Fragment>
           );
         })}
@@ -1343,17 +1341,20 @@ export function App() {
   // A box whose window closed has no pane, but keeps its chat and draft. Its
   // chat keeps the old pane's key, so the field keeps his text and focus.
   const shownPane = box ? box.paneId ?? box.lastPane ?? null : null;
-  // The chief's lists fold to one line each: the newest while some of it
-  // needs him (a click opens the panel) or once all of it is answered. Only
+  // The chief's lists fold to one line each once all of it is answered.
+  // While some of the newest needs him the panel is the one place: the list
+  // hides in the chat, or folds to a line that shows the panel he hid. Only
   // the newest list shows at all; an older one is hidden (an empty fold). A
-  // list that never had items stays plain text.
+  // list that never had items stays plain text. A reply's questions block
+  // leaves its card to the panel; the reply's text stays (no fold label).
   const folds: Record<string, string> = {};
   if (box && box.name === 'chief' && drill) {
     for (const [id, kind] of Object.entries(drill.folds || {})) folds[id] = kind === 'answered' ? 'Drill-down · all answered' : 'Earlier drill-down';
-    if (asks > 0) folds[drill.id] = `Drill-down · ${asks} need${asks === 1 ? 's' : ''} you`;
+    if (asks > 0) folds[drill.id] = drillShown ? '' : 'Drill-down';
     else if (asks === 0 && (drill.total ?? 0) > 0) folds[drill.id] = 'Drill-down · all answered';
     const lists = ((shownPane && chats[shownPane]?.items) || []).filter((i) => i.id in folds || i.id === drill.id);
     for (const i of lists.slice(0, -1)) if (i.id in folds) folds[i.id] = '';
+    for (const id of (drill as Drill & { cards?: string[] }).cards || []) folds[id] = undefined as unknown as string;
   }
   // Inside the message box, right of the skills: the mode when it is not the
   // usual one, then the model and effort, whose picker also says what the

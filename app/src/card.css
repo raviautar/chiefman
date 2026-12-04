@@ -671,6 +671,69 @@
   }
 }
 
+/* ---- a field for his words (Answers.tsx Field): the full width, one line
+   that grows as his words wrap ---- */
+textarea.q-field.grow {
+  display: block;
+  flex: none;
+  align-self: stretch;
+  width: 100%;
+  min-height: 28px;
+  height: 28px;
+  padding: 4px 10px;
+  line-height: 18px;
+  resize: none;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wcard .q-main > textarea.q-field.grow,
+.drill-row .q-main > textarea.q-field.grow {
+  width: 100%;
+}
+
+/* ---- the drill panel: the tray never runs past the panel; what else the
+   chief has on shows on the chip's hover only ---- */
+.drill-foot,
+.drill-tray {
+  min-width: 0;
+  max-width: 100%;
+}
+.drill-tray .tray-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.drill-asks {
+  position: relative;
+  display: inline-flex;
+  outline: none;
+}
+.drill-also-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--ink, #0c0c0e);
+  color: var(--bg, #f7f7f9);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  white-space: normal;
+  pointer-events: none;
+  visibility: hidden;
+}
+.drill-asks:hover .drill-also-tip {
+  visibility: visible;
+  transition: visibility 0s linear 400ms;
+}
+.drill-asks:focus-visible .drill-also-tip {
+  visibility: visible;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wcard-body,
   .wcard-fold,
