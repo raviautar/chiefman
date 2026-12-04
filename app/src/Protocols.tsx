@@ -115,7 +115,7 @@ export function SaveProtocol({ text, id }: { text: string; id: string }) {
   const label = saved ? 'Saved as protocol' : 'Save as protocol';
   return (
     <span className="proto-save-at">
-      <button type="button" className={'proto-save' + (saved ? ' on' : '')} aria-label={label} data-label={label} title={saved ? 'Click again to take it out' : undefined} onClick={click}>
+      <button type="button" className={'proto-save' + (saved ? ' on' : '')} aria-label={label} data-label={label} title={saved ? 'Saved as protocol · click again to take it out' : label} onClick={click}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" aria-hidden="true">
           <path d={SAVE} />
         </svg>

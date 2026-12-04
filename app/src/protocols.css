@@ -17,6 +17,17 @@
 .proto-save::after {
   content: attr(data-label);
 }
+/* Where the column leaves little room beside his bubble: the icon alone. */
+@media (max-width: 1179px) {
+  .proto-save {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  .proto-save::after {
+    content: none;
+  }
+}
 .you:hover > .proto-save-at,
 .proto-save-at:focus-within {
   visibility: visible;
