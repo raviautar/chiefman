@@ -1223,6 +1223,9 @@ class Hub {
           changed = true;
         } else if (!w && this.working.has(b.paneId)) {
           this.working.delete(b.paneId);
+          // The spinner left with the turn's end; the window's flag follows
+          // seconds later, so the screen wins at once.
+          if (!parseMenu(text)) this.restAt.set(b.paneId, Date.now());
           this.markDone(b.paneId);
           changed = true;
           this.soon('autoname', 1500, () => this.autoName());
@@ -1332,6 +1335,11 @@ class Hub {
     slot.tr = tr;
     tr.on('reset', handlers.reset);
     tr.on('add', handlers.add);
+    // A reply in the log while it works: its screen is read soon, so the
+    // turn's end shows with the reply.
+    tr.on('add', () => {
+      if (this.working.has(slot.paneId)) this.soon('poll', 150, () => this.pollScreens());
+    });
     if (handlers.context) tr.on('context', handlers.context);
     tr.start();
   }
@@ -1488,7 +1496,11 @@ class Hub {
   // paste would reach Claude marked as pasted text, which it treats as words
   // he may not have written.
   async deliver(paneId, text) {
-    const enters = /^[/!]/.test(text) ? 1 : 2;
+    await this.typeIn(paneId, text);
+    await this.enter(paneId, text, /^[/!]/.test(text) ? 1 : 2);
+  }
+
+  async typeIn(paneId, text) {
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i++) {
       let t = lines[i];
@@ -1496,7 +1508,51 @@ class Hub {
       if (t) await this.keys(paneId, ['-l', '--', t]);
       if (i < lines.length - 1) await this.keys(paneId, ['M-Enter']);
     }
-    await this.enter(paneId, text, enters);
+  }
+
+  // A Claude that is still starting reads keys late and all at once, and an
+  // Enter read together with the text is a new line, not a send. So Enter
+  // waits until the prompt shows the whole text, and the text must then
+  // leave the prompt. 'sent'; 'unseen': it never showed; 'stuck': it stayed.
+  async deliverSure(paneId, text) {
+    await this.typeIn(paneId, text);
+    const tail = text.replace(/\s+/g, '').slice(-12);
+    const look = async () => {
+      const screen = await run(['capture-pane', '-p', '-e', '-t', paneId]).catch(() => {
+        throw new Refused({ ok: false, reason: 'That box is gone.' });
+      });
+      const p = promptText(screen);
+      return p.replace(/\s+/g, '').includes(tail) || /\[Pasted text/.test(p);
+    };
+    let shown = false;
+    for (const end = Date.now() + 20000; !shown && Date.now() < end; ) {
+      await sleep(300);
+      shown = await look();
+    }
+    if (!shown) return 'unseen';
+    for (let i = 0; i < 4; i++) {
+      await this.keys(paneId, ['Enter']);
+      let gone = 0;
+      for (const end = Date.now() + (i ? 1500 : 4000); gone < 2 && Date.now() < end; ) {
+        await sleep(300);
+        gone = (await look()) ? 0 : gone + 1;
+      }
+      if (gone >= 2) return 'sent';
+    }
+    return 'stuck';
+  }
+
+  // Once more from an empty prompt when it did not go in; what it typed is
+  // taken back out first, so the text is never in the prompt twice.
+  async deliverAgain(paneId, text, name) {
+    for (let round = 1; round <= 2; round++) {
+      const went = await this.deliverSure(paneId, text);
+      if (went === 'sent') return true;
+      this.log('not taken', { name, why: went, round });
+      await this.clearPrompt(paneId, text).catch(() => false);
+      if (round === 1 && !(await this.promptEmpty(paneId, 8000))) return false;
+    }
+    return false;
   }
 
   // Sends, then checks the text left the prompt; one more Enter if it stuck.
@@ -1615,10 +1671,11 @@ class Hub {
     this.touch(paneId);
     // The app's own commands (/model, /rename ...) go bare; all else is marked.
     const out = opts.app ? text : markText(text);
-    if (text.startsWith('!') || waited) await this.deliverChecked(paneId, out);
-    else await this.deliver(paneId, out);
     const mine = (this.typedByApp.get(paneId) || []).concat(out).slice(-20);
     this.typedByApp.set(paneId, mine);
+    if (text.startsWith('!')) await this.deliverChecked(paneId, out);
+    else if (!waited) await this.deliver(paneId, out);
+    else if (!(await this.deliverAgain(paneId, out, box.name))) return { ok: false, reason: `${box.name} did not take the message. Send it again.` };
     this.log('sent', { box: box.name, chars: text.length, slash: text.startsWith('/'), queued, app: !!opts.app });
     return { ok: true, queued, ...(paneId !== asked ? { paneId } : {}) };
   }
@@ -2044,7 +2101,7 @@ class Hub {
     }
     if (!ready) return { ok: false, reason: `${name} did not start in time. Open Terminal to see why.`, paneId, ...keep };
     await this.promptEmpty(paneId, 5000);
-    await this.deliverChecked(paneId, `/rename ${this.sessionName(name)}`).catch(() => false);
+    await this.deliverAgain(paneId, `/rename ${this.sessionName(name)}`, name).catch(() => false);
     const first = await this.sendFirst(paneId, name, message, seen.asked);
     this.log('box started', { name });
     await this.scan();
@@ -2064,7 +2121,7 @@ class Hub {
     }
     const out = markText(message);
     this.typedByApp.set(paneId, [out]);
-    const went = await this.deliverChecked(paneId, out).catch((e) => {
+    const went = await this.deliverAgain(paneId, out, name).catch((e) => {
       if (e && e.result) return 'refused';
       throw e;
     });
@@ -2073,8 +2130,6 @@ class Hub {
       return { unsent: message };
     }
     if (!went) {
-      // Taken back out of the terminal, so it is in one place only.
-      await this.clearPrompt(paneId, out).catch(() => false);
       this.log('first message kept', { name, why: 'stuck' });
       return { unsent: message, reason: `${name} did not take its first message. It is in the field.` };
     }
