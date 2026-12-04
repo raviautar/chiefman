@@ -379,15 +379,14 @@ class Transcript extends EventEmitter {
     this.insert(item, this.items.length);
   }
 
-  // The turn's line of facts goes under its last reply. A turn that only
-  // read gets none.
+  // The turn's line goes under its last reply: its time and steps, then its
+  // facts. A turn that only read has no facts, only its steps.
   endTurn(lastTs) {
     const t = this.turn;
     this.turn = null;
     if (!t || !t.steps.length) return;
     const ms = t.durationMs != null ? t.durationMs : Date.parse(lastTs || t.lastTs) - Date.parse(t.startTs);
     const { line, turn } = summarize(t.steps, Number.isFinite(ms) ? ms : null, this.prs, t.fresh);
-    if (!line) return;
     const item = { id: 'work:' + (t.anchor || t.startTs), k: 'work', t: line, ts: lastTs || t.lastTs, turn };
     if (this.seen.has(item.id) || this.hidden(item)) return;
     this.seen.add(item.id);

@@ -344,19 +344,22 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   const runs = useAgentRuns(paneId)?.runs;
   const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
   const facts = item.t;
-  if (!facts) return null;
   const head = [t.ms != null ? `Worked ${took(t.ms)}` : 'Worked', t.n ? plural(t.n, 'step') : ''].filter(Boolean).join(' · ');
   const bad = t.failed.length > 0;
+  // A turn that only read: its steps show as soon as it opens.
+  const only = !bad && !t.git.length && !t.files.length && !t.outside.length && !(t.agents || []).length && !(t.background || []).length;
   return (
     <div className={'tl-turn' + (open ? ' open' : '')}>
       <button type="button" className="tl-row tl-fold" aria-expanded={open} title={open ? undefined : 'What it did'} onClick={() => setOpen(!open)}>
         <TlMark kind={bad ? 'run' : 'done'} bad={bad} />
         <span className="tl-say">
           {head}
-          <span className="turn-facts">
-            {' · '}
-            <Facts text={facts} />
-          </span>
+          {facts && (
+            <span className="turn-facts">
+              {' · '}
+              <Facts text={facts} />
+            </span>
+          )}
         </span>
         <Icon name="right" className={'tl-chev' + (open ? ' open' : '')} />
       </button>
@@ -381,7 +384,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
             <StepRow key={b.id} s={b} paneId={paneId} kind={b.kind === 'watch' ? 'watch' : 'command'} mark="background" />
           ))}
           {t.other.length > 0 &&
-            (rest ? (
+            (rest || only ? (
               t.other.map((s) => <StepRow key={s.id} s={s} paneId={paneId} mark={kindOf(s.say)} />)
             ) : (
               <button type="button" className="turn-row tl-row tl-more" onClick={() => setRest(true)}>
