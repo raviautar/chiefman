@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('chiefman', {
   openUrl: (url) => ipcRenderer.send('cm:open-url', url),
   openPath: (p) => ipcRenderer.send('cm:open-path', p),
   review: () => ipcRenderer.invoke('cm:review'),
+  settings: (key, value) => ipcRenderer.invoke('cm:settings', key, value),
   onEvent: (cb) => {
     const h = (_e, ev) => cb(ev);
     ipcRenderer.on('cm:event', h);

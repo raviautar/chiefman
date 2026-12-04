@@ -1833,7 +1833,7 @@ class Hub {
     const e = FLAG_RE.test(effort || '') ? effort : this.cfg.effort;
     const dirs = this.cfg.pluginDirs.map((d) => ` --plugin-dir '${d.replace(/'/g, "'\\''")}'`).join('');
     // Remote Control is on for every box the app starts or brings back.
-    let cmd = `claude${dirs} --dangerously-skip-permissions --remote-control --model ${m} --effort ${e}`;
+    let cmd = `claude${dirs} ${require('./settings').startFlags(this.cfg)} --model ${m} --effort ${e}`;
     if (resume && UUID_RE.test(resume)) cmd += ` --resume ${resume}`;
     return cmd;
   }

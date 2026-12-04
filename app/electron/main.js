@@ -474,6 +474,7 @@ app.whenReady().then(() => {
   hub = new Hub(cfg, send, log);
   wireIpc();
   wireReview({ stateDir: cfg.stateDir, log, handle, session: session.defaultSession, getWin: () => win });
+  require('./settings').wireSettings({ cfg, handle, getWin: () => win, log });
   createWindow();
   hub.boot();
   hook();
