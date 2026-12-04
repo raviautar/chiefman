@@ -3,6 +3,7 @@
 // to say; quotes that are evidence stay text. When in doubt, no button.
 
 const CUE = /\b(say|reply|answer|type|send|pick|choose)\b/i;
+const NOTHING = /\bnothing (?:for|needed from|from) you\b|\bno action (?:needed|for you)\b/i;
 const QUOTE = /“([^”]{1,60})”|"([^"]{1,60})"/g;
 
 function stripMarks(s) {
@@ -99,7 +100,8 @@ function parseList(text) {
       const m = /^\s{0,3}(\d{1,2})[.)]\s+(.+)$/.exec(line);
       if (!m) continue;
       const raw = m[2];
-      const now = !done && items.filter((x) => x.now).length < count;
+      // An item that says it needs nothing from him never counts as one.
+      const now = !done && !NOTHING.test(raw) && items.filter((x) => x.now).length < count;
       const words = quotes(raw)
         .map((q) => q.text)
         .filter((w) => w.split(/\s+/).length <= 6 && !/https?:/.test(w));

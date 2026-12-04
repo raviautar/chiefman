@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKey, type PointerEvent as ReactPointer, type ReactNode, type WheelEvent as ReactWheel } from 'react';
+import { isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKey, type MouseEvent as ReactMouse, type PointerEvent as ReactPointer, type ReactNode, type WheelEvent as ReactWheel } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Icon, KindIcon, type Kind } from './icons';
 import { plainText } from './plain';
@@ -80,7 +80,10 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide; 
     else setX(0);
   }
 
-  const busy = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('button, a, input, textarea, select, [contenteditable="true"], .md-file, [role="checkbox"]');
+  // A drag may start anywhere but on a control; a card's head folds on a
+  // click, so a drag from there swipes and the click that ends it is dropped.
+  const busy = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('button:not(.wcard-head), a, input, textarea, select, [contenteditable="true"], .md-file, [role="checkbox"]');
+  const dragged = useRef(0);
   const onPointerDown = (e: ReactPointer) => {
     if (e.button !== 0 || busy(e.target) || (!left && !right)) return;
     drag.current = { x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false, t: e.timeStamp, px: e.clientX, v: 0 };
@@ -98,7 +101,9 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide; 
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       d.on = true;
       window.getSelection()?.removeAllRanges();
-      ref.current?.setPointerCapture(e.pointerId);
+      try {
+        ref.current?.setPointerCapture(e.pointerId);
+      } catch {}
       setMoving(true);
     }
     const dt = Math.max(1, e.timeStamp - d.t);
@@ -111,7 +116,13 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide; 
     const d = drag.current;
     drag.current = null;
     if (!d || !d.on) return;
+    dragged.current = Date.now();
     settle(clamp(e.clientX - d.x0), d.v);
+  };
+  const onClickCapture = (e: ReactMouse) => {
+    if (Date.now() - dragged.current > 300) return;
+    e.preventDefault();
+    e.stopPropagation();
   };
   const onWheel = (e: ReactWheel) => {
     if ((!left && !right) || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Date.now() < calm.current) return;
@@ -154,6 +165,7 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide; 
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClickCapture={onClickCapture}
       onWheel={onWheel}
       onKeyDown={onKeyDown}
     >

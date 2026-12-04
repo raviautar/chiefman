@@ -207,12 +207,11 @@ export function DrillPanel({
           {rows.map(({ it, r, open: isOpen, skip, p }) => {
             if (!isOpen)
               return (
-                <div key={r.key} className="drill-line done" title={it.full}>
+                <div key={r.key} className="drill-line done" title={`${it.full} · ${sentOf(it.n) ?? 'answered'}`}>
                   <Check />
                   <span className="drill-n">{it.n}</span>
-                  <span className="drill-line-t">
-                    {it.text} · <b>{sentOf(it.n) ?? 'answered'}</b>
-                  </span>
+                  <span className="drill-line-t">{it.text}</span>
+                  <b className="drill-said">{sentOf(it.n) ?? 'answered'}</b>
                 </div>
               );
             if (skip || p?.decide || handing)
@@ -220,9 +219,8 @@ export function DrillPanel({
                 <button key={r.key} type="button" className="drill-line" title={handing ? it.full : 'Open it again'} disabled={handing} onClick={() => (skip ? setSkip(r.key, false) : setPick(r.key, null))}>
                   {skip ? <Icon name="down" /> : <Check />}
                   <span className="drill-n">{it.n}</span>
-                  <span className="drill-line-t">
-                    {it.text} · <b>{skip ? 'skipped' : p?.decide || !said(r, p) ? 'you decide' : said(r, p)}</b>
-                  </span>
+                  <span className="drill-line-t">{it.text}</span>
+                  <b className="drill-said">{skip ? 'skipped' : p?.decide || !said(r, p) ? 'you decide' : said(r, p)}</b>
                 </button>
               );
             return (
@@ -234,7 +232,7 @@ export function DrillPanel({
                     now={cur === r && live.length > 1}
                     keys={cur === r}
                     fact={factOf(it.full)}
-                    onPick={(next) => awake() && setPick(r.key, { picks: next, words: r.words })}
+                    onPick={(next) => awake() && setPick(r.key, { picks: next, words: '' })}
                     onField={(t) => setPick(r.key, { picks: r.picks, words: t })}
                     onEnter={() => void send()}
                   />
@@ -249,7 +247,6 @@ export function DrillPanel({
           Nothing needs you
         </div>
       )}
-      {drill?.also && <div className="drill-also">Also: {drill.also}</div>}
       {open.length > 0 && (
         <div className="drill-foot">
           {count > 0 && (
@@ -287,8 +284,8 @@ export function DrillPanel({
               You decide
             </button>
             {!writing && (
-              <button type="button" className="btn quiet" onClick={() => setWriting(true)} title="Add your own words">
-                In your words
+              <button type="button" className="icon-btn tip up" aria-label="In your words" data-tip="In your words" onClick={() => setWriting(true)}>
+                <Icon name="pen" />
               </button>
             )}
             <button type="button" className="btn dark drill-send" disabled={sending || handing || (!count && !words.trim())} onClick={() => void send()}>
@@ -297,6 +294,7 @@ export function DrillPanel({
           </div>
         </div>
       )}
+      {drill?.also && <div className="drill-also">Also: {drill.also}</div>}
     </aside>
   );
 }

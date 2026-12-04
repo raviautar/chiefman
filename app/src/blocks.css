@@ -251,6 +251,10 @@
   color: #c2410c;
   font-weight: 600;
 }
+.drill .tray-chip {
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
 .tray-chip svg {
   width: 12px;
   height: 12px;
@@ -388,12 +392,19 @@ button.drill-line:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 .drill-line-t {
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 40px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.drill-line-t b {
+/* What went, never cut before the item's words are. */
+.drill-said {
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--ink, #0c0c0e);
 }
@@ -406,23 +417,19 @@ button.drill-line:hover:not(:disabled) {
   color: var(--t2, #5f5f67);
   font-size: 13px;
 }
-.drill-also {
+.drill .drill-also {
+  margin: auto 0 0;
+  padding: 16px 4px 0;
   font-size: 12px;
   line-height: 16px;
-  color: var(--t2, #5f5f67);
-  padding: 4px 4px 0;
+  color: var(--t3, #9b9ba3);
 }
 /* The foot: his answers in the tray, then You decide and one Send. */
 .drill-foot {
-  position: sticky;
-  bottom: -16px;
-  margin: auto -16px -16px;
-  padding: 12px 16px 16px;
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: inherit;
-  border-radius: 0 0 16px 16px;
 }
 .drill-tray {
   display: flex;
@@ -433,6 +440,14 @@ button.drill-line:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.drill-buttons .btn {
+  white-space: nowrap;
+  flex: none;
+}
+.drill-buttons .icon-btn {
+  flex: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t3, #9b9ba3) 50%, transparent);
 }
 .drill-send {
   margin-left: auto;
