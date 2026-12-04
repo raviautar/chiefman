@@ -50,14 +50,14 @@ export function Picker({
       )}
       <div className="picker-row">
         {MODELS.map(([id, label]) => (
-          <button key={id} className={id === model ? 'on' : ''} onClick={() => onPick('model', id)}>
+          <button key={id} className={id === model ? 'on' : ''} onClick={() => (onPick('model', id), onClose())}>
             {label}
           </button>
         ))}
       </div>
       <div className="picker-row">
         {EFFORTS.map((e) => (
-          <button key={e} className={e === effort ? 'on' : ''} onClick={() => onPick('effort', e)}>
+          <button key={e} className={e === effort ? 'on' : ''} onClick={() => (onPick('effort', e), onClose())}>
             {e}
           </button>
         ))}

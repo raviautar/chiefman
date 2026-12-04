@@ -7,7 +7,7 @@ import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, ent
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { NowFailed, NowLine, nowText, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
-import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, type CardSend } from './Blocks';
+import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, turnDid, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
@@ -224,28 +224,16 @@ export function askState(items: Item[], pending: Pending[] = []) {
 }
 
 // A reply's questions as card rows, with his picks so far, or once closed
-// with what each went with. A recommended choice counts as picked until he
-// picks another or takes it back.
+// with what each went with. Nothing starts picked: a send carries only what
+// he picked or typed; You decide takes the recommended choice.
 function askRows(id: string, asks: Ask[], bundle: Bundle, closed?: Closed): QRow[] {
   return asks.map((a) => {
     const key = `${id}:${a.n}`;
     const e = closed ? undefined : bundle[key];
     const done = !closed ? undefined : closed.how === 'words' ? 'in your words' : closed.again?.includes(plainWords(a.q)) ? 'asked again' : closed.by?.[a.n] || 'skipped';
     const choices = (a.options as unknown[]).map(choiceOf);
-    const rec = !closed && !e && a.kind !== 'words' && a.kind !== 'text' ? choices.find((c) => c.recommended) : undefined;
-    return { key, n: a.n, q: a.q, kind: a.kind as Kind, choices, picks: e?.picks ?? (rec ? [rec.label] : []), words: e?.words ?? '', done };
+    return { key, n: a.n, q: a.q, kind: a.kind as Kind, choices, picks: e?.picks ?? [], words: e?.words ?? '', done };
   });
-}
-
-// His answers with the recommended picks he left as they are.
-function withPicked(bundle: Bundle, rows: QRow[]): Bundle {
-  const out = { ...bundle };
-  for (const r of rows) {
-    if (out[r.key] || r.done != null) continue;
-    const e = entryFor(r.n, r.kind, r.picks, r.words);
-    if (e) out[r.key] = e;
-  }
-  return out;
 }
 
 // How each of the box's replies shows: its text, and the cards under it.
@@ -621,7 +609,7 @@ export function ChatView({
   const ownKey = liveItem ? `${liveItem.id}:words` : '';
   const liveKeys = liveItem?.asks ? [...liveItem.asks.map((a) => `${liveItem.id}:${a.n}`), ownKey] : [];
   const liveRows = liveItem?.asks && !closed ? askRows(liveItem.id, liveItem.asks, bundle) : [];
-  const answers = compose(withPicked(bundle, liveRows), liveKeys);
+  const answers = compose(bundle, liveKeys);
   // Claude Code's own question (it offers "Type something"): it works as the
   // widgets under a reply do. A click marks a pick; the field's Send sends
   // his picks or his words. Other menus answer on the click.
@@ -630,14 +618,15 @@ export function ChatView({
   const special = !!menu && (!!menu.perm || menu.plan !== undefined);
   // What is picked, his picks first; check boxes start as the box shows them.
   const menuKey = menu ? menu.question + '|' + menu.options.map((o) => `${o.n}.${o.label}`).join('|') : '';
-  // One choice: the recommended one counts as picked until he picks another.
+  // One choice: nothing is picked until he picks; Enter takes the
+  // recommended one.
   const ticked = !menu
     ? []
     : ticks?.key === menuKey
       ? ticks.on
       : menu.multi
         ? menu.options.filter((o) => o.box && o.checked && o.n !== menu.free).map((o) => o.n)
-        : menu.options.filter((o) => o.n !== menu.free && choiceOf(o.label).recommended).slice(0, 1).map((o) => o.n);
+        : [];
   // Claude Code's question as one card row: its choices, his picks.
   const menuChoices = menu && question ? shownOptions(menu).filter((o) => !menu.multi || o.box) : [];
   const menuN = (label: string) => menuChoices.find((o) => choiceOf(o.label).label === label)?.n;
@@ -733,10 +722,9 @@ export function ChatView({
 
   const setMenuPicks = (labels: string[]) => setPicks(labels.map(menuN).filter((n): n is number => n != null));
 
-  // A recommended choice he takes back stays taken back: an empty answer.
   function pickOn(r: QRow, picks: string[]) {
     if (r.key === 'menu') setMenuPicks(picks);
-    else setEntry(r.key, entryFor(r.n, r.kind, picks, r.words) ?? (r.choices.some((c) => c.recommended) ? { n: r.n, text: '', picks: [], words: '' } : null));
+    else setEntry(r.key, entryFor(r.n, r.kind, picks, r.words));
   }
 
   function clearCard() {
@@ -1537,7 +1525,7 @@ export function ChatView({
                   cards={cards.cards}
                   live={cards.live}
                   shut={cards.shut}
-                  after={cards.after}
+                  after={cards.after != null && turnDid(cards.after) != null ? cards.after : undefined}
                   keys={m.id === replies.owner ? cardKeys : undefined}
                   onSend={sendCard(m.id)}
                   onQuote={quoteCard}
