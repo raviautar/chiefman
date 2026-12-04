@@ -224,3 +224,220 @@
   text-decoration-color: var(--t3);
   text-underline-offset: 2px;
 }
+
+/* ---- chips: a fact (fill, ink words), a state (its tint, its small text
+   colour), an answer in the tray ---- */
+.fact-chip,
+.state-chip,
+.tray-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.state-chip.asks {
+  background: color-mix(in srgb, #ff9e64 14%, transparent);
+  color: #c2410c;
+  font-weight: 600;
+}
+.tray-chip svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+  color: var(--t2, #5f5f67);
+}
+@media (prefers-color-scheme: dark) {
+  .state-chip.asks {
+    background: color-mix(in srgb, #ff9e64 22%, transparent);
+    color: #ff9e64;
+  }
+}
+
+/* ---- the chief's drill-down (Drill.tsx): a panel of card rows, docked
+   at the right from 1180, floating above the message box below that ---- */
+.drill-dock {
+  width: 368px;
+}
+.drill-dock > .drill {
+  width: 360px;
+  background: var(--panel, rgba(242, 242, 246, 0.78));
+  border-radius: 16px;
+}
+.drill {
+  width: 360px;
+  gap: 8px;
+  padding: 12px 16px 16px;
+}
+.drill.float {
+  right: 12px;
+  bottom: calc(var(--field-h, 100px) + 12px);
+  max-height: calc(100% - 72px - var(--field-h, 100px));
+  border-radius: 22px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.drill .drill-head {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0 0 4px;
+}
+.drill-crown {
+  display: inline-flex;
+  color: var(--ink, #0c0c0e);
+}
+.drill-crown svg {
+  width: 16px;
+  height: 16px;
+}
+.drill-name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.drill .drill-hide {
+  margin-left: auto;
+}
+.drill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* One item: a white card row. */
+.drill-swipe {
+  border-radius: 16px;
+}
+.drill-row {
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.drill-row .q-row {
+  padding: 0;
+  border: 0;
+  grid-template-columns: 18px minmax(0, 1fr);
+}
+.drill-row .q-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.drill-row .q-q {
+  padding: 0;
+  line-height: 18px;
+}
+.drill-row .q-n {
+  line-height: 18px;
+  font-weight: 600;
+}
+.drill-row .q-field {
+  width: 100%;
+  flex: none;
+  border-radius: 10px;
+}
+/* Answered, skipped or handed back: one grey line; a click opens it again
+   unless it went. */
+.drill-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+button.drill-line:hover:not(:disabled) {
+  background: var(--hover, rgba(12, 12, 14, 0.04));
+  color: var(--ink, #0c0c0e);
+}
+.drill-line.done {
+  cursor: default;
+}
+.drill-line svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.drill-n {
+  flex: none;
+  color: var(--t3, #9b9ba3);
+  font-variant-numeric: tabular-nums;
+}
+.drill-line-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drill-line-t b {
+  font-weight: 600;
+  color: var(--ink, #0c0c0e);
+}
+.drill .drill-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 8px;
+  color: var(--t2, #5f5f67);
+  font-size: 13px;
+}
+.drill-also {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t2, #5f5f67);
+  padding: 4px 4px 0;
+}
+/* The foot: his answers in the tray, then You decide and one Send. */
+.drill-foot {
+  position: sticky;
+  bottom: -16px;
+  margin: auto -16px -16px;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: inherit;
+  border-radius: 0 0 16px 16px;
+}
+.drill-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.drill-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drill-send {
+  margin-left: auto;
+}
+.drill-words {
+  width: 100%;
+  border-radius: 10px;
+}
