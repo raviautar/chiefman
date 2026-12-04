@@ -214,7 +214,7 @@ function Strip({ spells }: { spells: Spell[] }) {
       </div>
       <div className="made-strip-t">
         <span>{clock(first, day)}</span>
-        <span>{clock(last, day)}</span>
+        {clock(last, day) !== clock(first, day) && <span>{clock(last, day)}</span>}
       </div>
     </div>
   );
@@ -485,7 +485,7 @@ function ShareMade({ made, onClose }: { made: Made; onClose: () => void }) {
       <div className="made-share" role="dialog" aria-label="Share what it made">
         <div className="made-share-frame" ref={frame} />
         <div className="made-share-acts">
-          <button type="button" className="made-share-btn main" onClick={copy} disabled={!pic}>
+          <button type="button" className="made-share-btn first" onClick={copy} disabled={!pic}>
             {SVG(done?.what === 'copied' ? TICK : COPY)}
             {done?.what === 'copied' ? 'Copied' : 'Copy image'}
           </button>
@@ -494,7 +494,7 @@ function ShareMade({ made, onClose }: { made: Made; onClose: () => void }) {
             {done?.what === 'saved' ? 'Saved' : 'Save'}
           </button>
         </div>
-        <div className="made-share-note" role="status">
+        <div className={'made-share-note' + (done && done.what !== 'copied' ? ' on' : '')} role="status">
           {done?.what === 'saved' && (
             <>
               Saved to Downloads ·{' '}
@@ -543,7 +543,7 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
   return (
     <>
       <div className="scrim" onMouseDown={onClose} />
-      <div className="made-sheet" role="dialog" aria-label={`Made in ${name}`}>
+      <div className={'made-sheet' + (sharing ? ' made-away' : '')} role="dialog" aria-label={`Made in ${name}`}>
         <Card className="made-card coach-host" icon={<KindIcon kind="made" />} label={`Made in ${name}`} title="" state={share || undefined} fixed float>
           <CoachArt kind="made" />
           <div className="coach">

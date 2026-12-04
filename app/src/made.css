@@ -128,7 +128,7 @@
 }
 .made-share-frame {
   width: 100%;
-  min-height: 120px;
+  min-height: 200px;
   display: flex;
   justify-content: center;
 }
@@ -160,7 +160,7 @@
   cursor: pointer;
   transition: transform 60ms ease;
 }
-.made-share-btn.main {
+.made-share-btn.first {
   background: var(--ink, #0c0c0e);
   color: var(--card, #fff);
 }
@@ -171,11 +171,18 @@
   opacity: 0.5;
   cursor: default;
 }
+/* While the image card shows, the sheet under it steps away. */
+.made-sheet.made-away {
+  visibility: hidden;
+}
 .made-share-note {
-  min-height: 16px;
+  display: none;
   font-size: 12px;
   line-height: 16px;
   color: var(--t2, #5f5f67);
+}
+.made-share-note.on {
+  display: block;
 }
 .made-share-link {
   padding: 0;

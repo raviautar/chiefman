@@ -53,9 +53,10 @@
 }
 
 /* Under the message box of a new box: one card at a time, dots under it. */
+/* As wide as the pill above it. */
 .protos {
   width: 100%;
-  max-width: 784px;
+  max-width: 760px;
   margin-top: 12px;
   display: flex;
   flex-direction: column;
