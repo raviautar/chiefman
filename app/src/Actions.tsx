@@ -197,6 +197,7 @@ export function Palette({
         <input
           autoFocus
           value={q}
+          placeholder="Go to a box, or do something"
           aria-label="Box or action"
           onChange={(e) => {
             setQ(e.target.value);

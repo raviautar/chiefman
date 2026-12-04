@@ -256,7 +256,7 @@ const lead = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() +
 function WaitLine({ wait }: { wait: Wait }) {
   return (
     <KindLine kind="waiting" className="live-wait" title={wait.then ? `Then ${lead(wait.then)}` : undefined} state={wait.since != null ? <Mins since={wait.since} none="Waiting" /> : undefined}>
-      {waitingOn(wait.on)}
+      {waitingOn(wait.on).replace(/^Waiting( ·)? /, '')}
     </KindLine>
   );
 }

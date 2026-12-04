@@ -626,8 +626,10 @@
   background: var(--k);
   color: #fff;
 }
-.wcard-dock .kind.st {
-  color: var(--on-st, #fff);
+/* In the kind's own colour, never the box's state: the row says that. */
+.wcard-line.wcard-dock .kind.st {
+  --k: var(--kc);
+  color: #fff;
 }
 .wcard-dock .wcard-line-t {
   color: var(--wcard-grey);
