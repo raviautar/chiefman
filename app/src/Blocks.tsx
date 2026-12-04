@@ -3,8 +3,6 @@ import { api, Widget } from './api';
 import { Card, type CardButton } from './Card';
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
 import { Check, KindIcon, Ring, Spinner } from './icons';
-import { Mins } from './Live';
-import { waitingOn } from './plain';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
 import './blocks.css';
 
@@ -87,7 +85,6 @@ function useSend(onSend: (text: string, label: string) => Promise<boolean>) {
 
 const PEN = <KindIcon kind="draft" />;
 const HAND = <KindIcon kind="turn" />;
-const CLOCK = <KindIcon kind="waiting" />;
 
 interface Common {
   live: boolean;
@@ -103,9 +100,10 @@ export const YOU_DECIDE = 'You decide: take the option you think best, and go on
 const FOR_ME = 'or find a way that does not need me.';
 
 // Up to four buttons under the reply, the first the main one; a click sends
-// its words. You decide hands the pick back. Once he answered, his own
-// message says it: the row goes.
-function Actions({ buttons, hint, live, keys, onDismiss, onSend }: Common & { buttons: string[]; hint?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
+// its words. You decide hands the pick back. Once he clicked one, the row is
+// one grey line that says what he chose (chose: the words it sent); once he
+// answered in his own words, his message says it: the row goes.
+function Actions({ buttons, hint, live, chose, keys, onDismiss, onSend }: Common & { buttons: string[]; hint?: string; chose?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
   const { busy, go } = useSend(onSend);
   useKeys(keys, {
     pick: (n) => {
@@ -116,7 +114,15 @@ function Actions({ buttons, hint, live, keys, onDismiss, onSend }: Common & { bu
     main: () => go(buttons[0]),
     dismiss: onDismiss,
   });
-  if (!live) return null;
+  if (!live)
+    return chose == null ? null : (
+      <div className="wcard-line still" title={chose}>
+        <span className="wcard-icon">
+          <Check />
+        </span>
+        <span className="wcard-line-t">{chose.trim() === YOU_DECIDE ? 'You decide' : chose}</span>
+      </div>
+    );
   const list: CardButton[] = buttons.map((b, i) => ({
     label: b,
     main: i === 0,
@@ -351,57 +357,21 @@ function Result({ label, passed, failed, fails, url, live, keys, onDismiss }: Co
   );
 }
 
-function ago(ms: number) {
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  if (m < 1440) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  return `${Math.floor(m / 1440)}d`;
-}
-
-// "Merge it" reads "then merge it"; "PR 12 …" keeps its capitals.
-const lead = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-
-const CHECK_NOW = 'Check it again now and tell me where it stands.';
-
-// What the box waits on, for how long, what it does after; Check now asks
-// for a fresh look. Once the wait is over the card goes, unless it keeps a
-// link.
-function Waiting({ on, then, url, since, live, keys, onDismiss, onSend }: Common & Extract<Widget, { kind: 'waiting' }> & { since: number | null; onSend: (t: string, label: string) => Promise<boolean> }) {
-  const { busy, go } = useSend(onSend);
-  useKeys(keys, { main: () => go(CHECK_NOW, 'Check now'), dismiss: onDismiss });
-  if (!live && !url) return null;
-  const buttons: CardButton[] = [];
-  if (url) buttons.push({ label: 'Open', onClick: () => api().openUrl(url) });
-  if (live) buttons.push({ label: 'Check now', main: true, onClick: () => go(CHECK_NOW, 'Check now'), disabled: busy, title: enter(keys) });
-  return (
-    <Card
-      icon={CLOCK}
-      title={waitingOn(on)}
-      state={live && since != null ? <Mins since={since} fmt={ago} /> : undefined}
-      tone={live ? 'waiting' : undefined}
-      done={!live}
-      line={waitingOn(on, true)}
-      hint={away(keys)}
-      buttons={buttons}
-    >
-      {then ? <div className="bk-then">Then {lead(then)}</div> : undefined}
-    </Card>
-  );
-}
+// What Check now sends (Live.tsx shows it on the line above the message box).
+export const CHECK_NOW = 'Check it again now and tell me where it stands.';
 
 // The cards under one reply, in the order written. live: he has not sent
-// anything of his own since the reply; waitLive: nor has the box said more;
-// shut: the cards whose own button sent a message, with its words; after:
-// his own next message. keys: this reply's newest open card takes the keys.
+// anything of his own since the reply; shut: the cards whose own button sent
+// a message, with its words; after: his own next message. keys: this reply's
+// newest open card takes the keys. A waiting block shows no card here: the
+// one line above the message box says what it waits on while it waits, and
+// a finished wait leaves nothing behind.
 export function Cards({
   id,
   cards,
   live,
-  waitLive,
   shut,
   after,
-  since,
   keys,
   onSend,
   onQuote,
@@ -410,17 +380,15 @@ export function Cards({
   id: string;
   cards: CardData[];
   live: boolean;
-  waitLive: boolean;
   shut: Map<number, string>;
   after?: string;
-  since: number | null;
   keys?: MutableRefObject<CardKeys | null>;
   onSend: Send;
   onQuote: (quote: string) => void;
   onDismiss: () => void;
 }) {
   const [, setTick] = useState(0);
-  const open = (i: number) => (cards[i].kind === 'waiting' ? waitLive : live) && !shut.has(i) && !dismissed.has(`${id}:${i}`);
+  const open = (i: number) => cards[i].kind !== 'waiting' && live && !shut.has(i) && !dismissed.has(`${id}:${i}`);
   // What a finished your-turn card says happened.
   const did = (i: number) => {
     if (open(i)) return undefined;
@@ -446,11 +414,11 @@ export function Cards({
             onDismiss();
           },
         };
-        if (c.kind === 'actions') return <Actions key={i} {...common} buttons={c.buttons} hint={c.hint} onSend={send(i, 'actions')} />;
+        if (c.kind === 'actions') return <Actions key={i} {...common} buttons={c.buttons} hint={c.hint} chose={shut.get(i)} onSend={send(i, 'actions')} />;
         if (c.kind === 'draft') return <Draft key={i} {...common} where={c.where} text={c.text} onQuote={onQuote} />;
         if (c.kind === 'turn') return <Turn key={i} {...common} id={`${id}:${i}`} steps={c.steps} did={did(i)} onSend={send(i, 'turn')} />;
         if (c.kind === 'result') return <Result key={i} {...common} {...c} />;
-        return <Waiting key={i} {...common} {...c} since={since} onSend={send(i, 'waiting')} />;
+        return null;
       })}
     </div>
   );

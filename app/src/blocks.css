@@ -139,10 +139,6 @@
   font-size: var(--small);
 }
 
-.bk-then {
-  color: var(--t2);
-}
-
 /* A line that is only a PR, ticket or run link: a small card. */
 .md a.md-card {
   display: flex;

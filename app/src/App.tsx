@@ -504,7 +504,7 @@ export function App() {
 
   // Cmd+K's "Edit an earlier message" and "Search what you sent" open the
   // message box's own lists.
-  const popIn = (kind: 'edit' | 'search') => {
+  const popIn = (kind: 'edit' | 'search' | 'check') => {
     setView('chat');
     setTimeout(() => window.dispatchEvent(new CustomEvent('chiefman:pop', { detail: kind })), 60);
   };
@@ -983,6 +983,7 @@ export function App() {
       : []),
     ...(onBox && live && box!.mode ? [{ label: 'Next mode', hint: '⇧⇥', run: () => void cycleMode() }] : []),
     ...(onBox && live && box!.status === 'working' ? [{ label: 'Interrupt', hint: 'Esc', run: () => void interrupt(box!) }] : []),
+    ...(onBox && live && box!.status !== 'working' && !box!.menu && (box!.tab === 'waiting' || !!box!.live) ? [{ label: 'Check now', run: () => popIn('check') }] : []),
     ...(onBox ? skills.map((s) => ({ label: s.label, run: () => void runSkill(s) })) : []),
     ...(onBox && box!.name === 'chief' && asks > 0 && !drillShown ? [{ label: 'Show the drill-down', run: () => showPanel(true) }] : []),
     ...(drillShown ? [{ label: 'Hide the drill-down', run: () => showPanel(false) }] : []),

@@ -15,6 +15,33 @@
   padding: 0 14px 6px;
 }
 
+/* The one line for a wait; Check now (and Open) only on hover, or once the
+   keyboard is in it. */
+.dock-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+.dock-line > .wcard {
+  flex: 1;
+  min-width: 0;
+}
+.dock-acts {
+  display: none;
+  flex: none;
+  gap: 4px;
+}
+.dock-line:hover .dock-acts,
+.dock-line:focus-within .dock-acts {
+  display: inline-flex;
+}
+.dock-acts .btn {
+  min-height: 22px;
+  padding: 2px 10px;
+  font-size: var(--small);
+}
+
 .live-list,
 .todo-list {
   display: flex;

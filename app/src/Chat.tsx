@@ -7,7 +7,7 @@ import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, ent
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { NowFailed, NowLine, nowText, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
-import { CardData, CardKeys, Cards, inferActions, isDismissed, type CardSend } from './Blocks';
+import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
@@ -305,7 +305,7 @@ function replyViews(items: Item[], open: boolean, busy: boolean, pending: Pendin
     if (m.tail && !(busy && i > lastTurn)) text = [text, m.tail].filter(Boolean).join('\n\n');
     if (!cards.length && text === m.t) return;
     views.set(m.id, { text, cards, live, waitLive: live && i === lastReply, shut, after: next[i] });
-    if (live && cards.some((_c, n) => !shut.has(n))) owner = m.id;
+    if (live && cards.some((c, n) => c.kind !== 'waiting' && !shut.has(n))) owner = m.id;
   });
   return { views, owner };
 }
@@ -600,6 +600,19 @@ export function ChatView({
   const [, setCardTick] = useState(0);
   const sends = cardSends(items, pending);
   const replies = replyViews(items, !closed, box.status === 'working', pending, sends);
+  // The newest reply's open waiting card: the one line above the message
+  // box says it, with what runs; the reply shows no card for it.
+  const waitNow = (() => {
+    for (const [id, v] of replies.views) {
+      if (!v.waitLive) continue;
+      const n = v.cards.findIndex((c, i) => c.kind === 'waiting' && !v.shut.has(i) && !isDismissed(`${id}:${i}`));
+      const c = v.cards[n];
+      if (!c || c.kind !== 'waiting') continue;
+      const ts = items.find((x) => x.id === id)?.ts;
+      return { at: id, card: n, on: c.on, then: c.then, url: c.url, since: ts ? Date.parse(ts) : null };
+    }
+    return null;
+  })();
   const liveItem = asked.live ? items.find((i) => i.id === asked.live) : undefined;
   // The live card's own "In your words" waits under this key.
   const ownKey = liveItem ? `${liveItem.id}:words` : '';
@@ -680,6 +693,18 @@ export function ChatView({
     keepQuote(quote, '');
     input.current?.focus();
   }
+
+  // Check now, from the line above the message box (on hover) or Cmd+K: the
+  // box looks again at what it waits on. It shows as a small tag.
+  function checkNow() {
+    if (blocked) return;
+    const at = waitNow?.at ?? [...items].reverse().find((x) => x.k === 'box' && !x.mono)?.id;
+    if (at) keepCardSent(CHECK_NOW, at, waitNow ? `${at}:${waitNow.card}` : `${at}:check`, 'waiting', 'Check now');
+    stick.current = true;
+    void onSend(CHECK_NOW);
+  }
+  const checkRef = useRef(checkNow);
+  checkRef.current = checkNow;
 
   // The chat closes (another box) with words in the reply bubble: they join
   // this box's saved draft.
@@ -1040,10 +1065,11 @@ export function ChatView({
     setTimeout(() => input.current?.focus(), 0);
   }, [incoming?.seq]);
 
-  // Cmd+K opens the same lists as Esc twice and Ctrl+R.
+  // Cmd+K opens the same lists as Esc twice and Ctrl+R, and checks a wait.
   useEffect(() => {
     const open = (e: Event) => {
       const kind = (e as CustomEvent).detail;
+      if (kind === 'check') return checkRef.current();
       if (kind === 'edit') setPop({ kind: 'edit', at: 0 });
       else if (kind === 'search') setPop({ kind: 'search', q: '', at: 0 });
       if (kind === 'edit') setTimeout(() => input.current?.focus(), 0);
@@ -1289,11 +1315,6 @@ export function ChatView({
     if (t.k === 'work' && t.turn && r.k === 'box' && !r.mono && (!folds[r.id] || unfolded.has(r.id))) under.set(r.id, t);
   }
   const taken = new Set([...under.values()].map((t) => t.id));
-  // An agent that still runs shows once: on the line above the message box
-  // while its turn is the last one, else on its own turn's line.
-  const turns = items.filter((i) => i.k === 'work' && !!i.turn);
-  const lastTurn = turns[turns.length - 1];
-  const olderAgents = new Set(turns.slice(0, -1).flatMap((i) => (i.turn!.agents || []).map((a) => a.id)));
   // The row Cmd+F is on: the item itself, or the reply whose turn it is.
   let holder: string | null = null;
   if (findNow) {
@@ -1369,7 +1390,6 @@ export function ChatView({
       item={t}
       paneId={box.paneId ?? box.lastPane ?? null}
       canAsk={!blocked}
-      last={t.id === lastTurn?.id}
       onAsk={(x) => {
         keepCardSent(x, t.id, `${t.id}:fix`, 'fix', 'Ask it to fix');
         stick.current = true;
@@ -1417,11 +1437,12 @@ export function ChatView({
                 <YouText text={asked.answers[m.id]} attachDir={attachDir} onOpen={onOpen} />
               </div>
             ) : null;
-          // A card's button press: its card says what happened (your turn),
-          // or a small tag of the button on his side; its words on hover.
+          // A card's button press: its card folds to a line that says what
+          // he chose (your turn, buttons), or a small tag of the button on
+          // his side; its words on hover.
           const byCard = m.k === 'you' ? sends.get(m.id) : undefined;
           if (byCard && byCard.kind !== 'asks')
-            return byCard.kind === 'turn' ? null : (
+            return byCard.kind === 'turn' || byCard.kind === 'actions' ? null : (
               <div key={m.id} className={'tag' + (isFresh && !quiet.has(m.id) ? ' rise' : '')} title={m.t}>
                 {byCard.label}
               </div>
@@ -1454,7 +1475,7 @@ export function ChatView({
             return (
               <div key={m.id} className={'reply-group' + (isFresh ? ' rise' : '')} data-item={m.id}>
                 <QuestionCard
-                  rows={m.asked.map((r, i) => ({ key: `${m.id}:${i}`, n: i + 1, q: r.q, kind: 'words', choices: [], picks: [], words: '', done: r.a }))}
+                  rows={m.asked.map((r, i) => ({ key: `${m.id}:${i}`, n: i + 1, q: r.q, kind: 'words', choices: [], picks: [], words: '', done: r.a.trim() === MENU_DECIDE ? 'you decide' : r.a }))}
                   live={false}
                   done
                   title={m.t === 'Its plan' ? 'Its plan' : undefined}
@@ -1475,7 +1496,8 @@ export function ChatView({
           // in its column.
           const view = replies.views.get(m.id);
           const text = view ? view.text : m.t;
-          const cards = view && view.cards.length ? view : null;
+          // A waiting block shows on the line above the message box only.
+          const cards = view && view.cards.some((c) => c.kind !== 'waiting') ? view : null;
           const t = under.get(m.id);
           if (!m.asks?.length && !cards && !t)
             return !text.trim() ? null : (
@@ -1511,8 +1533,6 @@ export function ChatView({
                   id={m.id}
                   cards={cards.cards}
                   live={cards.live}
-                  waitLive={cards.waitLive}
-                  since={m.ts ? Date.parse(m.ts) : null}
                   shut={cards.shut}
                   after={cards.after}
                   keys={m.id === replies.owner ? cardKeys : undefined}
@@ -1537,7 +1557,7 @@ export function ChatView({
         {pending.map((p) => {
           const byCard = sends.get(p.id);
           if (byCard && byCard.kind !== 'asks')
-            return byCard.kind === 'turn' && !p.queued ? null : (
+            return (byCard.kind === 'turn' || byCard.kind === 'actions') && !p.queued ? null : (
               <div key={p.id} className="tag" title={p.t}>
                 {byCard.label}
                 {p.queued && <span className="queued">queued</span>}
@@ -1701,7 +1721,7 @@ export function ChatView({
           if (e.dataTransfer.files.length) attach(e.dataTransfer.files);
         }}
       >
-        {!pop && !slash.open && !closed && <LiveDock box={box} hide={olderAgents} />}
+        {!pop && !slash.open && !closed && <LiveDock box={box} wait={waitNow} onCheck={box.status !== 'working' && !menu ? checkNow : undefined} />}
         {!pop && slash.list}
         {pop && (
           <div className="pop-list" role="listbox" aria-label={popTitle}>

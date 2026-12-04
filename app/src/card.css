@@ -365,6 +365,14 @@
   background: transparent;
   cursor: default;
 }
+/* A line that only says what happened: nothing opens. */
+.wcard-line.still,
+.wcard-line.still:hover,
+.wcard-line.still:active {
+  color: var(--wcard-grey);
+  background: transparent;
+  cursor: default;
+}
 /* A finished line of several lines: its icon at the top. */
 .wcard-line.wcard-lines {
   align-items: flex-start;

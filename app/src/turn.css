@@ -9,11 +9,6 @@
 .turn-facts {
   font-weight: var(--regular);
 }
-/* An agent the turn started that still runs: the working mark before it. */
-.turn-live .dot {
-  margin-right: 6px;
-  vertical-align: 1px;
-}
 .turn-body {
   display: flex;
   flex-direction: column;

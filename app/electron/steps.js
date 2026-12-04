@@ -95,7 +95,7 @@ function describe(name, input) {
       return step(`Search the web for "${clip(i.query, 60)}"`);
     case 'Agent':
     case 'Task':
-      return step(`Agent: ${i.description || 'a task'}`, { agent: true });
+      return step(`Agent: ${i.description || 'a task'}`, { agent: true, ...(i.run_in_background ? { bgAgent: true } : {}) });
     case 'Skill':
       return step(`Run the ${String(i.skill || '').replace(/^[\w.-]+:/, '') || 'a'} skill`);
     case 'ToolSearch':
@@ -319,7 +319,7 @@ function summarize(steps, ms, prs, fresh) {
     // Its question and his answer show in the chat on their own.
     if (s.tool === 'AskUserQuestion' || s.tool === 'ExitPlanMode') continue;
     if (s.agent && !s.failed) {
-      agents.push({ id: s.id, say: s.say.replace(/^Agent: /, ''), ...(s.done ? {} : { running: true }) });
+      agents.push({ id: s.id, say: s.say.replace(/^Agent: /, ''), ...(s.done ? {} : { running: true }), ...(s.bgAgent ? { bg: true } : {}) });
       continue;
     }
     if (s.bg && !s.failed) {
@@ -401,14 +401,12 @@ function summarize(steps, ms, prs, fresh) {
     const svc = new Set(changes.map((c) => c.service));
     parts.push(svc.size === 1 ? `${plural(changes.length, [...svc][0] + ' change')}` : `${changes.length} changes elsewhere`);
   }
-  if (agents.length) parts.push(plural(agents.length, 'agent'));
-  // Background commands and watches are counted on the line only when the
-  // turn did nothing else; the open card lists them either way.
-  const cmds = background.filter((b) => b.kind === 'command').length;
-  const watches = background.length - cmds;
+  // What ran on its own (background agents, commands, watches) is not
+  // counted: while it runs, the line above the message box says so, and once
+  // it ended it leaves no line behind. The open card lists them either way.
+  const fg = agents.filter((a) => !a.bg).length;
+  if (fg) parts.push(plural(fg, 'agent'));
   const alone = !parts.length;
-  if (cmds && alone) parts.push(plural(cmds, 'background command'));
-  if (watches && alone) parts.push(plural(watches, 'watch', 'watches'));
   // A turn that only failed one thing names it.
   if (failed.length === 1 && alone) parts.push(`Failed: ${failed[0].say}`);
   else if (failed.length) parts.push(`${failed.length} failed`);

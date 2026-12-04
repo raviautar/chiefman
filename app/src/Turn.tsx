@@ -17,46 +17,18 @@ export function took(ms: number | null | undefined) {
 
 const Out = () => <Icon name="out" className="turn-out" />;
 
-// The facts of the line; a failure count in red. While an agent the turn
-// started still runs, its count has the working mark and its minutes.
-function Facts({ text, since, state }: { text: string; since?: number | null; state?: State | null }) {
-  const parts = text.split(' · ');
+// The facts of the line; a failure count in red.
+function Facts({ text }: { text: string }) {
   return (
     <>
-      {parts.map((p, i) => {
-        const live = since != null && /^\d+ agents?$/.test(p);
-        return (
-          <span key={i} className={/^(\d+ failed$|Failed: )/.test(p) ? 'turn-bad' : live ? 'turn-live' : undefined}>
-            {i > 0 && ' · '}
-            {live && <StateDot state={state || 'working'} />}
-            {p}
-            {live && ' running'}
-            {live && <Mins since={since!} pre=" · " />}
-          </span>
-        );
-      })}
+      {text.split(' · ').map((p, i) => (
+        <span key={i} className={/^(\d+ failed$|Failed: )/.test(p) ? 'turn-bad' : undefined}>
+          {i > 0 && ' · '}
+          {p}
+        </span>
+      ))}
     </>
   );
-}
-
-// The facts without the agents, commands and watches that still run: "2
-// files · 1 agent" with its one agent running reads "2 files".
-const RUNS: [RegExp, string, string][] = [
-  [/^(\d+) agents?$/, 'agent', 'agents'],
-  [/^(\d+) background commands?$/, 'background command', 'background commands'],
-  [/^(\d+) watch(es)?$/, 'watch', 'watches'],
-];
-function withoutRunning(text: string, running: [number, number, number]) {
-  return text
-    .split(' · ')
-    .map((p) => {
-      const k = RUNS.findIndex(([re]) => re.test(p));
-      if (k < 0) return p;
-      const n = Number(RUNS[k][0].exec(p)![1]) - running[k];
-      return n > 0 ? `${n} ${n === 1 ? RUNS[k][1] : RUNS[k][2]}` : '';
-    })
-    .filter(Boolean)
-    .join(' · ');
 }
 
 // A change or an output, read from the box's log when he opens it.
@@ -215,11 +187,10 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 // The line of facts under a turn's last reply; a click opens what the turn
-// did, by kind, so nothing is out of reach. An agent the turn started that
-// still runs shows here with its minutes, unless this is the last turn: then
-// the line above the message box shows it, and this line leaves it out (and
-// its commands and watches that still run).
-export function TurnCard({ item, paneId, onAsk, canAsk, last }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean; last?: boolean }) {
+// did, by kind, so nothing is out of reach. What it started that runs on its
+// own is not on the line: the line above the message box shows it while it
+// runs.
+export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean }) {
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(false);
   // Cmd+F on a place in this card opens it.
@@ -231,17 +202,10 @@ export function TurnCard({ item, paneId, onAsk, canAsk, last }: { item: Item; pa
   }, [found]);
   const t = item.turn!;
   const writes = (w: string) => (w === 'draft' ? 'draft' : w === 'sent' ? 'sent' : undefined);
-  // Its agents that still run after the turn ended, and since when the
-  // first of them runs; the minutes tick while one does.
-  const box = useAgentRuns(paneId);
-  const runs = box?.runs;
+  // Its agents that still run after the turn ended: marked so in the card.
+  const runs = useAgentRuns(paneId)?.runs;
   const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
-  const since = live.size ? Math.min(...[...live].map((id) => runs![id])) : null;
-  // The last turn's commands and watches that still run show above the
-  // message box too: there only.
-  const bg = last ? (t.background || []).filter((b) => box?.bg.includes(b.id)) : [];
-  const watching = bg.filter((b) => b.kind === 'watch').length;
-  const facts = last && (live.size || bg.length) ? withoutRunning(item.t, [live.size, bg.length - watching, watching]) : item.t;
+  const facts = item.t;
   if (!facts) return null;
   return (
     <Card
@@ -253,7 +217,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk, last }: { item: Item; pa
       icon={<Icon name="steps" />}
       title={
         <span className="turn-facts">
-          <Facts text={facts} since={last ? null : since} state={box?.tab} />
+          <Facts text={facts} />
         </span>
       }
       state={open ? took(t.ms) : undefined}

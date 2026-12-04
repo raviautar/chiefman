@@ -166,10 +166,10 @@ function RunRow({ it }: { it: LiveItem }) {
   );
 }
 
-// "2 agents · 1 command running · 4m", one quiet line above the message
-// box while things run in the open box, after a tile in the box's state
-// colour that flickers while it works, the minutes live. A click opens each
-// one.
+// What runs and its minutes ("Watch the long job · 4m"), one quiet line
+// above the message box while things run in the open box, after a tile in
+// the box's state colour that flickers while it works, the minutes live. A
+// click opens each one.
 function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state: Box['tab'] }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<LiveItem[] | null>(null);
@@ -199,7 +199,8 @@ function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state:
       icon={<KindIcon kind="runs" state={state} />}
       line={
         <span className="live-line">
-          {what} running
+          {sum.on}
+          {sum.more ? ` and ${sum.more} more` : ''}
           <Mins since={sum.since} pre=" · " />
         </span>
       }
@@ -239,29 +240,65 @@ function TodoCard({ todo }: { todo: Todo }) {
   );
 }
 
-// What runs without the agents in hide: those show on their own turn's
-// line instead. Null when nothing else runs.
-function leaveOut(l: LiveSum, hide: Set<string>): LiveSum | null {
-  const runs = l.agentRuns || [];
-  const keep = runs.filter((a) => !hide.has(a.id));
-  if (keep.length === runs.length) return l;
-  const agents = l.agents - (runs.length - keep.length);
-  if (agents + l.commands + l.watches <= 0) return null;
-  const since = Math.min(...keep.map((a) => a.since), l.otherSince ?? Infinity);
-  return { ...l, agents, agentRuns: keep, since: Number.isFinite(since) ? since : l.since };
+// What the box waits on outside it (its waiting block, else its tab's own
+// words) and since when.
+export interface Wait {
+  on: string;
+  then?: string;
+  url?: string;
+  since: number | null;
 }
 
-// Above the message box, only while there is something: what runs on its
-// own, and the todo list while some of it is left. hide: agents whose turn
-// is not the last one; their own turn's line shows them.
-export function LiveDock({ box, hide }: { box: Box; hide?: Set<string> }) {
-  const l = box.live && hide?.size ? leaveOut(box.live, hide) : box.live;
+// "Merge it" reads "then merge it"; "PR 12 …" keeps its capitals.
+const lead = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
+// "Waiting · the deploy · 12m": one quiet line; what it does after on hover.
+function WaitLine({ wait }: { wait: Wait }) {
+  return (
+    <div className="wcard-line still live-wait" title={wait.then ? `Then ${lead(wait.then)}` : undefined}>
+      <span className="wcard-icon">
+        <KindIcon kind="waiting" />
+      </span>
+      <span className="wcard-line-t live-line">
+        {waitingOn(wait.on)}
+        {wait.since != null && <Mins since={wait.since} pre=" · " />}
+      </span>
+    </div>
+  );
+}
+
+// Above the message box, only while there is something: one line for a
+// wait, what runs on its own with its minutes, else what it waits on outside
+// it; and the todo list while some of it is left. Check now (and Open, for a
+// wait with a link) shows on hover of the line; Cmd+K has it too.
+export function LiveDock({ box, wait, onCheck }: { box: Box; wait?: Wait | null; onCheck?: () => void }) {
+  const l = box.paneId ? box.live : null;
+  const out = !l ? wait || (box.tab === 'waiting' && box.wait ? { on: box.wait.replace(/^Waiting · /, ''), since: box.said?.at ?? null } : null) : null;
   // A list left half done when the box stopped says nothing new.
   const t = box.status === 'working' || box.tab === 'working' || box.tab === 'waiting' || box.menu ? box.todo : null;
-  if ((!l || !box.paneId) && !t) return null;
+  if (!l && !out && !t) return null;
+  const url = wait?.url;
   return (
     <div className="live-dock">
-      {l && box.paneId && <RunsCard paneId={box.paneId} sum={l} state={box.tab} />}
+      {(l || out) && (
+        <div className="dock-line">
+          {l ? <RunsCard paneId={box.paneId!} sum={l} state={box.tab} /> : <WaitLine wait={out!} />}
+          {(onCheck || url) && (
+            <span className="dock-acts">
+              {url && (
+                <button type="button" className="btn quiet" onClick={() => api().openUrl(url)}>
+                  Open
+                </button>
+              )}
+              {onCheck && (
+                <button type="button" className="btn quiet" onClick={onCheck} title="Ask it to look again now">
+                  Check now
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      )}
       {t && <TodoCard todo={t} />}
     </div>
   );
