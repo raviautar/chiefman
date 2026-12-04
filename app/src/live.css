@@ -21,7 +21,17 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  max-width: 100%;
+  max-width: calc(100% + 6px);
+  margin-left: -6px;
+}
+/* The row carries the line's hanging margin, so it measures the whole line. */
+.dock-line > .wcard-line {
+  margin: 0;
+}
+.dock-line:has(> .wcard) {
+  align-self: stretch;
+  max-width: none;
+  margin-left: 0;
 }
 .dock-line > .wcard {
   flex: 1;

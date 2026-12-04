@@ -258,6 +258,8 @@ function takeResult(step, block, r) {
   const failed = !!(block && block.is_error);
   const denied = /^\s*(\[Request interrupted|The user (doesn't|does not|didn't)|User rejected|Permission (for|to) .* (denied|was denied)|<tool_use_error>)/i.test(text);
   step.done = true;
+  // Agents run on their own by default now: only the result says so.
+  if (step.agent && r && typeof r === 'object' && r.status === 'async_launched') step.bgAgent = true;
   if (failed && !denied && !QUIET_FAILS.has(step.tool) && !step.browser) {
     step.failed = true;
     step.tail = lastLines(text.replace(/^Exit code \d+\s*\n?/, ''), 5);
