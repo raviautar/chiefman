@@ -1,89 +1,178 @@
-/* The Mono look, set here and nowhere else: every colour, the Mac's own
-   font, three sizes, two weights, three corners, one shadow, one line.
-   Black and white; colour says a state, as the tmux tabs do, and fills the
-   boxes' and the cards' icon tiles. */
+/* The look, set here and nowhere else: gentle on the eyes and its own. A
+   soft wash behind, white cards that pop, round glass buttons. Light or dark
+   follows the Mac: every colour below has its dark twin at the foot of this
+   block. Colour says something: a box's state (the tmux tabs' colours), or
+   a card's kind. */
 :root {
+  color-scheme: light dark;
+  --bg: #f7f7f9;
+  /* The sidebar, over the Mac's vibrancy, so the desktop shows through. */
+  --panel: rgba(242, 242, 246, 0.78);
+  --card: #ffffff;
+  --fill: #f0f0f3;
+  --fill-2: #e6e6ea;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(12, 12, 14, 0.08);
   --ink: #0c0c0e;
   --ink-hover: #2c2c31;
-  --t2: #66666c;
-  --t3: #a0a0a7;
+  --on-ink: #ffffff;
+  --t2: #5f5f67;
+  --t3: #9b9ba3;
   --line: #e7e7ea;
-  --fill: #f3f3f5;
-  --fill-2: #e8e8ec;
-  --panel: #f5f5f7;
-  --white: #ffffff;
-  /* The states, in the tmux tabs' colours: each a fill and the text on it.
-     Working flickers off to a plain row with blue text; compacting goes over
-     every other state. Green, orange and pink are never small text on white:
-     there the text stays ink and the colour is a fill or a dot. */
+  /* His bubbles: slate, lighter than black, with white words. */
+  --you: #2f3238;
+  /* The undo bar: the other theme's colours. */
+  --undo: #16171b;
+  --undo-ink: #f2f2f5;
+  --undo-act: #8fb2ff;
+  --accent: #3e7bfa;
+  /* Older rules call a card or the words on ink "white". */
+  --white: var(--card);
+  /* The states, in the tmux tabs' colours: each a base colour, the words in
+     it on a tinted row (--st-text), and the words on a full fill (--on-). */
   --working: #3e7bfa;
   --on-working: #ffffff;
+  --working-text: #2563eb;
   --working-off: #5b8cff;
   --limit: #dc2626;
   --on-limit: #ffffff;
+  --limit-text: #b91c1c;
   --asks: #ff9e64;
   --on-asks: #16161e;
+  --asks-text: #c2410c;
   --waiting: #ff79c6;
   --on-waiting: #16161e;
+  --waiting-text: #be185d;
   --done: #9ece6a;
   --on-done: #16161e;
+  --done-text: #4d7c0f;
   --compacting: #8b5cf6;
   --on-compacting: #ffffff;
+  --compacting-text: #6d28d9;
+  /* A row's tint in its state's colour, and on hover. */
+  --tint: 12%;
+  --tint-hover: 17%;
+  /* The wash behind the chat: the open box's state colour. */
+  --wash-a: 7%;
   /* What failed is the limit's red. */
   --failed: var(--limit);
   /* The cards' kinds, each a tile in its colour with a white icon on it
-     (card.css); what runs now takes the box's state colour. */
+     (card.css). */
   --k-ask: #f5883a;
-  /* Your turn is yellow with an ink icon, apart from the questions'
-     orange. */
   --k-turn: #f5b722;
-  --on-k-turn: var(--ink);
+  --on-k-turn: #0c0c0e;
   --k-waiting: #e5559f;
   --k-draft: #14a39a;
   --k-permission: #e5484d;
   --k-plan: #8b5cf6;
-  --k-runs: var(--t2);
+  --k-runs: #64748b;
   --k-made: #5b5fe6;
   --passed: #4caf50;
-  /* The open box's edge, on both sides of its row: ink on this light
-     sidebar (white on a dark one). */
+  /* Share and Insights colours. */
+  --tomato: #ff5a43;
+  --tangerine: #ff9e3d;
+  --blush: #ffb2ec;
+  --pine: #0d4a3e;
+  --violet: #8b5cf6;
   --edge: var(--ink);
-  /* The one accent: the keyboard ring and the recommended choice. */
-  --accent: var(--working);
   /* Washes laid over what is under them. */
   --hover: rgba(12, 12, 14, 0.04);
   --press: rgba(12, 12, 14, 0.08);
   --thumb: rgba(12, 12, 14, 0.2);
-  --veil: rgba(12, 12, 14, 0.55);
-  --on-ink-2: rgba(255, 255, 255, 0.72);
-  --on-ink-fill: rgba(255, 255, 255, 0.14);
-  /* Lines inside a bubble follow its text, so they read on grey and black. */
+  --veil: rgba(12, 12, 14, 0.45);
+  --on-ink-2: color-mix(in srgb, var(--on-ink) 72%, transparent);
+  --on-ink-fill: color-mix(in srgb, var(--on-ink) 14%, transparent);
   --line-in: color-mix(in srgb, currentColor 18%, transparent);
   /* Cmd+F: every place the words are, and the one he is on. */
   --mark: rgba(255, 196, 0, 0.32);
   --mark-now: rgba(255, 166, 0, 0.75);
-  --shadow: 0 8px 28px rgba(12, 12, 14, 0.12), 0 0 0 0.5px rgba(12, 12, 14, 0.1);
-  /* The two speeds, both quick: a control's state changes at once; what
-     comes or goes on screen shows within 100ms, never sliding. A working
-     mark flickers with hard cuts (flicker.ts); a spinner ticks a step at
-     each --move. */
+  /* Cards pop off the wash; sheets and the undo bar float. */
+  --pop: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06);
+  --float: 0 12px 40px rgba(0, 0, 0, 0.16), 0 0 0 0.5px var(--glass-line);
+  --shadow: var(--float);
+  /* Snappy: a control's state changes in 60 ms; what comes or goes shows
+     within 100 ms, never sliding. A working mark flickers with hard cuts
+     (flicker.ts); a spinner ticks a step at each --move. */
   --quick: 60ms;
   --move: 100ms;
-  /* The terminal reads these (Terminal.tsx). */
-  --term-bg: var(--ink);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The terminal reads these (Terminal.tsx), and swaps with the theme. */
+  --term-bg: #16171b;
   --term-ink: #ededf0;
   --term-pick: #3a3a40;
 
   --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --serif: ui-serif, 'New York', Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  --small: 12px;
-  --body: 13px;
+  /* Type: hero 48/52 serif, headline 22/28 serif, number 28/32 serif,
+     title 17/22, talk 15/22, body 13/18, small 12/16, label 11/14 caps. */
+  --hero: 48px;
+  --headline: 22px;
+  --number: 28px;
+  --title: 17px;
   --talk: 15px;
+  --body: 13px;
+  --small: 12px;
+  --label: 11px;
   --regular: 400;
   --bold: 600;
-  --r-control: 8px;
-  --r-card: 12px;
+  /* Corners: small keys, controls and rows, cards and bubbles, the pill and
+     sheets, glass buttons and chips. */
+  --r-key: 6px;
+  --r-control: 10px;
+  --r-card: 16px;
+  --r-sheet: 22px;
   --r-full: 999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0f12;
+    --panel: rgba(28, 29, 34, 0.72);
+    --card: #1b1c21;
+    --fill: #26272e;
+    --fill-2: #30313a;
+    --glass: rgba(44, 45, 52, 0.62);
+    --glass-line: rgba(255, 255, 255, 0.1);
+    --ink: #f2f2f5;
+    --ink-hover: #d9d9de;
+    --on-ink: #0c0c0e;
+    --t2: #a4a4ae;
+    --t3: #6c6c76;
+    --line: rgba(255, 255, 255, 0.08);
+    --you: #3a3e48;
+    --undo: #f2f2f5;
+    --undo-ink: #0c0c0e;
+    --undo-act: #2563eb;
+    --accent: #5b8cff;
+    --working-text: #5b8cff;
+    --limit-text: #f05252;
+    --asks-text: var(--asks);
+    --waiting-text: var(--waiting);
+    --done-text: var(--done);
+    --compacting-text: #a78bfa;
+    --tint: 22%;
+    --tint-hover: 28%;
+    --wash-a: 12%;
+    --hover: rgba(255, 255, 255, 0.05);
+    --press: rgba(255, 255, 255, 0.09);
+    --thumb: rgba(255, 255, 255, 0.2);
+    --veil: rgba(0, 0, 0, 0.55);
+    --mark: rgba(255, 196, 0, 0.26);
+    --mark-now: rgba(255, 166, 0, 0.6);
+    --pop: 0 0 0 0.5px var(--glass-line), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --float: 0 0 0 0.5px var(--glass-line), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --term-bg: #0b0c0f;
+    --term-ink: #e6e6ea;
+    --term-pick: #34353c;
+  }
+}
+
+/* The wash's colour moves to the next state in 100 ms. */
+@property --wash-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
 }
 
 html,
@@ -93,8 +182,10 @@ body,
   margin: 0;
 }
 
+/* The window itself is clear: the sidebar shows the Mac's vibrancy, the
+   main column paints the page. */
 body {
-  background: var(--white);
+  background: transparent;
   color: var(--ink);
   font-family: var(--sans);
   font-size: var(--body);
@@ -137,64 +228,107 @@ svg {
   overflow: hidden;
 }
 
-/* ---- sidebar: a grey panel inside the white window ---- */
+/* ---- sidebar: the desktop shows through it ---- */
 
 .nav {
-  width: 256px;
+  width: 264px;
   flex-shrink: 0;
   box-sizing: border-box;
-  margin: 8px 0 8px 8px;
   display: flex;
   flex-direction: column;
-  padding: 6px 8px 12px;
-  border-radius: var(--r-card);
+  padding: 0 10px 12px;
   background: var(--panel);
+  box-shadow: inset -0.5px 0 0 var(--glass-line);
   -webkit-app-region: drag;
 }
 
+/* The window's lights at the left, New box at the right. */
 .nav-top {
-  height: 28px;
+  height: 48px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  margin-bottom: 14px;
 }
 
-.new-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-full);
+/* The logo and its name; the sync sign at the right. */
+.nav-brand {
+  height: 32px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: var(--ink);
-  color: var(--white);
+  gap: 8px;
+  padding: 0 4px 0 6px;
+  margin-bottom: 10px;
+}
+.logo {
+  flex: none;
+  filter: drop-shadow(0 1px 1.5px rgba(12, 12, 14, 0.18));
+}
+.brand-name {
+  font-size: var(--talk);
+  font-weight: var(--bold);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* The sync sign: turning while boxes come back, a word for 3 s, or the
+   orange count of boxes that ask him. */
+.sync {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--small);
+  color: var(--t3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sync .spin,
+.sync svg {
+  width: 14px;
+  height: 14px;
+}
+.sync.said {
+  color: var(--t2);
+}
+.sync.said svg {
+  color: var(--done-text);
+}
+.sync-ask {
+  margin-left: auto;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--asks) var(--tint), transparent);
+  color: var(--asks-text);
+  font: inherit;
+  font-size: var(--small);
+  font-weight: var(--bold);
+  white-space: nowrap;
   cursor: pointer;
   -webkit-app-region: no-drag;
+  transition: background-color var(--quick) ease, transform var(--quick) ease;
 }
-.new-btn:hover {
-  background: var(--ink-hover);
+.sync-ask:hover {
+  background: color-mix(in srgb, var(--asks) var(--tint-hover), transparent);
 }
-.new-btn:active {
-  transform: scale(0.92);
-}
-.new-btn.on {
-  box-shadow: 0 0 0 3px var(--fill-2);
+.sync-ask:active {
+  transform: scale(0.94);
 }
 
 /* The boxes scroll in their own space above the foot. The list's last 16px
-   fade out, so a row cut by its edge never sits on the bars; scrolled to
-   the end, the last row clears the fade. A thin thumb says more are below. */
+   fade out, so a row cut by its edge never sits on the bars. */
 .nav-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
   min-height: 0;
-  padding-bottom: 16px;
+  margin: 0 -4px;
+  padding: 2px 4px 16px;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
@@ -206,16 +340,20 @@ svg {
   border-radius: var(--r-full);
   background: var(--thumb);
 }
+.row-swipe {
+  flex-shrink: 0;
+  border-radius: var(--r-control);
+  -webkit-app-region: no-drag;
+}
 
-/* A box: its picture, its name, and the last line it said, the whole row in
-   its tab's colour. */
+/* A box: an alive avatar, its name, one quiet line, tinted by its state.
+   Plain at rest when idle. The open one pops as a white card. */
 .row {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  flex-shrink: 0;
   padding: 8px 10px;
   border: 0;
   border-radius: var(--r-control);
@@ -225,6 +363,7 @@ svg {
   cursor: pointer;
   background: transparent;
   -webkit-app-region: no-drag;
+  transition: background-color var(--quick) ease, box-shadow var(--quick) ease;
 }
 .row:hover {
   background: var(--hover);
@@ -232,10 +371,18 @@ svg {
 .row:active {
   background: var(--press);
 }
-/* The open box: a thin ink ring that follows the row's round shape, so the
-   edges on both sides never read as brackets. Its fill stays. */
+.row.st {
+  background: color-mix(in srgb, var(--st) var(--tint), transparent);
+}
+.row.st:hover {
+  background: color-mix(in srgb, var(--st) var(--tint-hover), transparent);
+}
 .row.on {
-  box-shadow: inset 0 0 0 2px var(--edge);
+  background: var(--card);
+  box-shadow: var(--pop);
+}
+.row.on.st {
+  background: color-mix(in srgb, var(--st) 9%, var(--card));
 }
 .row .txt {
   flex: 1;
@@ -245,8 +392,9 @@ svg {
 }
 .row .top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
+  min-height: 18px;
 }
 .row .name {
   flex: 1;
@@ -256,89 +404,98 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.row .row-cost {
+/* Cost and its Cmd key take the state word's place on hover. */
+.row-more {
   flex: none;
+  display: none;
+  align-items: center;
+  gap: 6px;
   font-size: var(--small);
   color: var(--t3);
   font-variant-numeric: tabular-nums;
+}
+.row:hover .row-more,
+.row:focus-visible .row-more {
+  display: inline-flex;
+}
+.row:hover .top .word,
+.row:focus-visible .top .word {
   display: none;
 }
-.row:hover .row-cost {
-  display: inline;
+.row-key {
+  font-family: var(--sans);
+  font-size: var(--label);
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: var(--r-key);
+  background: var(--fill);
+  color: var(--t2);
 }
 .row .pv {
-  margin-top: 1px;
+  margin-top: 2px;
   font-size: var(--small);
+  line-height: 16px;
   color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.row .pv.need {
-  color: var(--ink);
 }
 .row.off .name,
 .row.off .pv {
   color: var(--t3);
 }
 
-/* Anything in a state's colour (st st-<state>): its fill and the text on
-   it. A working one flickers off to plain with blue text. */
+/* A state in words: small capitals in its colour (row, top bar). */
+.word {
+  flex: none;
+  font-size: var(--label);
+  line-height: 14px;
+  font-weight: var(--bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--st-text, var(--t2));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Anything in a state's colour (st st-<state>): its base colour, its words
+   on a tint, and the words on a full fill. */
 .st-working {
   --st: var(--working);
+  --st-text: var(--working-text);
   --on-st: var(--on-working);
 }
 .st-limit {
   --st: var(--limit);
+  --st-text: var(--limit-text);
   --on-st: var(--on-limit);
 }
 .st-asks {
   --st: var(--asks);
+  --st-text: var(--asks-text);
   --on-st: var(--on-asks);
 }
 .st-waiting {
   --st: var(--waiting);
+  --st-text: var(--waiting-text);
   --on-st: var(--on-waiting);
 }
 .st-done {
   --st: var(--done);
+  --st-text: var(--done-text);
   --on-st: var(--on-done);
 }
 .st-compacting {
   --st: var(--compacting);
+  --st-text: var(--compacting-text);
   --on-st: var(--on-compacting);
 }
-.row.st {
-  background: var(--st);
-  color: var(--on-st);
-}
-.row.st:hover {
-  background: color-mix(in srgb, var(--st) 90%, var(--ink));
-}
-.row.st:active {
-  background: color-mix(in srgb, var(--st) 80%, var(--ink));
-}
-.row.st .name,
-.row.st .pv,
-.row.st .row-cost {
-  color: inherit;
-}
-.row.st .pv,
-.row.st .row-cost {
-  opacity: 0.82;
-}
-/* On a filled row the tile keeps its colour inside a thin ring of the row's
-   text colour (white or ink), so it reads on every fill. */
-.row.st .av {
-  box-shadow: var(--av-depth), 0 0 0 1.5px var(--on-st);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .row.st.flick-off {
-    background: transparent;
-    color: var(--working-off);
+  /* While it works, the tint cuts out and the icon hops up and lights with
+     each flicker, and sits still between. */
+  .row.st.flick-off:not(.on) {
+    background: color-mix(in srgb, var(--st) 5%, transparent);
   }
-  /* While it works, the icon hops up and lights with each flicker, a hard
-     cut, and sits still between. */
   .row.flick-off .av-g {
     transform: translateY(-2px);
   }
@@ -365,7 +522,7 @@ svg {
   border-radius: 9px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--tile) 70%, #fff), var(--tile) 60%, var(--tile-deep));
   box-shadow: var(--av-depth);
-  color: var(--white);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -377,11 +534,11 @@ svg {
   filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.3));
 }
 .av .gw {
-  fill: var(--white);
+  fill: #fff;
 }
 .av .gs {
-  fill: var(--white);
-  stroke: var(--white);
+  fill: #fff;
+  stroke: #fff;
   stroke-width: 1.6;
   stroke-linejoin: round;
 }
@@ -402,8 +559,7 @@ svg {
   opacity: 0.45;
   filter: grayscale(1);
 }
-/* A state's still mark at the tile's corner: the row's text colour with
-   the state's colour on it, ringed in the row's fill. */
+/* Done: a green check at the tile's corner that pops in once. */
 .av-mark {
   position: absolute;
   right: -4px;
@@ -411,12 +567,40 @@ svg {
   width: 14px;
   height: 14px;
   border-radius: var(--r-full);
-  background: var(--on-st);
-  color: var(--st);
-  box-shadow: 0 0 0 2px var(--st);
+  background: var(--done);
+  color: var(--on-done);
+  box-shadow: 0 0 0 2px var(--card);
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: pop 220ms var(--ease) both;
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.2);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+/* A box that starts to ask bounces once. */
+.av.ask {
+  animation: bounce 520ms var(--ease) 1;
+}
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(-2.5px);
+  }
 }
 
 /* The mark before a box's name (Cmd+K): its state as a dot, grey while
@@ -475,14 +659,33 @@ svg {
 
 /* The foot of the sidebar: the plan's limits, one quiet line each, its name
    and a thin bar that shows its share (orange from 80%); then the workspace
-   tag. A clear gap keeps it apart from the boxes above. */
+   tag, shown on hover of the foot, and three glass buttons: Insights,
+   Feedback pins, Settings. */
+.nav-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.foot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 0 0 2px;
+}
+.foot-btns {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
 .usage {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 8px;
-  padding: 0 8px;
+  padding: 0 6px;
 }
 .u {
   display: flex;
@@ -504,9 +707,9 @@ svg {
 /* The track is dark enough to read as an empty bar at 0%. */
 .u-bar {
   flex: 1;
-  height: 3px;
+  height: 4px;
   border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--ink) 11%, var(--panel));
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
   overflow: hidden;
 }
 .u-bar i {
@@ -523,26 +726,23 @@ svg {
 }
 .ws {
   --ws: var(--t3);
-  flex-shrink: 0;
-  align-self: flex-start;
-  max-width: calc(100% - 16px);
+  min-width: 0;
   box-sizing: border-box;
-  margin: 12px 8px 0;
-  padding: 0 7px;
-  height: 18px;
-  line-height: 18px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--ws) 28%, var(--panel));
+  padding: 0 8px;
+  height: 22px;
+  line-height: 22px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--ws) 24%, transparent);
   font-size: var(--small);
   color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity var(--quick) ease;
 }
-.nav-quiet {
-  margin: 8px 10px 0;
-  font-size: var(--small);
-  color: var(--t3);
+.nav-foot:hover .ws {
+  opacity: 1;
 }
 
 /* A quick tick: one of its eight steps each --move. */
@@ -555,7 +755,8 @@ svg {
   }
 }
 
-/* ---- main: one white canvas ---- */
+/* ---- main: the page, with a soft wash of the open box's state at the top
+   left, gone by mid window ---- */
 
 .main {
   flex: 1;
@@ -563,23 +764,26 @@ svg {
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--white);
+  background:
+    radial-gradient(120% 75% at 0% 0%, color-mix(in srgb, var(--wash-c) var(--wash-a), transparent), transparent 62%),
+    var(--bg);
+  transition: --wash-c var(--move) var(--ease);
   overflow: hidden;
   container-type: inline-size;
 }
 
-/* No header bar: the box's name at the top left, on the right only what
-   matters. The strip moves the window. */
+/* A slim top bar, 48 high: the box's name and its state word at the left,
+   one glass pill at the right. The strip moves the window. */
 .head {
   position: relative;
   z-index: 6;
-  height: 52px;
+  height: 48px;
   flex-shrink: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px 0 28px;
+  padding: 0 12px 0 24px;
   -webkit-app-region: drag;
 }
 .head-name {
@@ -587,6 +791,10 @@ svg {
   min-width: 0;
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+.head-name .word {
+  -webkit-app-region: drag;
 }
 .name-btn {
   display: flex;
@@ -673,12 +881,8 @@ svg {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   -webkit-app-region: no-drag;
-}
-.head-right .icon-btn {
-  width: 32px;
-  height: 32px;
 }
 .head-right .tip::after {
   left: auto;
@@ -712,14 +916,7 @@ svg {
 }
 .head .remote-wrap {
   position: relative;
-  transition: opacity var(--quick) ease;
-}
-.head .remote-wrap:has(.remote.on:not(.going)):not(:has(.copied)) {
-  opacity: 0;
-}
-.head:hover .remote-wrap,
-.head .remote-wrap:focus-within {
-  opacity: 1 !important;
+  display: flex;
 }
 .remote-wrap:has(.copied) .tip::after {
   display: none;
@@ -768,7 +965,7 @@ svg {
 }
 .icon-btn:active {
   background: var(--fill-2);
-  transform: scale(0.92);
+  transform: scale(0.94);
 }
 .icon-btn:disabled {
   opacity: 0.4;
@@ -865,14 +1062,14 @@ svg {
 .skill-btn.on,
 .tool-pill.mode.plan {
   background: var(--ink);
-  color: var(--white);
+  color: var(--on-ink);
 }
 .btn.dark:hover:not(:disabled),
 .btn.on:hover:not(:disabled),
 .skill-btn.on:hover:not(:disabled),
 .tool-pill.mode.plan:hover:not(:disabled) {
   background: var(--ink-hover);
-  color: var(--white);
+  color: var(--on-ink);
 }
 .btn.dark:active:not(:disabled),
 .btn.on:active:not(:disabled) {
@@ -960,7 +1157,8 @@ svg {
   opacity: 0.4;
 }
 
-/* A button whose only label is an icon says its name on hover. */
+/* A button whose only label is an icon says its name, and its shortcut,
+   after a 400 ms hover: at once, with no fade. */
 .tip {
   position: relative;
 }
@@ -972,25 +1170,25 @@ svg {
   transform: translateX(-50%);
   z-index: 50;
   padding: 3px 8px;
-  border-radius: var(--r-control);
+  border-radius: var(--r-key);
   background: var(--ink);
-  color: var(--white);
+  color: var(--on-ink);
   font-size: var(--small);
   font-weight: var(--regular);
   line-height: 16px;
   white-space: pre;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--quick) ease;
+  visibility: hidden;
+  transition: none;
 }
 .tip:hover::after {
-  opacity: 1;
-  transition-delay: var(--move);
+  visibility: visible;
+  transition: visibility 0s linear 400ms;
 }
 .tip:active::after,
 .tip:disabled::after {
-  opacity: 0;
-  transition-delay: 0ms;
+  visibility: hidden;
+  transition: none;
 }
 .tip.up::after {
   top: auto;
@@ -2428,10 +2626,10 @@ svg {
   color: var(--t2);
   line-height: 1.45;
 }
-/* Wide: docked at the right, the same grey panel as the sidebar. */
+/* Wide: docked at the right, 360, the same panel as the sidebar. */
 .drill-dock {
   flex-shrink: 0;
-  width: 340px;
+  width: 360px;
   display: flex;
   overflow: hidden;
   animation: dock-in var(--move) cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -2441,10 +2639,9 @@ svg {
 }
 .drill-dock > .drill {
   flex: none;
-  width: 332px;
-  margin: 8px 8px 8px 0;
-  border-radius: var(--r-card);
-  background: var(--panel);
+  width: 360px;
+  background: var(--bg);
+  box-shadow: inset 0.5px 0 0 var(--glass-line);
 }
 @keyframes dock-in {
   from {
@@ -2490,9 +2687,9 @@ svg {
   gap: 8px;
   padding: 8px 16px;
   border-radius: var(--r-full);
-  background: var(--ink);
-  color: var(--white);
-  box-shadow: var(--shadow);
+  background: var(--undo);
+  color: var(--undo-ink);
+  box-shadow: var(--float);
   max-width: 80%;
   animation: toast-in var(--move) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -2506,7 +2703,7 @@ svg {
   height: 16px;
   border-radius: var(--r-full);
   background: var(--failed);
-  color: var(--white);
+  color: #fff;
   font-size: var(--small);
   font-weight: var(--bold);
   display: flex;
@@ -2538,10 +2735,12 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px;
-  border-radius: var(--r-card);
-  background: var(--white);
-  box-shadow: var(--shadow);
+  padding: 22px;
+  border-radius: var(--r-sheet);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--float);
   animation: sheet var(--move) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .sheet.small {
@@ -2696,13 +2895,16 @@ svg {
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
-  width: 380px;
+  width: 400px;
+  max-width: calc(100% - 32px);
   display: flex;
   flex-direction: column;
-  padding: 6px;
-  border-radius: var(--r-card);
-  background: var(--white);
-  box-shadow: var(--shadow);
+  padding: 8px;
+  border-radius: var(--r-sheet);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--float);
   animation: switch-in var(--move) ease-out both;
 }
 @keyframes switch-in {
@@ -2782,13 +2984,15 @@ svg {
   top: 28px;
   right: 0;
   z-index: 30;
-  min-width: 210px;
+  min-width: 180px;
   display: flex;
   flex-direction: column;
   padding: 6px;
   border-radius: var(--r-card);
-  background: var(--white);
-  box-shadow: var(--shadow);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--float);
   animation: rise var(--move) ease-out both;
 }
 .menu button {
@@ -2842,6 +3046,79 @@ button:disabled {
 .md .md-pic:active img,
 .you-img:active img {
   opacity: 0.84;
+}
+
+/* ---- widths: 720 to 899 a rail of avatars, 900 to 1179 a 248 sidebar
+   with the drill-down floating, from 1180 a 264 sidebar and the drill-down
+   docked ---- */
+
+@media (max-width: 1179px) {
+  .nav {
+    width: 248px;
+  }
+}
+@media (max-width: 899px) {
+  .nav {
+    width: 64px;
+    padding: 0 8px 10px;
+  }
+  .nav-top {
+    height: 84px;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 6px;
+  }
+  .nav-brand {
+    height: auto;
+    justify-content: center;
+    padding: 0;
+    margin-bottom: 8px;
+  }
+  .nav-brand .logo,
+  .brand-name,
+  .sync {
+    display: none;
+  }
+  .sync-ask {
+    margin: 0;
+    padding: 0 7px;
+  }
+  .nav-list {
+    margin: 0 -8px;
+    padding: 2px 8px 16px;
+    align-items: center;
+  }
+  .row-swipe {
+    width: 48px;
+  }
+  .row {
+    justify-content: center;
+    padding: 8px;
+  }
+  .row .txt,
+  .nav-foot .usage,
+  .nav-foot .ws {
+    display: none;
+  }
+  .foot-row {
+    flex-direction: column;
+    padding: 0;
+  }
+  .foot-btns {
+    flex-direction: column;
+    margin: 0;
+  }
+  .nav .glass-btn {
+    width: 28px;
+    height: 28px;
+  }
+  .nav .tip::after,
+  .nav .tip.up::after {
+    top: 50%;
+    bottom: auto;
+    left: calc(100% + 8px);
+    transform: translateY(-50%);
+  }
 }
 
 /* Reduce motion: nothing moves, ticks, fills or fades in; what comes on

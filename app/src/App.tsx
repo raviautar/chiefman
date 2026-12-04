@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, Box, BoxSpec, Draft, Drill, EFFORTS, HubEvent, Item, MODELS, PhaseInfo, PlanInfo, Recent, Result, Snapshot } from './api';
-import { Avatar, Check, Icon, stateClass } from './icons';
+import { CSSProperties, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { api, Box, BoxSpec, Draft, Drill, EFFORTS, HubEvent, Item, Limit, MODELS, PhaseInfo, PlanInfo, Recent, Result, Snapshot, State } from './api';
+import { Avatar, Check, Icon, Logo, Spinner, STATE_WORD, stateClass } from './icons';
 import { plainText } from './plain';
 import { Picker } from './Picker';
 import { Action, Confirm, costOf, meterOf, MoreMenu, Palette, RenameSheet } from './Actions';
@@ -16,8 +16,10 @@ import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
 import { openSettings, Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
-import { Insights, InsightsButton } from './Insights';
-import { UndoBar } from './UndoBar';
+import { Insights, showInsights, useInsights } from './Insights';
+import { offerUndo, UndoBar } from './UndoBar';
+import { Swipe, SwipeSide } from './Swipe';
+import { GlassButton, GlassPill } from './Glass';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -31,6 +33,59 @@ const Chevron = () => <Icon name="down" className="pill-chevron" />;
 
 // Below this width the drill-down floats over the chat instead of taking room.
 const NARROW = '(max-width: 1179px)';
+// Below this one the sidebar is a rail of avatars; names show on hover.
+const RAIL = '(max-width: 899px)';
+
+function useMedia(q: string) {
+  const [on, setOn] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const f = () => setOn(mq.matches);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, [q]);
+  return on;
+}
+
+// What a row's swipe to the right sends a box that asks: the same words as
+// a card's You decide (Blocks.tsx), so its chat shows it the same way.
+const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
+
+// How long it has worked: 3s, 4m, 1h 5m.
+function took(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+// A state in words, in its colour: "Working · 3s", ticking while it works;
+// "At limit · 2h left". An idle box has no word.
+function Word({ state, since, left }: { state: State; since?: number | null; left?: string | null }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (state !== 'working' || !since) return;
+    const age = Date.now() - since;
+    const t = setTimeout(() => tick((n) => n + 1), age < 60000 ? 1000 - (age % 1000) : 15000);
+    return () => clearTimeout(t);
+  });
+  let w = STATE_WORD[state];
+  if (state === 'working' && since) w += ` · ${took(Date.now() - since)}`;
+  if (state === 'limit' && left) w += ` · ${left} left`;
+  return <span className={'word st st-' + state}>{w}</span>;
+}
+
+// The names of rows he swiped away until they ask again.
+const HIDDEN = 'chiefman.hidden';
+function readHidden() {
+  try {
+    const v = JSON.parse(store.get(HIDDEN) || '[]');
+    return new Set<string>(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set<string>();
+  }
+}
 
 // The skill buttons under the message box. Each sends the bare name, as he
 // would type it. label is also the quiet tag the chat shows for a run
@@ -78,22 +133,22 @@ function panelFor(narrow: boolean) {
   return (v ?? store.get('chiefman.panel')) === '1';
 }
 
-// The quiet line under a box's name in the sidebar: what it does now, what
-// it asks, what stops it ("Limit · …", "Waiting · …", "Compacting"), or the
-// last line it said. need: the open card's first words, while it waits on him.
+// The quiet line under a box's name in the sidebar: what it asks, what
+// stops it ("Limit · …", "Waiting · …", "Compacting"), what it left
+// running, or the last line it said; its state word says it works, and for
+// how long. need: the open card's first words, while it waits on him.
 function lineOf(b: Box, need: string | null) {
   if (b.status === 'starting') return 'Starting…';
   if (b.status === 'resuming') return 'Coming back…';
   if (b.status === 'failed') return "Didn't start";
   if (b.ended || b.status === 'ended') return 'Ended';
-  const stops = stateLine(b);
-  if (stops && b.tab === 'compacting') return stops;
+  // Compacting and a limit say their state in the word; the line says why.
+  const stops = b.tab === 'compacting' ? null : b.tab === 'limit' ? b.wait || null : stateLine(b);
   if (b.menu?.perm) return `Asks to ${b.menu.perm.say.charAt(0).toLowerCase()}${b.menu.perm.say.slice(1)}`;
   if (b.menu && b.menu.plan !== undefined) return 'Asks to approve its plan';
   if (b.menu) return plainText(b.menu.question.split('\n')[0]) || 'Asks you';
   if (need && b.tab !== 'limit') return plainText(need);
   if (stops) return stops;
-  if (b.status === 'working' && b.activity) return b.activity;
   if (b.tab === 'working' && b.live) return runText(b.live);
   return plainText(b.said?.line || '');
 }
@@ -184,6 +239,23 @@ export function App() {
   const [held, setHeld] = useState<Record<string, string>>({});
   // The docked drill panel while it slides shut.
   const [closing, setClosing] = useState(false);
+  const rail = useMedia(RAIL);
+  // What takes the chat's place: Insights and Settings, from the sidebar foot.
+  // Insights (Insights.tsx) keeps its own open state and covers the chat.
+  const [insightsOn] = useInsights();
+  const page: 'box' | 'insights' = insightsOn ? 'insights' : 'box';
+  const setPage = (p: 'box' | 'insights') => showInsights(p === 'insights');
+  // Rows swiped away: hidden until they ask again (kept), an ended box on its
+  // way out, a box handed back or seen while its undo bar shows.
+  const [hidden, setHidden] = useState<Set<string>>(readHidden);
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const [handing, setHanding] = useState<Set<string>>(new Set());
+  const [seenNow, setSeenNow] = useState<Set<string>>(new Set());
+  // When each box began to ask, so the sync sign opens the one that waited
+  // longest.
+  const askSince = useRef<Record<string, number>>({});
+  // He clicked a box before the first screen was picked for him.
+  const picked = useRef(false);
   const pending = useRef<Record<string, Pending[]>>({});
   const quiet = useRef(new Set<string>());
   const wantSelect = useRef<string | null>(null);
@@ -413,13 +485,62 @@ export function App() {
     return !!d && (!!d.text.trim() || d.atts.length > 0 || quotesOf(d.bundle).length > 0);
   };
   const tucked = (b: Box) => !!b.ended && b.name !== 'chief';
-  const listed = boxes.filter((b) => !tucked(b));
+  const listed = boxes.filter((b) => !tucked(b) && !hidden.has(b.name) && !gone.has(b.name));
   const endedLine = boxes.filter(tucked);
+
+  // A row's state as he sees it: one handed back or seen waits for its
+  // undo bar without its tint.
+  const sentAtOf = (b: Box) => Math.max(0, ...(b.paneId ? pending.current[b.paneId] || [] : []).map((p) => Number(p.id.slice(1)) || 0));
+  function rowOf(b: Box) {
+    const r = rowState(b, sentAtOf(b));
+    if (r.state === 'asks' && handing.has(b.name)) return { state: null, need: null };
+    if (r.state === 'done' && seenNow.has(b.name)) return { state: null, need: r.need };
+    return r;
+  }
+  const asking = boxes.filter((b) => !tucked(b) && !gone.has(b.name) && rowOf(b).state === 'asks');
+  for (const b of asking) if (!(b.name in askSince.current)) askSince.current[b.name] = b.need?.at ?? Date.now();
+  for (const n of Object.keys(askSince.current)) if (!asking.some((b) => b.name === n)) delete askSince.current[n];
+  const firstAsk = () =>
+    Object.entries(askSince.current)
+      .sort((a, b) => a[1] - b[1])
+      .map(([n]) => n)
+      .find((n) => boxesRef.current.some((b) => b.name === n));
+  const askingKey = asking.map((b) => b.name).join('\n');
+
+  // A hidden row comes back once it asks again.
+  useEffect(() => {
+    for (const b of asking) if (hidden.has(b.name)) unhide(b.name);
+  }, [askingKey]);
+
+  // Seen holds until the box is no longer done.
+  useEffect(() => {
+    setSeenNow((s) => {
+      const keep = [...s].filter((n) => boxes.find((b) => b.name === n)?.tab === 'done');
+      return keep.length === s.size ? s : new Set(keep);
+    });
+  }, [boxes]);
+
+  // The first screen: the box that has asked him longest, else where he
+  // left off, else the chief. Picked once its questions have been read.
+  const hasBoxes = boxes.length > 0;
+  useEffect(() => {
+    if (picked.current || !hasBoxes) return;
+    const t = setTimeout(() => {
+      if (picked.current) return;
+      picked.current = true;
+      const first = firstAsk();
+      if (first) setSelected(first);
+    }, 1600);
+    return () => clearTimeout(t);
+  }, [hasBoxes]);
 
   // A box renamed by its own first reply stays the one he looks at.
   const selPane = useRef<string | null>(null);
   const renamed = selected && !boxes.some((b) => b.name === selected) ? boxes.find((b) => b.paneId && b.paneId === selPane.current) : undefined;
-  const box = useMemo(() => renamed || boxes.find((b) => b.name === selected) || listed[0] || null, [boxes, selected]);
+  const box = useMemo(
+    () => renamed || boxes.find((b) => b.name === selected) || listed.find((b) => b.name === 'chief') || listed[0] || null,
+    [boxes, selected, hidden, gone],
+  );
   const paneId = box ? box.paneId : null;
   viewing.current = box ? box.name : null;
   if (box && box.name === selected) selPane.current = box.paneId;
@@ -460,11 +581,86 @@ export function App() {
   // (its words stay for the next New Box).
   function goTo(name: string, keepView = false) {
     wantSelect.current = null;
+    picked.current = true;
     setNewConv(null);
     setMore(false);
     setPicking(false);
+    setPage('box');
     setSelected(name);
+    if (hidden.has(name)) unhide(name);
     if (!keepView) setView('chat');
+  }
+
+  function keepHidden(next: Set<string>) {
+    store.set(HIDDEN, JSON.stringify([...next]));
+    return next;
+  }
+  function unhide(name: string) {
+    setHidden((h) => {
+      if (!h.has(name)) return h;
+      const next = new Set(h);
+      next.delete(name);
+      return keepHidden(next);
+    });
+  }
+  const without = (s: Set<string>, name: string) => {
+    const next = new Set(s);
+    next.delete(name);
+    return next;
+  };
+  const withName = (s: Set<string>, name: string) => new Set(s).add(name);
+
+  // Swiped away, the open row hands the chat to the next one.
+  function leaveRow(name: string) {
+    if (box?.name !== name) return;
+    const i = listed.findIndex((b) => b.name === name);
+    const next = listed[i + 1] || listed[i - 1];
+    if (next) setSelected(next.name);
+  }
+
+  // Row swipes. Each offers the undo bar; what reaches a box goes only when
+  // the bar ends.
+  function hideRow(b: Box) {
+    leaveRow(b.name);
+    setHidden((h) => keepHidden(withName(h, b.name)));
+    offerUndo({ text: `${b.name} hidden until it asks`, run: () => {}, undo: () => unhide(b.name) });
+  }
+  function removeRow(b: Box) {
+    leaveRow(b.name);
+    setGone((g) => withName(g, b.name));
+    offerUndo({
+      text: `Removed ${b.name}`,
+      run: () =>
+        void removeEnded(b.name).then((r) => {
+          setGone((g) => without(g, b.name));
+          if (!r.ok) show(r.reason || "Couldn't remove it.", true);
+        }),
+      undo: () => setGone((g) => without(g, b.name)),
+    });
+  }
+  function handBack(b: Box) {
+    setHanding((h) => withName(h, b.name));
+    offerUndo({
+      text: `Handed back to ${b.name}`,
+      run: async () => {
+        const p = boxesRef.current.find((x) => x.name === b.name)?.paneId;
+        const r = p ? await api().send(p, YOU_DECIDE) : { ok: false, reason: `${b.name} is not running.` };
+        setHanding((h) => without(h, b.name));
+        if (!r.ok) show(r.ask === 'replace' ? `Something is typed in ${b.name}'s terminal. Open it to hand it back.` : r.reason || 'Not sent.', true);
+      },
+      undo: () => setHanding((h) => without(h, b.name)),
+    });
+  }
+  function markSeen(b: Box) {
+    setSeenNow((s) => withName(s, b.name));
+    offerUndo({
+      text: `${b.name} seen`,
+      run: () => {
+        const p = boxesRef.current.find((x) => x.name === b.name)?.paneId;
+        if (p) api().seen(p);
+      },
+      undo: () => setSeenNow((s) => without(s, b.name)),
+    });
   }
 
   // A box named in a reply opens on a click (Markdown.tsx); the cards that
@@ -477,6 +673,7 @@ export function App() {
     setOverlay(null);
     setPicking(false);
     setMore(false);
+    setPage('box');
     if (!newConv || newConv.name) {
       setNewPick(lastPick(config));
       setNewConv({});
@@ -554,6 +751,14 @@ export function App() {
         setNothing(false);
         return;
       }
+      // Esc on Insights or Settings goes back to the box.
+      if (e.key === 'Escape' && page !== 'box' && !overlay && !ask) {
+        if (document.activeElement?.getAttribute('aria-expanded') === 'true') return;
+        e.preventDefault();
+        e.stopPropagation();
+        setPage('box');
+        return;
+      }
       // Esc leaves a new conversation he has not sent yet: no box is left
       // behind, and his words wait for the next New Box.
       if (e.key === 'Escape' && newConv && !newConv.name && !overlay && !ask && !picking && !more) {
@@ -613,7 +818,10 @@ export function App() {
         return;
       } else if (k === 't' && !e.shiftKey) {
         e.preventDefault();
-        if (!newConv) toggleView();
+        if (!newConv) {
+          setPage('box');
+          toggleView();
+        }
         return;
       } else return;
       e.preventDefault();
@@ -622,7 +830,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [boxes, box, overlay, view, picking, more, ask, full, narrow, drillShown, nothing, newConv, config]);
+  }, [boxes, box, overlay, view, picking, more, ask, full, narrow, drillShown, nothing, newConv, config, page, hidden, gone]);
 
   // Asks once, in the app, before typed text of his is replaced.
   function askReplace(name: string, typed: string) {
@@ -917,7 +1125,9 @@ export function App() {
 
   const boxPane = box ? box.paneId ?? box.lastPane ?? null : null;
   const made: Action[] = boxPane && chats[boxPane]?.items.length ? [{ label: 'Made in this box', run: () => setOverlay('made') }] : [];
-  const nameMenu: Action[] = [...boxActions, ...made, ...endedActions];
+  // The name's menu keeps Rename and Close box; everything else is in Cmd+K.
+  const nameMenu: Action[] = boxActions.filter((a) => a.label === 'Rename' || a.label === 'Close box');
+  const boxMore: Action[] = [...boxActions, ...made, ...endedActions];
 
   // His answer to the last card: "Nothing needs you." shows for 2 s, then the
   // panel folds away. A wide window shows it again when a new item comes, if
@@ -949,6 +1159,11 @@ export function App() {
     else if (viewing.current === 'chief') setNothing(true);
   }, [drill?.id]);
   const meter = box && live ? meterOf(box) : '';
+  // The open box's state: its word in the top bar and the wash behind.
+  const headState = box && !newConv ? rowOf(box).state : null;
+  // A box at its limit says how long until the full limit resets.
+  const full = (planInfo.plan || []).find((l: Limit) => l.pct >= 99.5 && l.resets != null);
+  const limitLeft = full && full.resets != null ? until(full.resets, now) : null;
   // The plan's limits in words, for the model picker.
   const planLines = (planInfo.plan || []).map((l) => `${planLabel(l.label)} ${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`);
   // A skill the open box cannot run has no button.
@@ -972,7 +1187,7 @@ export function App() {
   const paletteActions: Action[] = [
     { label: 'New box', hint: '⌘N', run: openNew },
     { label: 'Resume an earlier session', run: () => setOverlay('resume') },
-    ...(onBox ? nameMenu : []),
+    ...(onBox ? boxMore : []),
     ...(onBox && live && box!.modelName
       ? [
           {
@@ -998,6 +1213,7 @@ export function App() {
       ? [{ label: endedLine.length === 1 ? 'Remove the ended box' : `Remove the ${endedLine.length} ended boxes`, run: () => void clearEnded(endedLine.map((b) => b.name)) }]
       : []),
     { label: feedback ? 'Stop feedback' : 'Feedback on the app', run: toggleFeedback },
+    { label: 'Insights', hint: '⌘I', run: () => setPage('insights') },
     { label: 'Settings', hint: '⌘,', run: openSettings },
   ];
   const hints = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
@@ -1091,6 +1307,7 @@ export function App() {
     </span>
   );
 
+  // The view switch. Insights (Insights.tsx) lies over it while open.
   if (newConv && draftsReady) {
     const named = newConv.name;
     const pseudo: Box = {
@@ -1201,50 +1418,80 @@ export function App() {
   return (
     <div className="app">
       <nav className="nav" aria-label="Sidebar">
-        {/* The window's lights sit here; New Box sits at the other end. */}
+        {/* The window's lights sit at the left; New box at the right. */}
         <div className="nav-top">
-          <button className={'new-btn tip' + (newConv ? ' on' : '')} onClick={openNew} aria-label="New box" data-tip="New box  ⌘N">
-            <Icon name="plus" />
-          </button>
+          <GlassButton icon="plus" label="New box" keys="⌘N" className="new-btn" on={!!newConv} onClick={openNew} />
+        </div>
+        <div className="nav-brand">
+          <Logo />
+          <span className="brand-name">chiefman</span>
+          <SyncSign
+            restore={info.restore}
+            phase={info.phase}
+            waiting={waiting ? waiting.name : null}
+            asks={asking.length}
+            onNext={() => {
+              const n = firstAsk();
+              if (n) goTo(n);
+            }}
+          />
         </div>
         <div className="nav-list">
           {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
-            const on = !newConv && box?.name === b.name;
-            const sentAt = Math.max(0, ...(b.paneId ? pending.current[b.paneId] || [] : []).map((p) => Number(p.id.slice(1)) || 0));
-            const { state, need } = rowState(b, sentAt);
+            const on = !newConv && page === 'box' && box?.name === b.name;
+            const { state, need } = rowOf(b);
             const line = lineOf(b, need);
             const cost = costOf(b);
-            const off = b.status === 'off' || b.status === 'failed' || b.status === 'ended' || !!b.ended;
+            const ended = b.status === 'ended' || !!b.ended;
+            const off = b.status === 'off' || b.status === 'failed' || ended;
+            const key = i < 9 && !tucked(b) ? `⌘${i + 1}` : '';
+            // Right: hand its ask back, or seen once done. Left: hide it until
+            // it asks again, or remove an ended box.
+            const right: SwipeSide | null =
+              state === 'asks' && !b.menu && b.paneId
+                ? { label: 'You decide', icon: 'tick', color: 'var(--done-text)', run: () => handBack(b) }
+                : state === 'done' && b.paneId
+                  ? { label: 'Seen', icon: 'tick', color: 'var(--done-text)', run: () => markSeen(b) }
+                  : null;
+            const left: SwipeSide | null = ended
+              ? { label: 'Remove', icon: 'trash', color: 'var(--limit)', run: () => removeRow(b) }
+              : b.name !== 'chief'
+                ? { label: 'Hide', icon: 'hide', color: 'var(--t2)', run: () => hideRow(b) }
+                : null;
             return (
-              <button
-                key={b.id}
-                className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(state)}
-                onClick={() => {
-                  hidePeek();
-                  goTo(b.name);
-                }}
-                onMouseEnter={(e) => showPeek(b.name, e.currentTarget, i < 9 && !tucked(b) ? `⌘${i + 1}` : '')}
-                onMouseLeave={hidePeek}
-              >
-                <Avatar box={state === b.tab ? b : { ...b, tab: state }} />
-                <span className="txt">
-                  <span className="top">
-                    <span className="name">{b.name}</span>
-                    {/* What the box cost, on hover. */}
-                    {cost && <span className="row-cost">{cost}</span>}
+              <Swipe key={b.id} className="row-swipe" right={right} left={left}>
+                <button
+                  className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(state)}
+                  onClick={() => {
+                    hidePeek();
+                    goTo(b.name);
+                  }}
+                  onMouseEnter={rail ? (e) => showPeek(b.name, e.currentTarget, key) : undefined}
+                  onMouseLeave={rail ? hidePeek : undefined}
+                  aria-label={rail ? b.name : undefined}
+                >
+                  <Avatar key={state ?? 'idle'} box={state === b.tab ? b : { ...b, tab: state }} />
+                  <span className="txt">
+                    <span className="top">
+                      <span className="name">{b.name}</span>
+                      {state && <Word state={state} since={b.since} left={limitLeft} />}
+                      {/* What it cost and its key, on hover. */}
+                      {(cost || key) && (
+                        <span className="row-more">
+                          {cost}
+                          {key && <kbd className="row-key">{key}</kbd>}
+                        </span>
+                      )}
+                    </span>
+                    {line && <span className="pv">{line}</span>}
                   </span>
-                  {line && <span className={'pv' + (state === 'asks' ? ' need' : '')}>{line}</span>}
-                </span>
-              </button>
+                </button>
+              </Swipe>
             );
           })}
         </div>
-        {info.restore && (
-          <div className="nav-quiet" role="status">
-            {waiting ? `${waiting.name} needs you` : info.restore.label} · {info.restore.done} of {info.restore.total} back
-          </div>
-        )}
         <div style={{ flex: 1 }} />
+        <div className="nav-foot">
         {/* The plan's limits, a thin bar each; how much and the time left to
             its reset show on hover (and in the model picker), and at rest
             from 80%. */}
@@ -1266,64 +1513,84 @@ export function App() {
             })}
           </div>
         )}
-        {/* The machine's workspace as a small tag in its own colour, as on
-            the tab bar, so it never reads as a third bar's name. */}
-        {planInfo.workspace && (
-          <div className="ws" title="Workspace" style={{ '--ws': planInfo.workspace.colour } as React.CSSProperties}>
-            {planInfo.workspace.name}
+        <div className="foot-row">
+          {/* The machine's workspace as a small tag in its own colour, as on
+              the tab bar; it shows on hover of the foot. */}
+          {planInfo.workspace && (
+            <div className="ws" title="Workspace" style={{ '--ws': planInfo.workspace.colour } as CSSProperties}>
+              {planInfo.workspace.name}
+            </div>
+          )}
+          <div className="foot-btns">
+            <GlassButton icon="insights" label="Insights" keys="⌘I" up on={page === 'insights'} onClick={() => showInsights()} />
+            <GlassButton icon="pin" label={feedback ? 'Feedback pins are on' : 'Feedback pins'} up on={feedback} onClick={toggleFeedback} />
+            <GlassButton icon="gear" label="Settings" keys="⌘," up onClick={openSettings} />
           </div>
-        )}
-        <InsightsButton />
+        </div>
+        </div>
       </nav>
 
-      <main className="main">
-        {/* No header bar: the box's name sits quietly at the top, and only
-            what matters shows on the right. */}
+      <main className="main" style={{ '--wash-c': page === 'box' && headState ? `var(--${headState})` : 'transparent' } as CSSProperties}>
+        {/* A slim bar: the box's name and its state word, and one glass pill
+            on the right. Insights and Settings keep only the strip that
+            moves the window. */}
         <header className="head">
-          <div className="head-name">
-            {newConv ? (
-              <span className={'name-new' + (newConv.name ? ' set' : '')}>{newConv.name || 'New box'}</span>
-            ) : box ? (
-              <>
-                <button
-                  className={'name-btn' + (more ? ' open' : '')}
-                  onClick={() => nameMenu.length > 0 && setMore(!more)}
-                  aria-haspopup="menu"
-                  aria-expanded={more}
-                >
-                  {box.name}
-                  {nameMenu.length > 0 && <Chevron />}
-                </button>
-                {meter && !more && (
-                  <div className="meter-card" role="tooltip">
-                    <ContextRing box={box} />
-                    {meter}
-                  </div>
+          {page === 'box' && (
+            <>
+              <div className="head-name">
+                {newConv ? (
+                  <span className={'name-new' + (newConv.name ? ' set' : '')}>{newConv.name || 'New box'}</span>
+                ) : box ? (
+                  <>
+                    <button
+                      className={'name-btn' + (more ? ' open' : '')}
+                      onClick={() => nameMenu.length > 0 && setMore(!more)}
+                      onDoubleClick={() => {
+                        if (!live) return;
+                        setMore(false);
+                        setOverlay('rename');
+                      }}
+                      aria-haspopup="menu"
+                      aria-expanded={more}
+                    >
+                      {box.name}
+                      {nameMenu.length > 0 && <Chevron />}
+                    </button>
+                    {headState && <Word state={headState} since={box.since} left={limitLeft} />}
+                    {meter && !more && (
+                      <div className="meter-card" role="tooltip">
+                        <ContextRing box={box} />
+                        {meter}
+                      </div>
+                    )}
+                    {more && <MoreMenu actions={nameMenu} onClose={() => setMore(false)} />}
+                  </>
+                ) : null}
+              </div>
+              <div className="head-right">
+                {box && box.paneId && !newConv && (
+                  <GlassPill label="Remote Control and terminal">
+                    {live && (
+                      <RemoteButton
+                        box={box}
+                        copied={linkCopied && linkCopied.pane === box.paneId ? linkCopied.url : null}
+                        onCopied={(url) => setLinkCopied(url && box.paneId ? { pane: box.paneId, url } : null)}
+                        onError={(t) => show(t, true)}
+                      />
+                    )}
+                    <button
+                      className="icon-btn tip view-btn"
+                      onClick={toggleView}
+                      aria-label={view === 'chat' ? 'Terminal' : 'Chat'}
+                      data-tip={view === 'chat' ? 'Terminal  ⌘T' : 'Chat  ⌘T'}
+                    >
+                      <Icon name={view === 'chat' ? 'terminal' : 'chat'} />
+                    </button>
+                  </GlassPill>
                 )}
-                {more && <MoreMenu actions={nameMenu} onClose={() => setMore(false)} />}
-              </>
-            ) : null}
-          </div>
-          <div className="head-right">
-            {box && live && !newConv && (
-              <RemoteButton
-                box={box}
-                copied={linkCopied && linkCopied.pane === box.paneId ? linkCopied.url : null}
-                onCopied={(url) => setLinkCopied(url && box.paneId ? { pane: box.paneId, url } : null)}
-                onError={(t) => show(t, true)}
-              />
-            )}
-            {box && box.paneId && !newConv && (
-              <button
-                className="icon-btn tip view-btn"
-                onClick={toggleView}
-                aria-label={view === 'chat' ? 'Terminal' : 'Chat'}
-                data-tip={view === 'chat' ? 'Terminal  ⌘T' : 'Chat  ⌘T'}
-              >
-                <Icon name={view === 'chat' ? 'terminal' : 'chat'} />
-              </button>
-            )}
-          </div>
+              </div>
+            </>
+          )}
         </header>
         <Insights at={newConv ? 'new' : box?.name ?? ''} />
 
@@ -1398,4 +1665,58 @@ export function App() {
       <Scenes boxes={listed} info={info} newBox={!!newConv && !newConv.name} onOpen={goTo} />
     </div>
   );
+}
+
+// The sign beside the logo. It turns while boxes come back, says "All boxes
+// connected" for 3 s, then goes. While boxes ask him, it is an orange count;
+// a click opens the one that asked first. When the last ask is answered it
+// says "All quiet" for 3 s.
+function SyncSign({
+  restore,
+  phase,
+  waiting,
+  asks,
+  onNext,
+}: {
+  restore: PhaseInfo['restore'];
+  phase: PhaseInfo['phase'];
+  waiting: string | null;
+  asks: number;
+  onNext: () => void;
+}) {
+  const restoring = !!restore || phase === 'starting' || phase === 'restoring';
+  const [said, setSaid] = useState<string | null>(null);
+  const was = useRef({ restoring, asks });
+  useEffect(() => {
+    const w = was.current;
+    if (w.restoring && !restoring && phase !== 'error') setSaid('All boxes connected');
+    else if (w.asks > 0 && asks === 0) setSaid('All quiet');
+    was.current = { restoring, asks };
+  }, [restoring, asks, phase]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 3000);
+    return () => clearTimeout(t);
+  }, [said]);
+  if (asks > 0)
+    return (
+      <button className="sync-ask tip" data-tip={waiting ? `${waiting} needs you` : 'Open the one that asked first'} onClick={onNext}>
+        {asks} ask
+      </button>
+    );
+  if (restoring)
+    return (
+      <span className="sync" role="status" title={restore ? restore.label : undefined}>
+        <Spinner />
+        {restore ? `${restore.done} of ${restore.total}` : ''}
+      </span>
+    );
+  if (said)
+    return (
+      <span className="sync said" role="status">
+        <Check snap />
+        {said}
+      </span>
+    );
+  return null;
 }

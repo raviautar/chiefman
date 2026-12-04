@@ -11,34 +11,47 @@ export function TerminalView({ paneId }: { paneId: string }) {
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Its colours are the stylesheet's, named at its top.
-    const css = getComputedStyle(document.documentElement);
-    const color = (name: string) => css.getPropertyValue(name).trim();
+    // Its colours are the stylesheet's, named at its top, and swap with the
+    // Mac's light or dark.
+    const theme = () => {
+      const css = getComputedStyle(document.documentElement);
+      const color = (name: string) => css.getPropertyValue(name).trim();
+      return {
+        background: color('--term-bg'),
+        foreground: color('--term-ink'),
+        cursor: color('--term-ink'),
+        cursorAccent: color('--term-bg'),
+        selectionBackground: color('--term-pick'),
+      };
+    };
+    const FONT = "'SF Mono', Menlo, monospace";
     const term = new Terminal({
-      fontFamily: "'SF Mono', Menlo, monospace",
+      fontFamily: FONT,
       fontSize: 12.5,
       lineHeight: 1.15,
       scrollback: 3000,
       cursorBlink: false,
       macOptionIsMeta: true,
       allowProposedApi: true,
-      theme: {
-        background: color('--term-bg'),
-        foreground: color('--term-ink'),
-        cursor: color('--term-ink'),
-        cursorAccent: color('--term-bg'),
-        selectionBackground: color('--term-pick'),
-      },
+      theme: theme(),
       linkHandler: { activate: (_e, uri) => /^https?:/i.test(uri) && api().openUrl(uri) },
     });
+    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const swap = () => (term.options.theme = theme());
+    dark.addEventListener('change', swap);
     term.open(host.current!);
     let cols = 120;
     let intent = 0;
-    // The font shrinks to fit the box's width, never below 12px: a narrower
-    // window scrolls sideways instead.
+    // One character's width per pixel of font size, measured once.
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) ctx.font = `100px ${FONT}`;
+    const per = (ctx ? ctx.measureText('MMMMMMMMMM').width / 1000 : 0.602) || 0.602;
+    // The font shrinks to fit the pane's whole width, so its right edge (and
+    // the box's name on the divider line) shows; never below 9px.
     const fit = () => {
-      const w = (wrap.current?.clientWidth ?? 800) - 24;
-      const size = Math.max(12, Math.min(12.5, Math.floor((w / (cols * 0.602)) * 10) / 10));
+      const w = (wrap.current?.clientWidth ?? 800) - 26;
+      // xterm rounds each cell up to whole device pixels: 3% spare.
+      const size = Math.max(9, Math.min(12.5, Math.floor((w / (cols * per * 1.03)) * 10) / 10));
       if (term.options.fontSize !== size) term.options.fontSize = size;
     };
     const markIntent = () => (intent = Date.now());
@@ -63,6 +76,7 @@ export function TerminalView({ paneId }: { paneId: string }) {
     term.focus();
     return () => {
       off();
+      dark.removeEventListener('change', swap);
       ro.disconnect();
       api().term(null);
       term.dispose();
