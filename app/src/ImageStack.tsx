@@ -15,8 +15,8 @@ export type Pic = { url: string; path: string; name: string };
 // Past this share of the width, or a quick flick, the top picture goes.
 const GO = 0.3;
 const SLOP = 6;
-// The top picture and up to three behind it.
-const SHOWN = 4;
+// The top picture and up to two behind it.
+const SHOWN = 3;
 
 type Phase = 'rest' | 'follow' | 'out' | 'snap';
 
@@ -117,12 +117,12 @@ export function ImageStack({ pics, onOpen }: { pics: Pic[]; onOpen: (p: Pic) => 
   }
 
   // A mouse drag moves it the same way; a press that hardly moves is a click.
-  function onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+  function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    dragged.current = false;
     if (e.button !== 0 || n < 2) return;
     const x0 = e.clientX;
     const t0 = performance.now();
     const el = e.currentTarget;
-    dragged.current = false;
     let moving = false;
     const move = (ev: globalThis.PointerEvent) => {
       const dx = ev.clientX - x0;
@@ -147,6 +147,11 @@ export function ImageStack({ pics, onOpen }: { pics: Pic[]; onOpen: (p: Pic) => 
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (list[at]) onOpen(list[at]);
+      return;
+    }
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     e.stopPropagation();
@@ -155,6 +160,7 @@ export function ImageStack({ pics, onOpen }: { pics: Pic[]; onOpen: (p: Pic) => 
   }
 
   if (!n) return null;
+  const shown = list[at];
   const cards = list
     .map((p, k) => {
       const pos = (k - at + n) % n;
@@ -167,40 +173,31 @@ export function ImageStack({ pics, onOpen }: { pics: Pic[]; onOpen: (p: Pic) => 
 
   return (
     <div className="stack" role="group" aria-label={`${n} images`}>
-      <div className="stack-deck" ref={deck} onWheel={onWheel}>
+      {/* The deck keeps the focus while its pictures change places. */}
+      <div
+        className="stack-deck"
+        ref={deck}
+        role="button"
+        tabIndex={0}
+        title={shown.name}
+        aria-label={`Open image ${at + 1} of ${n}, ${shown.name}`}
+        aria-keyshortcuts="ArrowLeft ArrowRight"
+        onWheel={onWheel}
+        onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+        onClick={() => {
+          if (dragged.current) dragged.current = false;
+          else onOpen(shown);
+        }}
+      >
         {cards.map(({ p, pos, place }) => {
           const topCard = pos === 0;
-          const style = topCard
-            ? { transform: `translateX(${x}px) rotate(${x / 40}deg)`, zIndex: SHOWN + 1 }
-            : { zIndex: SHOWN - place };
+          const style = topCard ? { transform: `translateX(${x}px) rotate(${x / 40}deg)`, zIndex: SHOWN + 1 } : { zIndex: SHOWN - place };
           const cls = 'stack-card' + (topCard ? ' top' : ` back b${Math.min(place, SHOWN - 1)}`) + (ease && !(topCard && phase === 'follow') ? ' ease' : '');
-          if (!topCard)
-            return (
-              <div key={p.url} className={cls} style={style} aria-hidden="true">
-                <img src={p.url} alt="" draggable={false} onError={() => setBad((b) => new Set(b).add(p.url))} />
-              </div>
-            );
           return (
-            <button
-              key={p.url}
-              type="button"
-              className={cls}
-              style={style}
-              title={p.name}
-              aria-label={`Open image ${at + 1} of ${n}, ${p.name}`}
-              aria-keyshortcuts="ArrowLeft ArrowRight"
-              onPointerDown={onPointerDown}
-              onKeyDown={onKeyDown}
-              onClick={() => {
-                if (dragged.current) {
-                  dragged.current = false;
-                  return;
-                }
-                onOpen(p);
-              }}
-            >
+            <div key={p.url} className={cls} style={style} aria-hidden="true">
               <img src={p.url} alt="" draggable={false} onError={() => setBad((b) => new Set(b).add(p.url))} />
-            </button>
+            </div>
           );
         })}
       </div>

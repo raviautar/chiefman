@@ -9,8 +9,9 @@ import './blocks.css';
 export const PictureOpen = createContext<((url: string) => void) | null>(null);
 
 // In a text with several pictures they show once, as one stack; where each
-// is named, its file name opens it.
-const Stacked = createContext(false);
+// is named with words, its file name opens it. at: the paragraph lines the
+// stack goes in, where the pictures start.
+const Stacked = createContext<{ on: boolean; at: string[] | null; node: ReactNode }>({ on: false, at: null, node: null });
 
 // Inside the chat row Cmd+F is on, the id of the item the place is in: the
 // row's folded parts show in full, and a turn's card with that id opens.
@@ -203,7 +204,7 @@ function link(href: string, label: ReactNode, key: number, short = false) {
 // shows its name and opens in the Mac's default app.
 function LocalFile({ p }: { p: string }) {
   const show = useContext(PictureOpen);
-  const stacked = useContext(Stacked);
+  const stacked = useContext(Stacked).on;
   const [bad, setBad] = useState(false);
   const bare = p.replace(/(?::\d+){1,2}$/, '');
   const view = () => (show ? show(picUrl(bare)) : api().openPath(bare));
@@ -275,26 +276,41 @@ function LinkCard({ href, site, part, title }: { href: string; site: string; par
 const PIC_LINE = new RegExp('^(.*?)\\s*`?((?<![\\w/.~:-])' + PATH_SRC + ')`?\\s*$');
 
 // A paragraph's lines, with a link card for each line that is only a PR,
-// ticket or run link, and a picture under a line that ends with its path
-// (with several pictures, the stack has them and the line keeps the name). A
+// ticket or run link, and a picture under a line that ends with its path. A
 // line just before a card that only leads to it ("The pull request:")
-// becomes the card's words.
+// becomes the card's words. With several pictures the stack shows them: it
+// takes the place of the first line that is only a picture, and such lines
+// go; a line with words keeps them and the picture's name.
 function para(ls: string[], key: number) {
   return <Para key={key} ls={ls} />;
 }
 
 function Para({ ls }: { ls: string[] }) {
-  const stacked = useContext(Stacked);
+  const stack = useContext(Stacked);
+  const owns = stack.at === ls;
+  let placed = false;
   const out: ReactNode[] = [];
   let run: string[] = [];
   const flush = () => {
     if (run.length) out.push(<p key={out.length}>{lines(run)}</p>);
     run = [];
   };
+  const place = () => {
+    if (!owns || placed) return;
+    flush();
+    out.push(<Fragment key={out.length}>{stack.node}</Fragment>);
+    placed = true;
+  };
   for (const l of ls) {
     const c = cardOf(l);
-    const pic = c || stacked ? null : PIC_LINE.exec(l);
-    if (!c && !(pic && PIC.test(pic[2].replace(/(?::\d+){1,2}$/, '')))) {
+    let pic = c ? null : PIC_LINE.exec(l);
+    if (pic && !PIC.test(pic[2].replace(/(?::\d+){1,2}$/, ''))) pic = null;
+    if (stack.on && pic && !pic[1].trim()) {
+      place();
+      continue;
+    }
+    if (stack.on) pic = null;
+    if (!c && !pic) {
       run.push(l);
       continue;
     }
@@ -318,6 +334,7 @@ function Para({ ls }: { ls: string[] }) {
     out.push(<LinkCard key={out.length} href={c!.href} site={c!.site} part={c!.part} title={title} />);
   }
   flush();
+  place();
   return <>{out}</>;
 }
 
@@ -805,10 +822,11 @@ export function Markdown({ text, fold: may = true }: { text: string; fold?: bool
   const show = useContext(PictureOpen);
   const fold = may && found == null;
   const long = fold && blocks.length > 1 && height(text.split('\n')) > 40;
-  // Several pictures: one stack where the first is named, under its
-  // paragraph, or just before its list, table or quote.
+  // Several pictures: one stack where the first is named: in its paragraph,
+  // under its heading, or just before its list, table or quote.
   const pics = useMemo(() => picsIn(blocks), [blocks]);
   const stackAt = pics.length > 1 ? blocks.findIndex((b) => picsIn([b]).length > 0) : -1;
+  const first = stackAt >= 0 ? blocks[stackAt] : null;
   const stack = stackAt >= 0 && (
     <ImageStack
       key="stack"
@@ -816,18 +834,19 @@ export function Markdown({ text, fold: may = true }: { text: string; fold?: bool
       onOpen={(p) => (show ? show(p.url) : api().openPath(p.path))}
     />
   );
+  const ctx = { on: stackAt >= 0, at: first?.k === 'p' ? first.ls : null, node: stack };
   const draw = (b: Block, i: number, fold: boolean) => {
-    if (i !== stackAt) return block(b, i, fold);
-    return b.k === 'p' || b.k === 'marks' || b.k === 'h' ? [block(b, i, fold), stack] : [stack, block(b, i, fold)];
+    if (i !== stackAt || b.k === 'p') return block(b, i, fold);
+    return b.k === 'marks' || b.k === 'h' ? [block(b, i, fold), stack] : [stack, block(b, i, fold)];
   };
   if (!long)
     return (
-      <Stacked.Provider value={stackAt >= 0}>
+      <Stacked.Provider value={ctx}>
         <div className="md">{blocks.map((b, i) => draw(b, i, fold))}</div>
       </Stacked.Provider>
     );
   return (
-    <Stacked.Provider value={stackAt >= 0}>
+    <Stacked.Provider value={ctx}>
       <div className="md">
         <div className={'md-body' + (f.open ? '' : ' cut')} ref={f.ref}>
           {blocks.slice(0, -1).map((b, i) => draw(b, i, false))}

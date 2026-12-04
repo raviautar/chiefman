@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { app, clipboard, nativeImage, shell } = require('electron');
+const { app, clipboard, ClipboardItem, nativeImage, shell } = require('electron');
 
 // A picture opened in the chat, copied or saved to Downloads: only one the
 // window may show (cm-att://f/ from the attachments folder, cm-att://p/
@@ -56,7 +56,7 @@ function wireImages({ cfg, log, handle }) {
       if (what === 'copy') {
         const img = nativeImage.createFromPath(file);
         if (img.isEmpty()) return { ok: false, reason: "Couldn't copy this kind of picture." };
-        clipboard.writeImage(img);
+        await clipboard.write([new ClipboardItem({ 'image/png': new Blob([img.toPNG()], { type: 'image/png' }) })]);
         log('image copied');
         return { ok: true };
       }

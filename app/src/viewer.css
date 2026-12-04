@@ -19,6 +19,13 @@
   width: calc(100% - 40px);
   aspect-ratio: 3 / 2;
   margin-bottom: 14px;
+  border-radius: var(--r-card, 16px);
+  outline: none;
+  cursor: zoom-in;
+}
+.stack-deck:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 3px;
 }
 .stack-card {
   position: absolute;
@@ -42,13 +49,10 @@
   object-position: top center;
   pointer-events: none;
 }
-.stack-card.top {
-  cursor: zoom-in;
-}
-.stack-card.top:hover img {
+.stack-deck:hover .stack-card.top img {
   opacity: 0.94;
 }
-.stack-card.top:active img {
+.stack-deck:active .stack-card.top img {
   opacity: 0.86;
 }
 .stack-card.ease {
@@ -61,10 +65,7 @@
   transform: translate(14px, 3px) rotate(4deg);
 }
 .stack-card.b2 {
-  transform: translate(24px, 6px) rotate(8deg);
-}
-.stack-card.b3 {
-  transform: translate(31px, 9px) rotate(11deg);
+  transform: translate(26px, 6px) rotate(8deg);
 }
 .stack-count {
   display: flex;

@@ -42,18 +42,6 @@ const SAVE = 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14';
 const PICTURE = 'M4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5z M3.5 16l5-5 4 4 2.5-2.5 5.5 5.5 M15.5 9.5h.01';
 const PIN = 'M12 21s-6-5.6-6-11a6 6 0 1 1 12 0c0 5.4-6 11-6 11z M12 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4z';
 
-// The app copies the file itself; where it can't (a kind of picture it
-// can't read), the page copies the picture it shows.
-async function copyShown(img: HTMLImageElement | null) {
-  if (!img || !img.naturalWidth) throw new Error('no picture');
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, 0, 0);
-  const blob = new Promise<Blob>((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/png'));
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-}
-
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 export function ImageViewer({
@@ -79,7 +67,6 @@ export function ImageViewer({
   const [broken, setBroken] = useState<Set<string>>(() => new Set());
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const img = useRef<HTMLImageElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const wheel = useRef({ sum: 0, until: 0 });
 
@@ -103,18 +90,11 @@ export function ImageViewer({
     root.current?.focus();
   }
 
+  // The app copies or saves the file itself, at its full size.
   async function copy() {
     setShare(false);
     if (!pic) return;
-    let r: Done | null = (await bridge().image?.('copy', pic.url).catch(() => null)) ?? null;
-    if (!r?.ok) {
-      try {
-        await copyShown(img.current);
-        r = { ok: true };
-      } catch {
-        // r keeps the app's reason.
-      }
-    }
+    const r = (await bridge().image?.('copy', pic.url).catch(() => null)) ?? null;
     setDone(r?.ok ? { what: 'copied' } : { what: 'failed', reason: r?.reason || "Couldn't copy it." });
   }
 
@@ -269,7 +249,7 @@ export function ImageViewer({
       <div className="viewer-stage" onClick={onStage} onWheel={onWheel}>
         {seen ? (
           <div className="viewer-pic">
-            <img ref={img} key={pic.url} src={pic.url} alt={pic.name} draggable={false} onClick={onPicture} onError={() => markBroken(pic.url)} />
+            <img key={pic.url} src={pic.url} alt={pic.name} draggable={false} onClick={onPicture} onError={() => markBroken(pic.url)} />
             {pin && (
               <button
                 type="button"
