@@ -374,6 +374,7 @@ export function Quoter({
             setReply('');
           }}
         >
+          <Icon name="reply" />
           Reply
         </button>
       )}

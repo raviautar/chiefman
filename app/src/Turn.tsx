@@ -1,10 +1,139 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Item, type State, type StepDetail, type Turn, type TurnNow } from './api';
-import { Card, CardBtn, Fold } from './Card';
+import { CardBtn } from './Card';
 import { Icon, StateDot } from './icons';
 import { Mins, useAgentRuns } from './Live';
 import { Markdown, Unfolded } from './Markdown';
 import './turn.css';
+
+// ---- the timeline's marks: what kind of step, drawn on a 24 grid ----------
+
+export type StepKind = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'background' | 'git' | 'out' | 'think' | 'done' | 'more';
+const STEP: Record<StepKind, string> = {
+  read: 'M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2H3.5z M20.5 5.5h-6A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6.5z',
+  edit: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  run: 'M5 7l5 5-5 5 M12.5 17H19',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L20 20',
+  web: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3.5 12h17 M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z',
+  agent: 'M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z M5 20c.8-3.6 3.6-6 7-6s6.2 2.4 7 6',
+  background: 'M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4',
+  git: 'M6 3v12 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M18 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M18 9a9 9 0 0 1-9 9',
+  out: 'M7 17L17 7 M9 7h8v8',
+  think: 'M12 3.5l1.9 5.1L19 10.5l-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z',
+  done: 'M5 12.5l4.5 4.5L19 7.5',
+  more: 'M6 12h.01 M12 12h.01 M18 12h.01',
+};
+
+export function StepMark({ kind }: { kind: StepKind }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={STEP[kind]} />
+    </svg>
+  );
+}
+
+const WEB = /^(read|reading) (a web page|[\w.-]+\.(com|org|net|io|dev|ai|app|co|so|me|sh|cloud|google|github\.io)(\/\S*)?)$|^(search|searching) the web/i;
+
+// A step's kind from its words, as steps.js writes them.
+export function kindOf(say: string): StepKind {
+  const s = say.trim();
+  if (/^thinking$/i.test(s)) return 'think';
+  if (/^agent: |^messag(e|ing) /i.test(s)) return 'agent';
+  if (/^watch(ing)?: |^watch(ing)? for /i.test(s)) return 'background';
+  if (WEB.test(s)) return 'web';
+  if (/^(chang|writ|creat|edit|updat)(e|es|ing) /i.test(s) && !/todo list/i.test(s)) return 'edit';
+  if (/^read(ing)? /i.test(s)) return 'read';
+  if (/^(search|find|grep|look|list)(ing)? /i.test(s)) return 'search';
+  if (/^(commit|push|rebas|merg)(e|ing|ting)?\b|\bgit\b|\bPR \d/i.test(s)) return 'git';
+  return 'run';
+}
+
+// One entry of a timeline: its mark on the line, its words, and on the
+// right its time or count.
+function TlMark({ kind, live, bad }: { kind: StepKind; live?: boolean; bad?: boolean }) {
+  return (
+    <span className={'tl-ic' + (live ? ' live st-working flicker' : '') + (bad ? ' bad' : '')} aria-hidden="true">
+      {bad ? <span className="turn-dot" /> : <StepMark kind={kind} />}
+    </span>
+  );
+}
+
+// ---- while it works: one entry per step, the newest live ------------------
+
+// The steps seen in each box's running turn, kept while he looks elsewhere:
+// a new entry each time the turn's newest step changes.
+interface LiveStep {
+  n: number;
+  say: string;
+  at: number;
+}
+const runs = new Map<string, { since: string | null; steps: LiveStep[] }>();
+function liveSteps(key: string, now: TurnNow | null | undefined) {
+  if (!now) return [];
+  let r = runs.get(key);
+  if (!r || r.since !== now.since) {
+    r = { since: now.since, steps: [] };
+    runs.set(key, r);
+  }
+  const last = r.steps[r.steps.length - 1];
+  if (now.say && (!last || last.n !== now.n || last.say !== now.say)) r.steps.push({ n: now.n, say: now.say, at: Date.now() });
+  return r.steps;
+}
+
+// Seconds since a time, ticking each second: "4s", "1m 5s".
+function Secs({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  return <>{s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}</>;
+}
+
+// The newest steps show; older ones fold into one line above them.
+const SHOWN = 5;
+
+// While the box works: a thin line down the left, one entry per step, the
+// time each took on the right. The live step is ink, its mark blue and
+// flickering. Esc stops the turn.
+export function LiveTimeline({ id, now, since }: { id: string; now: TurnNow | null | undefined; since?: number | null }) {
+  const [all, setAll] = useState(false);
+  const steps = liveSteps(id, now);
+  const last = steps[steps.length - 1];
+  const done = steps.slice(0, -1);
+  const hidden = all ? 0 : Math.max(0, done.length - SHOWN);
+  const shown = done.slice(hidden);
+  return (
+    <div className="tl tl-live" role="status" aria-live="polite" title="Esc stops it">
+      {hidden > 0 && (
+        <button type="button" className="tl-row tl-more" onClick={() => setAll(true)}>
+          <TlMark kind="more" />
+          <span className="tl-say">
+            {hidden} earlier {hidden === 1 ? 'step' : 'steps'}
+          </span>
+        </button>
+      )}
+      {shown.map((s, i) => {
+        const next = steps[hidden + i + 1];
+        return (
+          <div key={s.n + ':' + i} className="tl-row still">
+            <TlMark kind={kindOf(s.say)} />
+            <span className="tl-say">{s.say}</span>
+            <span className="tl-time">{took(next.at - s.at)}</span>
+          </div>
+        );
+      })}
+      <div className="tl-row still now-row">
+        <TlMark kind={last ? kindOf(last.say) : 'think'} live />
+        <span className="tl-say">{last ? last.say : 'Thinking'}</span>
+        <span className="tl-time">
+          <Secs since={last ? last.at : now?.since ? Date.parse(now.since) : since || Date.now()} />
+        </span>
+      </div>
+    </div>
+  );
+}
 
 // How long a turn took: "37s", "4m", "1h 5m".
 export function took(ms: number | null | undefined) {
@@ -65,13 +194,15 @@ function Loading() {
   return <div className="turn-note">Loading…</div>;
 }
 
-export function FileRow({ f, paneId }: { f: Turn['files'][number]; paneId: string | null }) {
+// mark: the row is an entry of a timeline, with its mark on the line.
+export function FileRow({ f, paneId, mark }: { f: Turn['files'][number]; paneId: string | null; mark?: boolean }) {
   const [open, setOpen] = useState(false);
   const d = useDetail(paneId, f.ids, open);
   const dir = f.path.slice(0, Math.max(0, f.path.length - f.name.length)).replace(/\/$/, '');
   return (
     <>
-      <button type="button" className="turn-row" aria-expanded={open} title={f.path} onClick={() => setOpen(!open)}>
+      <button type="button" className={'turn-row' + (mark ? ' tl-row' : '')} aria-expanded={open} title={f.path} onClick={() => setOpen(!open)}>
+        {mark && <TlMark kind="edit" />}
         <span className="turn-say mono">{f.name}</span>
         {dir && <span className="turn-dir">{dir.split('/').slice(-2).join('/')}</span>}
         <span className="turn-count">
@@ -83,16 +214,19 @@ export function FileRow({ f, paneId }: { f: Turn['files'][number]; paneId: strin
   );
 }
 
-export function LinkRow({ say, link, kind }: { say: string; link?: string; kind?: string }) {
+export function LinkRow({ say, link, kind, mark }: { say: string; link?: string; kind?: string; mark?: StepKind }) {
+  const tl = mark ? ' tl-row' : '';
   if (!link)
     return (
-      <div className="turn-row still">
+      <div className={'turn-row still' + tl}>
+        {mark && <TlMark kind={mark} />}
         <span className="turn-say">{say}</span>
         {kind && <span className="turn-kind">{kind}</span>}
       </div>
     );
   return (
-    <button type="button" className="turn-row" title={link} onClick={() => api().openUrl(link)}>
+    <button type="button" className={'turn-row' + tl} title={link} onClick={() => api().openUrl(link)}>
+      {mark && <TlMark kind={mark} />}
       <span className="turn-say">{say}</span>
       {kind && <span className="turn-kind">{kind}</span>}
       <Out />
@@ -102,14 +236,15 @@ export function LinkRow({ say, link, kind }: { say: string; link?: string; kind?
 
 // A step, an agent or a background command: its words, and on a click what
 // it printed, changed or reported, read from the log then.
-function StepRow({ s, paneId, small = true, kind }: { s: { id: string; say: string; missed?: boolean; running?: boolean }; paneId: string | null; small?: boolean; kind?: string }) {
+function StepRow({ s, paneId, kind, mark }: { s: { id: string; say: string; missed?: boolean; running?: boolean }; paneId: string | null; kind?: string; mark: StepKind }) {
   const [open, setOpen] = useState(false);
   const d = useDetail(paneId, [s.id], open);
   const x = d && d[0];
   const label = s.running ? 'running' : s.missed ? "didn't work" : kind;
   return (
     <>
-      <button type="button" className={'turn-row' + (small ? ' small' : '')} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="turn-row tl-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <TlMark kind={mark} live={s.running} />
         <span className="turn-say">{s.say}</span>
         {label && <span className="turn-kind">{label}</span>}
       </button>
@@ -143,8 +278,8 @@ function FailRow({ f, paneId, onAsk, canAsk }: { f: Turn['failed'][number]; pane
   return (
     <div className="turn-fail">
       <div className="turn-fail-top">
-        <button type="button" className="turn-row bad" aria-expanded={all} title="Show all it printed" onClick={() => setAll(!all)}>
-          <span className="turn-dot" aria-hidden="true" />
+        <button type="button" className="turn-row tl-row bad" aria-expanded={all} title="Show all it printed" onClick={() => setAll(!all)}>
+          <TlMark kind="run" bad />
           <span className="turn-say">{f.say}</span>
         </button>
         {/* A box that ended or is off takes no message: no button at all. */}
@@ -186,10 +321,13 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-// The line of facts under a turn's last reply; a click opens what the turn
-// did, by kind, so nothing is out of reach. What it started that runs on its
-// own is not on the line: the line above the message box shows it while it
-// runs.
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}`;
+
+// A finished turn folds to one line under its last reply: "Worked 4m · 12
+// steps · 3 files". A click opens its timeline: what it changed, wrote, ran
+// and read, each with its mark; a click on an entry shows its change or
+// output. What it started that runs on its own is not on the line: the line
+// above the message box shows it while it runs.
 export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean }) {
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(false);
@@ -207,78 +345,55 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   const live = new Set((t.agents || []).filter((a) => runs?.[a.id] != null).map((a) => a.id));
   const facts = item.t;
   if (!facts) return null;
+  const head = [t.ms != null ? `Worked ${took(t.ms)}` : 'Worked', t.n ? plural(t.n, 'step') : ''].filter(Boolean).join(' · ');
+  const bad = t.failed.length > 0;
   return (
-    <Card
-      className="turn"
-      done
-      bare
-      open={open}
-      onOpen={setOpen}
-      icon={<Icon name="steps" />}
-      title={
-        <span className="turn-facts">
-          <Facts text={facts} />
+    <div className={'tl-turn' + (open ? ' open' : '')}>
+      <button type="button" className="tl-row tl-fold" aria-expanded={open} title={open ? undefined : 'What it did'} onClick={() => setOpen(!open)}>
+        <TlMark kind={bad ? 'run' : 'done'} bad={bad} />
+        <span className="tl-say">
+          {head}
+          <span className="turn-facts">
+            {' · '}
+            <Facts text={facts} />
+          </span>
         </span>
-      }
-      state={open ? took(t.ms) : undefined}
-      hint={open ? undefined : 'What it did'}
-    >
-      <div className="turn-body">
-      {t.files.length > 0 && (
-        <Section title="Files">
-          {t.files.map((f) => (
-            <FileRow key={f.path} f={f} paneId={paneId} />
-          ))}
-        </Section>
-      )}
-      {t.outside.length > 0 && (
-        <Section title="Outside">
-          {t.outside.map((o, i) => (
-            <LinkRow key={o.id + i} say={o.say} link={o.link} kind={writes(o.write)} />
-          ))}
-        </Section>
-      )}
-      {t.git.length > 0 && (
-        <Section title="Git">
-          {t.git.map((g, i) => (
-            <LinkRow key={g.id + i} say={g.say} link={g.link} />
-          ))}
-        </Section>
-      )}
-      {t.failed.length > 0 && (
-        <Section title="Failed">
+        <Icon name="right" className={'tl-chev' + (open ? ' open' : '')} />
+      </button>
+      {open && (
+        <div className="tl tl-open">
           {t.failed.map((f) => (
             <FailRow key={f.id} f={f} paneId={paneId} onAsk={onAsk} canAsk={canAsk} />
           ))}
-        </Section>
-      )}
-      {!!t.agents?.length && (
-        <Section title="Agents">
-          {t.agents.map((a) => (
-            <StepRow key={a.id} s={live.has(a.id) ? { ...a, running: true } : a} paneId={paneId} small={false} />
+          {t.git.map((g, i) => (
+            <LinkRow key={g.id + i} say={g.say} link={g.link} mark="git" />
           ))}
-        </Section>
-      )}
-      {!!t.background?.length && (
-        <Section title="In the background">
-          {t.background.map((b) => (
-            <StepRow key={b.id} s={b} paneId={paneId} small={false} kind={b.kind === 'watch' ? 'watch' : undefined} />
+          {t.files.map((f) => (
+            <FileRow key={f.path} f={f} paneId={paneId} mark />
           ))}
-        </Section>
-      )}
-      {t.other.length > 0 && (
-        <div className="turn-sec">
-          <button type="button" className="turn-row turn-rest" aria-expanded={rest} onClick={() => setRest(!rest)}>
-            <span className="turn-say">
-              {t.other.length} other {t.other.length === 1 ? 'step' : 'steps'}
-            </span>
-            <Fold open={rest} />
-          </button>
-          {rest && t.other.map((s) => <StepRow key={s.id} s={s} paneId={paneId} />)}
+          {t.outside.map((o, i) => (
+            <LinkRow key={o.id + i} say={o.say} link={o.link} kind={writes(o.write)} mark="out" />
+          ))}
+          {(t.agents || []).map((a) => (
+            <StepRow key={a.id} s={live.has(a.id) ? { ...a, running: true } : a} paneId={paneId} mark="agent" />
+          ))}
+          {(t.background || []).map((b) => (
+            <StepRow key={b.id} s={b} paneId={paneId} kind={b.kind === 'watch' ? 'watch' : 'command'} mark="background" />
+          ))}
+          {t.other.length > 0 &&
+            (rest ? (
+              t.other.map((s) => <StepRow key={s.id} s={s} paneId={paneId} mark={kindOf(s.say)} />)
+            ) : (
+              <button type="button" className="turn-row tl-row tl-more" onClick={() => setRest(true)}>
+                <TlMark kind="more" />
+                <span className="turn-say">
+                  {t.other.length} other {t.other.length === 1 ? 'step' : 'steps'}
+                </span>
+              </button>
+            ))}
         </div>
       )}
-      </div>
-    </Card>
+    </div>
   );
 }
 

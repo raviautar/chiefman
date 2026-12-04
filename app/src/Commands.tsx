@@ -192,6 +192,101 @@ export function useAutoTerminal(box: Box | undefined, view: 'chat' | 'terminal',
   };
 }
 
+// ---- ✦ quick actions: round icons with a name under each ------------------
+
+const QUICK: Record<string, string> = {
+  attach: 'M20 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.2-8.2a3.5 3.5 0 0 1 5 5l-8.2 8.2a1.8 1.8 0 0 1-2.5-2.5l7.6-7.6',
+  earlier: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1 M3.5 4.5v4h4 M12 8v4.2l2.8 1.8',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L20 20',
+  terminal: 'M6 4.5h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z M7.5 9.5l3 2.5-3 2.5 M12.5 15h4',
+  compact: 'M4 14h6v6 M20 10h-6V4 M14 10l6.5-6.5 M3.5 20.5L10 14',
+  commands: 'M6 4.5h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z M14 8l-4 8',
+};
+
+// The ✦ of the ask pill: a four-point sparkle with a small one beside it.
+export function Spark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M10 3.5c.5 4.2 2.3 6 6.5 6.5c-4.2.5-6 2.3-6.5 6.5c-.5-4.2-2.3-6-6.5-6.5c4.2-.5 6-2.3 6.5-6.5z" />
+      <path fill="currentColor" d="M18 14c.3 2 1 2.7 3 3c-2 .3-2.7 1-3 3c-.3-2-1-2.7-3-3c2-.3 2.7-1 3-3z" />
+    </svg>
+  );
+}
+
+export interface Quick {
+  key: keyof typeof QUICK;
+  label: string;
+  run: () => void;
+}
+
+// What ✦ opens above the pill: a glass sheet of round 40px icons, each with
+// its name under it. A pick runs it and closes the sheet; Esc or a click
+// elsewhere closes it. The keyboard stays on ✦ (so Esc never reaches the
+// box): arrows move between the icons, Enter runs one.
+export function QuickSheet({ list, onClose }: { list: Quick[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(-1);
+  const now = useRef({ at, list, onClose });
+  now.current = { at, list, onClose };
+  useEffect(() => {
+    const away = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (ref.current?.contains(t) || t?.closest?.('.spark')) return;
+      now.current.onClose();
+    };
+    const keys = (e: globalThis.KeyboardEvent) => {
+      const n = now.current;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        return n.onClose();
+      }
+      if (!document.activeElement?.closest('.spark')) return;
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (step) {
+        e.preventDefault();
+        setAt((a) => (a < 0 ? (step > 0 ? 0 : n.list.length - 1) : (a + step + n.list.length) % n.list.length));
+      } else if ((e.key === 'Enter' || e.key === ' ') && n.at >= 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        n.onClose();
+        n.list[n.at].run();
+      }
+    };
+    document.addEventListener('mousedown', away, true);
+    window.addEventListener('keydown', keys, true);
+    return () => {
+      document.removeEventListener('mousedown', away, true);
+      window.removeEventListener('keydown', keys, true);
+    };
+  }, []);
+  return (
+    <div className="quick" ref={ref} role="menu" aria-label="Quick actions">
+      {list.map((q, i) => (
+        <button
+          key={q.key}
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          className={'quick-item' + (i === at ? ' on' : '')}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onClose();
+            q.run();
+          }}
+        >
+          <span className="quick-ic">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={QUICK[q.key]} />
+            </svg>
+          </span>
+          <span className="quick-name">{q.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---- Stop, in the send button's place while the box works ----------------
 
 export function StopButton({ paneId, onError }: { paneId: string; onError: (t: string) => void }) {

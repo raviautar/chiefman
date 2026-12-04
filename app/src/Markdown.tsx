@@ -565,16 +565,17 @@ export function More({ open, onClick }: { open: boolean; onClick: () => void }) 
 }
 
 // A code block: monospace on a quiet ground, scrolls sideways, a Copy button
-// on hover. A long one shows its start. A questions block never folds.
+// on hover. One over 8 lines shows its first 6. A questions block never
+// folds.
 function Code({ lang, t, fold }: { lang: string; t: string; fold: boolean }) {
   const f = useFold();
   const [copied, setCopied] = useState(false);
   const ls = t.split('\n');
-  const long = fold && lang !== 'questions' && ls.length > 15;
+  const long = fold && lang !== 'questions' && ls.length > 8;
   const cut = long && !f.open;
   return (
     <div className={'md-code' + (cut ? ' cut' : '')} ref={f.ref}>
-      <pre>{cut ? ls.slice(0, 10).join('\n') : t}</pre>
+      <pre>{cut ? ls.slice(0, 6).join('\n') : t}</pre>
       <button
         className="md-copy"
         onClick={() => {

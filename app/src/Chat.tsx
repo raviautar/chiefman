@@ -5,13 +5,14 @@ import { Markdown, More, PictureOpen, Unfolded, useFold } from './Markdown';
 import { FindBar, findAll, paint, unpaint } from './Find';
 import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
-import { NowFailed, NowLine, nowText, TurnCard } from './Turn';
+import { LiveTimeline, NowFailed, NowLine, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
 import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, turnDid, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
-import { ContextCard, contextOf, StopButton, useSlash } from './Commands';
+import { ContextCard, contextOf, QuickSheet, Spark, StopButton, useSlash, type Quick } from './Commands';
+import './chat.css';
 
 export interface ChatState {
   items: Item[];
@@ -159,6 +160,21 @@ export function cardSends(items: Item[], pending: Pending[] = []) {
     else break;
   }
   return out;
+}
+
+// One suggested next message, for a reply that ends offering the next step
+// ("Want me to merge it?" suggests "Yes, merge it"). None for a choice
+// between two things ("… or wait?"). Tab takes it.
+const OFFER = /(?:^|[.!:]\s+|\n)\s*(?:(?:do you )?want me to|should I|shall I|would you like me to|ready for me to|can I go ahead and)\s+([^?\n]{2,90})\?\s*$/i;
+const SWAP: Record<string, string> = { i: 'you', "i'm": "you're", "i've": "you've", "i'll": "you'll", my: 'your', mine: 'yours', myself: 'yourself', your: 'my', yours: 'mine' };
+export function suggestOf(text: string) {
+  const m = OFFER.exec(text.replace(/\*\*|__|`/g, '').trimEnd());
+  if (!m || /\bor\b/i.test(m[1])) return null;
+  const rest = m[1]
+    .replace(/\b(I'm|I've|I'll|I|my|mine|myself|your|yours)\b/g, (w) => SWAP[w.toLowerCase()] ?? w)
+    .replace(/\b(tell|show|send|ping|give|remind|let|notify|update|ask|message) you\b/gi, '$1 me')
+    .trim();
+  return rest ? `Yes, ${rest}` : null;
 }
 
 // His message quotes a piece of the reply (its "> " lines).
@@ -544,6 +560,11 @@ export function ChatView({
   const [menuBusy, setMenuBusy] = useState(false);
   // His own words on Claude Code's question card.
   const [menuWords, setMenuWords] = useState('');
+  // The pill grows (the skills, the model) once he clicks it or types; ✦
+  // opens the quick actions above it.
+  const [poked, setPoked] = useState(false);
+  const [quick, setQuick] = useState(false);
+  const fileIn = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -610,6 +631,15 @@ export function ChatView({
   const liveKeys = liveItem?.asks ? [...liveItem.asks.map((a) => `${liveItem.id}:${a.n}`), ownKey] : [];
   const liveRows = liveItem?.asks && !closed ? askRows(liveItem.id, liveItem.asks, bundle) : [];
   const answers = compose(bundle, liveKeys);
+  // His answers waiting for Send, one chip each, above the pill.
+  const answerChips = liveKeys.map((k) => bundle[k]).filter((e): e is Entry => !!e && !!e.text.trim());
+  // The newest reply's offer of a next step, while nothing else waits on him.
+  const suggest = (() => {
+    if (closed || menu || box.status === 'working' || pending.length || answers || quotes.length || atts.length || draft) return null;
+    const last = [...items].reverse().find((x) => x.k === 'you' || (x.k === 'box' && !x.mono && !x.id.startsWith('o:')));
+    if (!last || last.k !== 'box' || last.asks?.length || replies.views.get(last.id)?.cards.length) return null;
+    return suggestOf(last.t);
+  })();
   // Claude Code's own question (it offers "Type something"): it works as the
   // widgets under a reply do. A click marks a pick; the field's Send sends
   // his picks or his words. Other menus answer on the click.
@@ -995,7 +1025,8 @@ export function ChatView({
     const el = input.current;
     if (!el) return;
     el.style.height = '0px';
-    el.style.height = Math.min(160, el.scrollHeight) + 'px';
+    // One line at a time, up to 8 (22px each, 5px above and below).
+    el.style.height = Math.min(186, el.scrollHeight) + 'px';
   }, [draft]);
 
   // The floating drill-down stops above the message field, so the field and
@@ -1551,13 +1582,13 @@ export function ChatView({
             return (byCard.kind === 'turn' || byCard.kind === 'actions') && !p.queued ? null : (
               <div key={p.id} className="tag" title={p.t}>
                 {byCard.label}
-                {p.queued && <span className="queued">queued</span>}
+                {p.queued && <span className="queued">Queued</span>}
               </div>
             );
           return p.skill ? (
             <div key={p.id} className="tag rise">
               {p.t}
-              {p.queued && <span className="queued">queued</span>}
+              {p.queued && <span className="queued">Queued</span>}
             </div>
           ) : p.answer ? (
             // His answers show on the card at once; only his own words after
@@ -1573,7 +1604,7 @@ export function ChatView({
                       <YouText text={rest} attachDir={attachDir} onOpen={onOpen} />
                     </div>
                   )}
-                  {p.queued && <span className="queued">{rest ? 'queued' : 'Answers queued'}</span>}
+                  {p.queued && <span className="queued">{rest ? 'Queued' : 'Answers queued'}</span>}
                 </div>
               );
             })()
@@ -1582,7 +1613,7 @@ export function ChatView({
               <div className="you sent">
                 <YouText text={p.t} attachDir={attachDir} onOpen={onOpen} />
               </div>
-              {p.queued && <span className="queued">queued</span>}
+              {p.queued && <span className="queued">Queued</span>}
             </div>
           );
         })}
@@ -1666,11 +1697,47 @@ export function ChatView({
         {/* The turn that runs: a failure shows at once, in red; then what it
             does now, in plain words. */}
         {chat?.now && chat.now.failed.length > 0 && !closed && <NowFailed now={chat.now} />}
-        {working && <NowLine text={nowText(chat?.now)} since={chat?.now?.since ? Date.parse(chat.now.since) : box.since} state={box.tab || 'working'} />}
+        {working && <LiveTimeline id={box.paneId ?? box.name} now={chat?.now} since={box.since} />}
       </div>
     );
 
   const popTitle = pop?.kind === 'edit' ? 'Edit an earlier message' : pop?.kind === 'search' ? 'Search what you sent' : 'Files';
+
+  // Something to send: his words, a file, answers, quotes, or picks on
+  // Claude Code's question.
+  const ready = !blocked && !!(menu ? question && !closed && (draft.trim() || ticked.length || menuWords.trim()) : draft.trim() || atts.length || answers || quotes.length);
+  const pillOpen = poked || quick || typed;
+
+  function takeSuggest(s: string) {
+    setDraft(s);
+    setHist(null);
+    setTimeout(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(s.length, s.length);
+    }, 0);
+  }
+
+  const closeQuick = useMemo(() => () => setQuick(false), []);
+  async function compactBox() {
+    if (!box.paneId) return;
+    const r = await api().action(box.paneId, 'compact');
+    if (!r.ok) onError(r.reason || 'Not sent.');
+  }
+  // ✦: what he does around a message, as round icons. Terminal goes through
+  // the app's own ⌘T.
+  const live = !!box.paneId && !blocked;
+  const quickList: Quick[] = [
+    { key: 'attach', label: 'Attach', run: () => fileIn.current?.click() },
+    ...(live
+      ? ([
+          { key: 'earlier', label: 'Earlier messages', run: () => (setPop({ kind: 'edit', at: 0 }), input.current?.focus()) },
+          { key: 'search', label: 'Search what you sent', run: () => setPop({ kind: 'search', q: '', at: 0 }) },
+          { key: 'terminal', label: 'Terminal', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', metaKey: true })) },
+          { key: 'compact', label: 'Compact', run: () => void compactBox() },
+          { key: 'commands', label: 'All commands', run: () => takeSuggest('/') },
+        ] as Quick[])
+      : []),
+  ];
 
   return (
     <>
@@ -1748,14 +1815,70 @@ export function ChatView({
             </div>
           </div>
         )}
-        {/* One white box: what waits to go, his text, then the skills, the
-            model and Send. A click on its empty parts puts the cursor in. */}
-        <div className={'composer' + (draft.startsWith('!') ? ' shell' : '') + (ended ? ' dim' : '')} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}>
-          <Tray
-            quotes={quotes}
-            onReply={(k, text) => setBundle((b) => (b[k] ? { ...b, [k]: { ...b[k], text } } : b))}
-            onRemove={(k) => setEntry(k, null)}
-            onDone={() => input.current?.focus()}
+        {quick && <QuickSheet list={quickList} onClose={closeQuick} />}
+        {/* Above the pill, only while there is something: his answers, his
+            quote replies, one suggested next message. */}
+        {!pop && !slash.open && (answerChips.length > 0 || quotes.length > 0 || !!suggest) && (
+          <div className="above-pill">
+            {answerChips.length > 0 && !menuRow && (
+              <div className="ans-tray" role="group" aria-label="Your answers">
+                {answerChips.map((e, i) => (
+                  <span key={i} className="ans-chip">
+                    <span className="ans-t">{e.n != null ? `${e.n}. ${oneLine(e.text)}` : oneLine(e.text)}</span>
+                    <Check />
+                  </span>
+                ))}
+                <span className="tools-gap" />
+                <button type="button" className="btn dark ans-send" disabled={blocked || sending} onClick={() => void submit()}>
+                  {answerChips.length === 1 ? 'Send answer' : `Send ${answerChips.length} answers`}
+                </button>
+              </div>
+            )}
+            <Tray
+              quotes={quotes}
+              onReply={(k, text) => setBundle((b) => (b[k] ? { ...b, [k]: { ...b[k], text } } : b))}
+              onRemove={(k) => setEntry(k, null)}
+              onDone={() => input.current?.focus()}
+            />
+            {suggest && (
+              <button
+                type="button"
+                className="suggest"
+                title="Tab puts it in the message box"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => takeSuggest(suggest)}
+              >
+                <span className="suggest-t">{suggest}</span>
+                <kbd>Tab</kbd>
+              </button>
+            )}
+          </div>
+        )}
+        {/* The ask pill: ✦, his text and the round arrow; once he clicks it
+            or types, a second row with the skills and the model. A click on
+            its empty parts puts the cursor in. */}
+        <div
+          className={'composer pill' + (pillOpen ? ' open' : '') + (draft.startsWith('!') ? ' shell' : '') + (ended ? ' dim' : '')}
+          onMouseDown={(e) => {
+            setPoked(true);
+            if (e.target === e.currentTarget || (e.target as Element).classList.contains('pill-row')) {
+              e.preventDefault();
+              input.current?.focus();
+            }
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPoked(false);
+          }}
+        >
+          <input
+            ref={fileIn}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files?.length) attach(e.target.files);
+              e.target.value = '';
+            }}
           />
           {atts.length > 0 && (
             <div className="att-row">
@@ -1769,6 +1892,18 @@ export function ChatView({
               ))}
             </div>
           )}
+          <div className="pill-row">
+          <button
+            type="button"
+            className={'spark tip up' + (quick ? ' on' : '')}
+            aria-label="Quick actions"
+            aria-haspopup="menu"
+            aria-expanded={quick}
+            data-tip="Quick actions"
+            onClick={() => setQuick((q) => !q)}
+          >
+            <Spark />
+          </button>
           <label htmlFor="composer" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
             Message {box.name || 'a new box'}
           </label>
@@ -1783,7 +1918,7 @@ export function ChatView({
             aria-expanded={pop || slash.open ? 'true' : 'false'}
             // Escape here clears the newest card's picks first (App reads it).
             data-held={cardHeld && !draft ? '' : undefined}
-            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : ''}
+            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : box.name ? `Reply to ${box.name}` : 'Describe what it should do'}
             onChange={(e) => {
               setDraft(e.target.value);
               setHist(null);
@@ -1804,6 +1939,12 @@ export function ChatView({
                 return;
               }
               if (popKey(e) || slash.key(e)) return;
+              // Tab takes the suggested next message into the empty field.
+              if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && suggest && !draft) {
+                e.preventDefault();
+                takeSuggest(suggest);
+                return;
+              }
               // Esc with a menu or sheet open only closes that.
               if (e.key === 'Escape' && document.querySelector('[role="menu"], [role="dialog"]')) return;
               // The newest open card takes the keys while the field is empty:
@@ -1858,18 +1999,22 @@ export function ChatView({
               }
             }}
           />
+          {/* While the box works, Send is Stop; Enter still queues his text.
+              Otherwise the arrow shows once there is something to send. */}
+          {working && box.paneId ? (
+            <StopButton paneId={box.paneId} onError={onError} />
+          ) : (
+            ready && (
+              <button aria-label="Send" data-tip="Send" className="send tip up ready" onClick={() => submit()}>
+                <Arrow />
+              </button>
+            )
+          )}
+          </div>
           <div className="tools">
             {draft.startsWith('!') && box.paneId ? <span className="shell-hint">Runs in {box.name}'s shell</span> : !closed && foot}
             <span className="tools-gap" />
             {tools}
-            {/* While the box works, Send is Stop; Enter still queues his text. */}
-            {working && box.paneId ? (
-              <StopButton paneId={box.paneId} onError={onError} />
-            ) : (
-              <button aria-label="Send" data-tip="Send" className={'send tip up' + (!blocked && (menu ? question && !closed && (draft.trim() || ticked.length || menuWords.trim()) : draft.trim() || atts.length || answers || quotes.length) ? ' ready' : '')} onClick={() => submit()} disabled={blocked}>
-                <Arrow />
-              </button>
-            )}
           </div>
         </div>
       </div>

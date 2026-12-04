@@ -1,0 +1,631 @@
+/* ---- the conversation and the ask pill (Chat.tsx, Quotes.tsx, Place.tsx,
+   Picker.tsx, Commands.tsx, Live.tsx's dock) ----
+   Only the redesign's tokens (styles.css), each with its light value as a
+   fallback. Talk is 15/22; cards 16 inside, 8 apart; 24 between turns. */
+
+/* ---- the column: 760 wide, centred ---- */
+
+.chat {
+  padding: 20px 32px 8px;
+}
+.chat-col {
+  max-width: 760px;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.chat-col > .you,
+.chat-col > .pending,
+.chat-col > .tag {
+  margin-top: 16px;
+}
+.chat-col > :first-child {
+  margin-top: 0;
+}
+.chat-col > .tag {
+  margin-bottom: 0;
+}
+.chat-col > .say + .say,
+.chat-col > .say + .reply-group {
+  margin-top: 0;
+}
+
+/* ---- his messages: slate bubbles on the right, white words ---- */
+
+.you {
+  max-width: min(560px, 86%);
+  padding: 10px 14px;
+  border-radius: 16px 16px 6px 16px;
+  background: var(--you, #2f3238);
+  color: #fff;
+  font-size: 15px;
+  line-height: 22px;
+}
+.pending {
+  max-width: min(560px, 86%);
+  gap: 6px;
+}
+.pending.waiting .you {
+  opacity: 0.6;
+}
+/* "Queued": a chip under his bubble while the box is busy. */
+.queued {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  font-size: 12px;
+  line-height: 16px;
+}
+.tag .queued {
+  height: 18px;
+  padding: 0 7px;
+}
+/* A button he pressed, a skill he ran: a small chip on his side. */
+.tag {
+  min-height: 22px;
+  box-sizing: border-box;
+  padding: 2px 10px;
+  border: 0;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ---- the box's replies: plain text on a white card, the full column ---- */
+
+.chat-col > .say,
+.reply-group > .say,
+.ask > .say {
+  align-self: stretch;
+  max-width: none;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  color: var(--ink, #0c0c0e);
+  font-size: 15px;
+  line-height: 22px;
+}
+.reply-group,
+.ask {
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+  gap: 8px;
+}
+.reply-group.wide > .say {
+  justify-self: stretch;
+}
+.reply-group.ctx-card {
+  align-self: flex-start;
+}
+.chat-col > .wcard,
+.chat-col > .wcard-line {
+  max-width: none;
+}
+.shell-wrap {
+  max-width: 100%;
+}
+.say.shell-out,
+.shell-out {
+  border: 0;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  padding: 12px 16px;
+}
+.md p,
+.md ul,
+.md ol,
+.md .md-code,
+.md .md-table-wrap,
+.md .md-marks {
+  margin-bottom: 12px;
+}
+.md-code pre {
+  border-radius: 10px;
+}
+/* An older drill-down list, folded to one quiet line. */
+.work.fold {
+  font-size: 13px;
+  color: var(--t2, #5f5f67);
+}
+
+/* ---- his place: a thin New line in the accent ---- */
+
+.new-line {
+  margin: 8px 0;
+  gap: 10px;
+  color: var(--accent, #3e7bfa);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.new-line::before,
+.new-line::after {
+  background: color-mix(in srgb, var(--accent, #3e7bfa) 40%, transparent);
+}
+.jump {
+  border: 0;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  color: var(--t2, #5f5f67);
+}
+.jump:hover {
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  color: var(--ink, #0c0c0e);
+}
+.jump-n {
+  background: var(--accent, #3e7bfa);
+  color: #fff;
+}
+
+/* ---- a reply under the pointer: round glass Reply and Copy at its edge;
+   words he selects: a floating Reply chip ---- */
+
+.say-tools {
+  gap: 4px;
+}
+.say-tools .icon-btn {
+  width: 28px;
+  height: 28px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  color: var(--t2, #5f5f67);
+}
+.say-tools .icon-btn:hover {
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  color: var(--ink, #0c0c0e);
+}
+.say-tools .icon-btn:active {
+  transform: scale(0.94);
+}
+.say-tools svg {
+  stroke-width: 1.75;
+}
+.quote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  color: var(--ink, #0c0c0e);
+  font-weight: 600;
+  animation-duration: 100ms;
+}
+.quote-btn:hover {
+  background: var(--card, #fff);
+}
+.quote-btn:active {
+  transform: scale(0.94);
+}
+.quote-bubble {
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+}
+::highlight(cm-quote) {
+  background-color: color-mix(in srgb, var(--accent, #3e7bfa) 18%, transparent);
+}
+
+/* ---- the message box: one glass pill, 44 high at rest ---- */
+
+.composer-wrap {
+  padding: 8px 32px 16px;
+}
+.composer.pill {
+  max-width: 760px;
+  border-radius: 22px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  transition: box-shadow 60ms ease, opacity 60ms ease;
+}
+.composer.pill:focus-within {
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.composer.pill.open {
+  background: var(--card, #fff);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+}
+.composer.pill.shell {
+  box-shadow: 0 0 0 1.5px var(--ink, #0c0c0e), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.pill-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px;
+}
+.composer.pill textarea {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 32px;
+  max-height: 186px;
+  padding: 5px 6px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.composer.pill textarea::placeholder {
+  color: var(--t3, #9b9ba3);
+}
+/* ✦: quick actions. */
+.spark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--t2, #5f5f67);
+  cursor: pointer;
+}
+.spark:hover,
+.spark.on {
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+}
+.spark:active {
+  transform: scale(0.94);
+}
+.spark.on::after {
+  display: none;
+}
+.composer.pill .send {
+  width: 32px;
+  height: 32px;
+}
+.composer.pill .send.ready {
+  background: var(--ink, #0c0c0e);
+  color: var(--card, #fff);
+}
+/* The second row, once he clicks the pill or types: the skills on the
+   left, the model on the right. Its picker or a skill's note keeps it. */
+.composer.pill .tools {
+  padding: 0 8px 8px 8px;
+  gap: 6px;
+}
+.composer.pill:not(.open):not(:has(.picker, .nothing-pop)) .tools {
+  display: none;
+}
+.composer.pill .skill-btn {
+  min-height: 26px;
+  padding: 3px 11px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 13px;
+}
+.composer.pill .skill-btn.on {
+  background: var(--ink, #0c0c0e);
+  color: var(--card, #fff);
+}
+.composer.pill .skill-btn.count {
+  background: transparent;
+}
+.composer.pill .tool-pill {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--t2, #5f5f67);
+  font-size: 12px;
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.composer.pill .tool-pill:hover:not(:disabled),
+.composer.pill .tool-pill.open {
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+}
+.composer.pill .tool-pill svg {
+  width: 12px;
+  height: 12px;
+}
+.composer.pill .att-row {
+  padding: 10px 12px 0;
+}
+
+/* ---- above the pill, only while there is something ---- */
+
+.above-pill {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ans-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 16px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.ans-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 260px;
+  height: 22px;
+  padding: 0 6px 0 9px;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ans-chip svg {
+  width: 12px;
+  height: 12px;
+  color: #4d7c0f;
+}
+.ans-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ans-send {
+  min-height: 28px;
+}
+.above-pill .quote-tray {
+  max-height: 140px;
+  padding: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.above-pill .qt-line.editing {
+  background: var(--card, #fff);
+}
+/* One suggested next message, on his side: Tab takes it. */
+.suggest {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, 100%);
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 6px 4px 14px;
+  border: 0;
+  border-radius: 16px 16px 6px 16px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  color: var(--ink, #0c0c0e);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.suggest:hover {
+  background: var(--card, #fff);
+}
+.suggest:active {
+  transform: scale(0.98);
+}
+.suggest-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest kbd {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t3, #9b9ba3);
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* ---- ✦ quick actions: a glass sheet of round icons with names ---- */
+
+.quick {
+  width: 100%;
+  max-width: 760px;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 16px 12px 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+  border-radius: 22px;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  animation: rise 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.quick-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.quick-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card, #fff);
+  color: var(--t2, #5f5f67);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: transform 60ms ease, color 60ms ease;
+}
+.quick-item:hover,
+.quick-item.on {
+  color: var(--ink, #0c0c0e);
+}
+.quick-item:hover .quick-ic,
+.quick-item.on .quick-ic {
+  color: var(--ink, #0c0c0e);
+}
+.quick-item.on .quick-ic {
+  box-shadow: 0 0 0 2px var(--accent, #3e7bfa);
+}
+.quick-item:active .quick-ic {
+  transform: scale(0.94);
+}
+
+/* ---- the lists over the pill: "/", an earlier message, a file ---- */
+
+.composer-wrap .pop-list {
+  width: 100%;
+  max-width: 760px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  animation: rise 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.composer-wrap .pop-item {
+  border-radius: 10px;
+}
+.composer-wrap .pop-title {
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.composer-wrap .pop-search {
+  border-radius: 10px;
+  border: 0;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+}
+
+/* ---- what runs and the todo list: one quiet line above the pill ---- */
+
+.composer-wrap .live-dock {
+  max-width: 760px;
+  padding: 0 12px 6px;
+}
+
+/* ---- the model picker: a glass sheet over the model chip ---- */
+
+.picker {
+  min-width: 300px;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--card, #fff);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  animation: rise 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.picker-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.picker-label {
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t3, #9b9ba3);
+}
+.picker-row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.picker-row button {
+  height: 26px;
+  padding: 0 11px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 13px;
+}
+.picker-row button:hover {
+  background: color-mix(in srgb, var(--fill, #f0f0f3) 70%, var(--ink, #0c0c0e) 8%);
+}
+.picker-row button.on {
+  background: var(--ink, #0c0c0e);
+  color: var(--card, #fff);
+}
+.picker-mode {
+  padding-top: 0;
+  border-top: 0;
+}
+.picker-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+.picker-fact {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ans-chip svg {
+    color: #9ece6a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick,
+  .picker,
+  .composer-wrap .pop-list {
+    animation: none;
+  }
+}
