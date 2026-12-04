@@ -3136,6 +3136,299 @@ button:disabled {
   }
 }
 
+/* ---- the box's sheet, under its name (BoxSheet.tsx): its figure, three
+   lines, tiles two to a row, its actions ---- */
+
+.box-sheet {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -8px;
+  z-index: 40;
+  width: 320px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-radius: var(--r-sheet);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--float);
+  overflow: hidden;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  animation: rise var(--move) var(--ease) both;
+}
+.bs-art {
+  flex: none;
+  height: 128px;
+  background: linear-gradient(180deg, #c3d1f0, #fbe4c6);
+}
+.bs-art.bs-research {
+  background: linear-gradient(180deg, #34508c, #8fa6d6 55%, #fbe4c6);
+}
+.bs-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  .bs-art {
+    filter: brightness(0.9);
+  }
+}
+.bs-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px;
+}
+.bs-line {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--body);
+  line-height: 18px;
+}
+.bs-k {
+  flex: none;
+  width: 84px;
+  color: var(--t2);
+}
+.bs-v {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bs-none {
+  color: var(--t3);
+}
+.bs-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 12px;
+}
+.bs-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line);
+}
+.bs-tl {
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--t2);
+}
+.bs-num {
+  font: var(--regular) var(--headline) / 28px var(--serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.bs-num.none {
+  font: var(--regular) var(--body) / 28px var(--sans);
+  color: var(--t3);
+}
+.bs-word {
+  margin-top: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  font-size: var(--small);
+  font-weight: var(--bold);
+  line-height: 20px;
+}
+.bs-word.fine {
+  background: color-mix(in srgb, var(--done) 22%, transparent);
+  color: var(--done-text);
+}
+.bs-word.usual {
+  background: color-mix(in srgb, var(--working) 14%, transparent);
+  color: var(--working-text);
+}
+.bs-word.attention {
+  background: color-mix(in srgb, var(--asks) 22%, transparent);
+  color: var(--asks-text);
+}
+.bs-acts {
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+}
+.bs-act {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--fill);
+  font: inherit;
+  font-size: var(--body);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--quick) ease, transform var(--quick) ease;
+}
+.bs-act svg {
+  color: var(--t2);
+  stroke-width: 1.75;
+}
+.bs-act:hover {
+  background: var(--fill-2);
+}
+.bs-act:active {
+  transform: scale(0.97);
+}
+/* The figure moves slowly: an arm sways, a gear turns, stars and lights
+   blink in hard cuts, a pen writes. */
+.bs-move {
+  animation: bs-sway 3.6s ease-in-out infinite alternate;
+}
+.bs-move.slow {
+  animation-duration: 6s;
+}
+.bs-move.fast {
+  animation-duration: 1.8s;
+}
+@keyframes bs-sway {
+  from {
+    transform: rotate(5deg);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+.bs-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bs-turn 14s linear infinite;
+}
+@keyframes bs-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bs-twinkle {
+  animation: bs-twinkle 3s ease-in-out infinite alternate;
+}
+.bs-twinkle.t2 {
+  animation-delay: -1s;
+}
+.bs-twinkle.t3 {
+  animation-delay: -2s;
+}
+@keyframes bs-twinkle {
+  from {
+    opacity: 0.25;
+  }
+}
+.bs-blink {
+  animation: bs-blink 2.4s steps(1, end) infinite;
+}
+.bs-blink.b1 {
+  animation-delay: -0.8s;
+}
+.bs-blink.b2 {
+  animation-delay: -1.6s;
+}
+@keyframes bs-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.bs-ink {
+  stroke-dasharray: 28;
+  animation: bs-ink 3.6s linear infinite;
+}
+@keyframes bs-ink {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- the chief at rest: the hammock, "Nothing needs you", and what the
+   boxes do now, each part a click to that box ---- */
+
+.chief-rest {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 40px;
+  pointer-events: none;
+  animation: rise var(--move) var(--ease) both;
+}
+/* Only while the chief's chat is empty; anything in it shows instead. */
+.main:not(:has(> .chat > .empty:empty)) > .chief-rest {
+  display: none;
+}
+.cr-art {
+  width: 240px;
+  max-width: 100%;
+}
+.cr-title {
+  margin: 4px 0 0;
+  font: var(--regular) 34px/40px var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-align: center;
+}
+.cr-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--body);
+  line-height: 18px;
+  color: var(--t2);
+  pointer-events: auto;
+}
+.cr-sep {
+  color: var(--t3);
+}
+.cr-part {
+  --c: var(--t3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  font: inherit;
+  color: var(--t2);
+  cursor: pointer;
+  transition: background-color var(--quick) ease, color var(--quick) ease;
+}
+.cr-part:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+.cr-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--c);
+}
+
 /* Reduce motion: nothing moves, ticks, fills or fades in; what comes on
    screen is there at once, and state still reads from colour. A run's end
    still fires, so what waits for it (the drill-down's close) goes on, and a

@@ -1,9 +1,10 @@
-import { CSSProperties, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, Box, BoxSpec, Draft, Drill, EFFORTS, HubEvent, Item, Limit, MODELS, PhaseInfo, PlanInfo, Recent, Result, Snapshot, State } from './api';
 import { Avatar, Check, Icon, Logo, Spinner, STATE_WORD, stateClass } from './icons';
 import { plainText } from './plain';
 import { Picker } from './Picker';
-import { Action, Confirm, costOf, meterOf, MoreMenu, Palette, RenameSheet } from './Actions';
+import { Action, Confirm, costOf, meterOf, Palette, RenameSheet } from './Actions';
+import { BoxSheet, SheetAction } from './BoxSheet';
 import { askState, ChatState, ChatView, Pending, norm } from './Chat';
 import { quotesOf, quoteText } from './Quotes';
 import { TerminalView } from './Terminal';
@@ -13,7 +14,7 @@ import { copyLink, RemoteButton } from './Remote';
 import { ContextRing, keepAgentRuns, Peek, runText, stateLine } from './Live';
 import { madeOf, MadeSheet } from './Made';
 import { Feedback, feedbackBusy, useFeedbackSwitch } from './Feedback';
-import { openSettings, Scenes } from './Onboarding';
+import { Drawing, openSettings, Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
 import { Insights, showInsights, useInsights } from './Insights';
@@ -227,8 +228,9 @@ export function App() {
   const [newPick, setNewPick] = useState({ model: 'claude-opus-5-5', effort: 'xhigh' });
   const [newSeq, setNewSeq] = useState(0);
   const [picking, setPicking] = useState(false);
-  // The menu under the box's name.
+  // The sheet under the box's name.
   const [more, setMore] = useState(false);
+  const closeSheet = useCallback(() => setMore(false), []);
   const [ask, setAsk] = useState<{ title: string; typed: string; answer: (yes: boolean) => void } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [sent, setSent] = useState<Record<string, string>>({});
@@ -1127,8 +1129,14 @@ export function App() {
 
   const boxPane = box ? box.paneId ?? box.lastPane ?? null : null;
   const made: Action[] = boxPane && chats[boxPane]?.items.length ? [{ label: 'Made in this box', run: () => setOverlay('made') }] : [];
-  // The name's menu keeps Rename and Close box; everything else is in Cmd+K.
-  const nameMenu: Action[] = boxActions.filter((a) => a.label === 'Rename' || a.label === 'Close box');
+  // The name's sheet keeps Rename and Close box; everything else is in Cmd+K.
+  const sheetActions: SheetAction[] =
+    box && live
+      ? [
+          { label: 'Rename', icon: 'pen', run: () => setOverlay('rename') },
+          ...(box.name !== 'chief' ? [{ label: 'Close box', icon: 'close', run: () => setOverlay('close') }] : []),
+        ]
+      : [];
   const boxMore: Action[] = [...boxActions, ...made, ...endedActions];
 
   // His answer to the last card: "Nothing needs you." shows for 2 s, then the
@@ -1308,6 +1316,13 @@ export function App() {
       {picking && <Picker plan={planLines} model={newPick.model} effort={newPick.effort} onPick={(k, v) => setNewPick((p) => ({ ...p, [k]: v }))} onClose={() => setPicking(false)} />}
     </span>
   );
+
+  // The chief with nothing open in the drill-down and no conversation yet
+  // rests: the hammock and what the boxes do now. Its chat shows instead
+  // once anything is in it (styles.css checks the chat is empty).
+  const chiefChat = box && box.name === 'chief' && shownPane ? chats[shownPane] : undefined;
+  const chiefRests =
+    page === 'box' && !newConv && view === 'chat' && draftsReady && !!chiefChat?.loaded && !chiefChat.items.length && asks === 0 && !drillShown && !closing;
 
   // The view switch. Insights (Insights.tsx) lies over it while open.
   if (newConv && draftsReady) {
@@ -1545,19 +1560,20 @@ export function App() {
                   <span className={'name-new' + (newConv.name ? ' set' : '')}>{newConv.name || 'New box'}</span>
                 ) : box ? (
                   <>
+                    {/* A click opens the box's sheet; a double-click renames. */}
                     <button
                       className={'name-btn' + (more ? ' open' : '')}
-                      onClick={() => nameMenu.length > 0 && setMore(!more)}
+                      onClick={(e) => e.detail < 2 && setMore(!more)}
                       onDoubleClick={() => {
                         if (!live) return;
                         setMore(false);
                         setOverlay('rename');
                       }}
-                      aria-haspopup="menu"
+                      aria-haspopup="dialog"
                       aria-expanded={more}
                     >
                       {box.name}
-                      {nameMenu.length > 0 && <Chevron />}
+                      <Chevron />
                     </button>
                     {headState && <Word state={headState} since={box.since} left={limitLeft} />}
                     {meter && !more && (
@@ -1566,7 +1582,7 @@ export function App() {
                         {meter}
                       </div>
                     )}
-                    {more && <MoreMenu actions={nameMenu} onClose={() => setMore(false)} />}
+                    {more && <BoxSheet box={box} items={(boxPane && chats[boxPane]?.items) || []} boxes={boxes} actions={sheetActions} onClose={closeSheet} />}
                   </>
                 ) : null}
               </div>
@@ -1605,6 +1621,12 @@ export function App() {
         )}
 
         <BoxLinks.Provider value={boxLinks}>{body}</BoxLinks.Provider>
+        {chiefRests && (
+          <ChiefRest
+            boxes={listed.filter((b) => b.name !== 'chief').map((b) => ({ name: b.name, state: rowOf(b).state }))}
+            onOpen={goTo}
+          />
+        )}
         <UndoBar />
 
         {overlay === 'resume' && <ResumeList boxes={boxes} onPick={resumeSession} onClose={() => setOverlay(null)} />}
@@ -1666,6 +1688,77 @@ export function App() {
       {peek && peekBox && <Peek box={peekBox} top={peek.top} left={peek.left} hint={peek.hint} />}
       {feedback && <Feedback route={box && !newConv ? '/' + box.name : '/'} onNavigate={openPinned} />}
       <Scenes boxes={listed} info={info} newBox={!!newConv && !newConv.name} onOpen={goTo} />
+    </div>
+  );
+}
+
+// What the boxes do now, by state, in the order he acts on them.
+const REST_ORDER: (State | 'idle')[] = ['asks', 'working', 'waiting', 'limit', 'compacting', 'done', 'idle'];
+const restWord = (s: State | 'idle', n: number) =>
+  s === 'asks' ? (n === 1 ? 'asks you' : 'ask you') : s === 'limit' ? 'at limit' : s === 'idle' ? 'idle' : s;
+
+// The chief at rest: the hammock, "Nothing needs you", and one line on what
+// the boxes do now ("3 working · 1 waiting"); each part opens the first box
+// in it. It lies over the chat's empty middle, measured, so the message box
+// stays where it is.
+function ChiefRest({ boxes, onOpen }: { boxes: { name: string; state: State | null }[]; onOpen: (name: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const m = ref.current?.parentElement;
+    if (!m) return;
+    let chat: Element | null = null;
+    const measure = () => {
+      const c = m.querySelector(':scope > .chat');
+      if (c !== chat) {
+        if (chat) sized.unobserve(chat);
+        chat = c;
+        if (c) sized.observe(c);
+      }
+      if (!c) return setAt(null);
+      const mr = m.getBoundingClientRect();
+      const r = c.getBoundingClientRect();
+      setAt({ top: r.top - mr.top, left: r.left - mr.left, width: r.width, height: r.height });
+    };
+    const sized = new ResizeObserver(measure);
+    sized.observe(m);
+    const moved = new MutationObserver(measure);
+    moved.observe(m, { childList: true });
+    measure();
+    return () => {
+      sized.disconnect();
+      moved.disconnect();
+    };
+  }, []);
+  const groups = REST_ORDER.map((s) => ({ s, list: boxes.filter((b) => (b.state ?? 'idle') === s) })).filter((g) => g.list.length);
+  const asking = groups.find((g) => g.s === 'asks')?.list.length ?? 0;
+  // The drawing (240 by 165) only where it fits whole above the words.
+  const roomy = !!at && at.height >= 340;
+  return (
+    <div ref={ref} className="chief-rest" style={at ?? { visibility: 'hidden' }}>
+      {roomy && <Drawing name="hammock" className="cr-art" />}
+      <h2 className="cr-title">{asking ? `${asking} ${asking === 1 ? 'box needs' : 'boxes need'} you` : 'Nothing needs you'}</h2>
+      <div className="cr-line">
+        {groups.length ? (
+          groups.map((g, i) => (
+            <Fragment key={g.s}>
+              {i > 0 && <span className="cr-sep">·</span>}
+              <button
+                type="button"
+                className="cr-part"
+                style={{ '--c': g.s === 'idle' ? 'var(--t3)' : `var(--${g.s})` } as CSSProperties}
+                title={`Open ${g.list[0].name}`}
+                onClick={() => onOpen(g.list[0].name)}
+              >
+                <i className="cr-dot" />
+                {g.list.length} {restWord(g.s, g.list.length)}
+              </button>
+            </Fragment>
+          ))
+        ) : (
+          <span>No other boxes yet. ⌘N starts one.</span>
+        )}
+      </div>
     </div>
   );
 }
