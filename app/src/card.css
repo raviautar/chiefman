@@ -593,6 +593,11 @@
   transition: none;
   user-select: none;
 }
+/* Out of its place, a card is cut to its own slot: it never slides over
+   the sidebar or past the panel's edge. */
+.swipe.away {
+  overflow: hidden;
+}
 .swipe-under {
   position: absolute;
   inset: 0;

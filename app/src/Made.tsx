@@ -133,11 +133,13 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
       <div className="made-sheet" role="dialog" aria-label={`Made in ${name}`}>
         <Card className="made-card" icon={<KindIcon kind="made" />} label={`Made in ${name}`} title="" fixed float>
           <div className="coach">
-            <div className="coach-num">
-              <span className="coach-n">{c.num}</span>
-              <span className="coach-word">{c.word}</span>
-              <span className={'coach-status' + (c.merged ? ' good' : '')}>{c.status}</span>
-            </div>
+            {c.num > 0 && (
+              <div className="coach-num">
+                <span className="coach-n">{c.num}</span>
+                <span className="coach-word">{c.word}</span>
+                <span className={'coach-status' + (c.merged ? ' good' : '')}>{c.status}</span>
+              </div>
+            )}
             <div className="coach-head">{c.headline}</div>
             {c.say && <p className={'coach-say' + (long && !more ? ' cut' : '')}>{c.say}</p>}
             {long && (

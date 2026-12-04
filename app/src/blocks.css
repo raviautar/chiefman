@@ -400,7 +400,7 @@ button.drill-line:hover:not(:disabled) {
 }
 /* What went, never cut before the item's words are. */
 .drill-said {
-  flex: 0 1 auto;
+  flex: none;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;

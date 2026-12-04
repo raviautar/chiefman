@@ -151,7 +151,7 @@ export function Swipe({ left, right, className, children }: { left?: SwipeSide |
   return (
     <div
       ref={ref}
-      className={'swipe' + (className ? ' ' + className : '')}
+      className={'swipe' + (x !== 0 ? ' away' : '') + (className ? ' ' + className : '')}
       tabIndex={left || right ? 0 : undefined}
       aria-keyshortcuts={[right && 'ArrowRight', left && 'ArrowLeft'].filter(Boolean).join(' ') || undefined}
       onPointerDown={onPointerDown}
