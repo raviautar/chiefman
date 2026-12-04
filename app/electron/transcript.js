@@ -562,7 +562,9 @@ class Transcript extends EventEmitter {
         if (!b) return;
         if (b.type === 'text' && typeof b.text === 'string') {
           const t = b.text.trim();
-          if (!t || t === '(no content)') return;
+          // Claude Code's own filler after a command (a rename, a resume) is
+          // not a reply.
+          if (!t || t === '(no content)' || /^no response requested\.?$/i.test(t)) return;
           const id = `a:${d.uuid}:${i}`;
           // Only a reply to a message from the app is read for its blocks.
           const read = this.lastApp ? readBlocks(mask(t)) : null;
