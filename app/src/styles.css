@@ -825,7 +825,7 @@ svg {
 /* The one button family, shaped as the message box's chips: a 28px pill in
    plain grey, no line. The main one (.dark; .main is the app's panel) and
    a picked choice (.on) are dark, in the weight of the text they answer.
-   Quiet is grey words alone, for handing an ask back. The skill chips and
+   Quiet is an outlined pill, for handing an ask back. The skill chips and
    the model's words in the message box are of it too. */
 .btn,
 .skill-btn,
@@ -878,16 +878,29 @@ svg {
 .btn.on:active:not(:disabled) {
   background: var(--ink);
 }
-.btn.quiet,
 .tool-pill {
   padding: 5px 8px;
   background: transparent;
   color: var(--t2);
 }
-.btn.quiet:hover:not(:disabled),
 .tool-pill:hover:not(:disabled),
 .tool-pill.open {
   background: var(--fill);
+  color: var(--ink);
+}
+/* Quiet: the same pill with no fill, a thin line and grey words, the
+   quietest button on a card; it fills on hover and darker when pressed. */
+.btn.quiet {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t3) 50%, var(--line));
+  color: var(--t2);
+}
+.btn.quiet:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--ink);
+}
+.btn.quiet:active:not(:disabled) {
+  background: var(--fill-2);
   color: var(--ink);
 }
 .btn.ending {

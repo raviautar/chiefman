@@ -10,7 +10,7 @@ export interface CardButton {
   onClick: () => void;
   // The one main button is dark.
   main?: boolean;
-  // Quiet: grey words, no fill, for handing the ask back.
+  // Quiet: an outlined pill with grey words, for handing the ask back.
   quiet?: boolean;
   // At the row's left edge, apart from the others.
   left?: boolean;
