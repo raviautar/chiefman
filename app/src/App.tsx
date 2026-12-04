@@ -17,6 +17,7 @@ import { openSettings, Scenes } from './Onboarding';
 import { BoxLinks } from './Markdown';
 import { useAutoTerminal } from './Commands';
 import { Insights, InsightsButton } from './Insights';
+import { UndoBar } from './UndoBar';
 
 type Toast = { text: string; bad?: boolean; id: number };
 
@@ -1334,6 +1335,7 @@ export function App() {
         )}
 
         <BoxLinks.Provider value={boxLinks}>{body}</BoxLinks.Provider>
+        <UndoBar />
 
         {overlay === 'resume' && <ResumeList boxes={boxes} onPick={resumeSession} onClose={() => setOverlay(null)} />}
         {overlay === 'switch' && (

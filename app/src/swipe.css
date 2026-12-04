@@ -1,0 +1,135 @@
+/* Swipe (Swipe.tsx): the row slides under the pointer while its colour and
+   icon grow behind it. The undo bar (UndoBar.tsx): one dark line above the
+   message box. */
+
+.swipe {
+  position: relative;
+  border-radius: inherit;
+  touch-action: pan-y;
+}
+.swipe.moving {
+  overflow: hidden;
+  isolation: isolate;
+}
+.swipe-front {
+  position: relative;
+  z-index: 1;
+  border-radius: inherit;
+  will-change: transform;
+}
+.swipe-front.rest,
+.swipe-front.out {
+  transition: transform var(--move, 100ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.swipe-front.follow,
+.swipe-front.snap {
+  transition: none;
+}
+.swipe.moving .swipe-front {
+  cursor: grabbing;
+}
+
+/* Behind: the side's colour, light at first, full once a let-go would make
+   it go; the icon grows with it. */
+.swipe-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--swipe);
+  background: color-mix(in srgb, var(--swipe) calc(14% + var(--p) * 20%), transparent);
+}
+.swipe-back.to-right {
+  justify-content: flex-start;
+}
+.swipe-back.to-left {
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+}
+.swipe-back.past {
+  background: var(--swipe);
+  color: #fff;
+}
+.swipe-ic {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(calc(0.6 + var(--p) * 0.4));
+}
+.swipe-back.past .swipe-ic {
+  transform: scale(1.08);
+}
+.swipe-label {
+  white-space: nowrap;
+  opacity: var(--p);
+}
+
+/* The undo bar: full corners, the other theme's colours, above the message
+   box in the middle of the chat column. */
+.undo-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 40;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(560px, calc(100% - 48px));
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 8px 0 18px;
+  border-radius: 999px;
+  background: var(--undo, #16171b);
+  color: var(--undo-ink, #f2f2f5);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  font-size: 13px;
+  animation: undo-in var(--move, 100ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.undo-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.undo-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--undo-act, #8fb2ff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.undo-btn:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.undo-btn:active {
+  transform: scale(0.94);
+}
+@keyframes undo-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .undo-bar {
+    animation: none;
+  }
+  .swipe-front.rest,
+  .swipe-front.out {
+    transition: none;
+  }
+}
