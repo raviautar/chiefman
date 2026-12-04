@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
+  <circle cx="100" cy="100" r="99" fill-opacity="0.28"/>
+  <circle cx="100" cy="100" r="78" fill-opacity="0.32"/>
+  <path d="M100 46l50 25-50 25-50-25z" fill-opacity="0.55"/>
+  <path d="M50 71l50 25v58l-50-25z" fill-opacity="0.95"/>
+  <path d="M150 71l-50 25v58l50-25z" fill-opacity="0.75"/>
+  <path d="M100 46l50 25-6 3-50-25z" fill="#fff" fill-opacity="0.18"/>
+  <path d="M152 24l4.6 12.4L169 41l-12.4 4.6L152 58l-4.6-12.4L135 41l12.4-4.6z"/>
+  <path d="M170 64l2.4 6.6L179 73l-6.6 2.4L170 82l-2.4-6.6L161 73l6.6-2.4z" fill-opacity="0.8"/>
+</svg>
