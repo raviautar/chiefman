@@ -318,7 +318,8 @@ const KIND: Record<Kind, string> = {
   draft: MARK.pen,
   permission: 'M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5c-4.3-1.3-7.5-4.9-7.5-9.5V6z',
   plan: 'M6 3.5h12v17H6z M9 8h6 M9 12h6 M9 16h3.5',
-  runs: 'M4 6h10 M4 12h16 M4 18h7 M18 4.5v3 M16.5 6h3',
+  // A running person.
+  runs: 'M15 2.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M6.5 11.5L9 8.5h4l2.5 3l3-.5 M13 8.5l-2.5 5 M10.5 13.5L8 17.5H4.5 M10.5 13.5l3.5 2.5l-1.5 5',
   made: 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8',
 };
 export function KindIcon({ kind, state }: { kind: Kind; state?: State | null }) {
