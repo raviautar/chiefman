@@ -3,6 +3,8 @@ import { api, Widget } from './api';
 import { Card, handBack, offerUndo, putAway, useAlive, type CardButton, type SwipeSide } from './Card';
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
 import { Check, KindIcon, Ring, Spinner } from './icons';
+import { plainText } from './plain';
+import { useAge } from './Answers';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
 import './blocks.css';
 
@@ -237,13 +239,15 @@ function forMeText(n: number, ticked: number[], jobs: { n: number; job: Job }[],
 // The steps he ticked on each your-turn card, while the app runs.
 const ticks = new Map<string, Set<number>>();
 
-// Steps only he can do: a checklist; Done says which he left. Do it for me
-// hands them back: a step that is a command or words for one of his boxes
-// the app types there itself and ticks; the rest the box does or finds a
-// way around.
+// Steps only he can do. One step: the card's title says it. Several: a
+// checklist; Done says which he left. Do it for me hands them back: a step
+// that is a command or words for one of his boxes the app types there
+// itself and ticks; the rest the box does or finds a way around.
 // did: what happened once it is finished ("done", "done by chiefman").
-function Turn({ id, steps, did, onSend, ...c }: Common & { id: string; steps: { text: string; url?: string }[]; did?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
+// at: when the box asked.
+function Turn({ id, steps, did, at, onSend, ...c }: Common & { id: string; steps: { text: string; url?: string }[]; did?: string; at?: string; onSend: (t: string, label: string) => Promise<boolean> }) {
   const { live, keys, onDismiss } = c;
+  const age = useAge(live ? at : null);
   const [on, setOwnOn] = useState<Set<number>>(() => ticks.get(id) ?? new Set());
   // His ticks outlive the chat, which mounts again when he comes back.
   const setOn = (f: (s: Set<number>) => Set<number>) =>
@@ -320,37 +324,49 @@ function Turn({ id, steps, did, onSend, ...c }: Common & { id: string; steps: { 
   }
   const n = steps.length;
   const count = steps.filter((_s, i) => ticked(i)).length;
+  const one = n === 1;
+  // What the grey line names: the one step, or how many.
+  const what = one ? plainText(steps[0].text) : `${n} steps`;
   if (live && handing)
     return (
       <div className="wcard-line still" role="status">
         <span className="wcard-icon">
           <Check />
         </span>
-        <span className="wcard-line-t">Your turn · handed back to {where}</span>
+        <span className="wcard-line-t">Your turn · {what} · handed back</span>
       </div>
     );
-  // Open, the head says only what the list does not: how far he got, or
-  // which box it waits for.
+  // Open, the head says only what the card does not: which box it waits
+  // for, how far he got, else how long ago it asked.
   return (
     <Card
       icon={HAND}
       lineIcon={<Check />}
-      title="Your turn"
-      state={live ? (pending ? `Waits for ${pending.box}` : count ? `${count} of ${n}` : undefined) : undefined}
-      tone={live ? 'asks' : undefined}
+      label="Your turn"
+      title={one && live ? <Markdown text={steps[0].text} fold={false} /> : 'Your turn'}
+      state={live ? (pending ? `Waits for ${pending.box}` : count && !one ? `${count} of ${n}` : age ? <span className="wcard-time">{age}</span> : undefined) : undefined}
+      tone={live && (pending || (count && !one)) ? 'asks' : undefined}
       done={!live}
-      line={did ? `Your turn · ${did}` : 'Your turn'}
+      line={['Your turn', one ? what : null, did].filter(Boolean).join(' · ')}
       hint={away(keys)}
+      fixed={one && live}
       swipe={live ? { right: handBack('Do it for me', handOver), left: swipeAway(c) } : undefined}
       buttons={
         live
           ? [
-              { label: 'Do it for me', quiet: true, left: true, onClick: handOver, disabled: doing, title: 'It does these itself, or finds a way without you' },
               { label: 'Done', main: true, onClick: done, disabled: doing, title: enter(keys) },
+              { label: 'Do it for me', onClick: handOver, disabled: doing, title: 'It does this itself, or finds a way without you' },
             ]
           : undefined
       }
     >
+      {one && live ? (
+        steps[0].url ? (
+          <a className="bk-open fact-chip" title={steps[0].url} onClick={() => api().openUrl(steps[0].url!)}>
+            {shortUrl(steps[0].url)}
+          </a>
+        ) : null
+      ) : (
       <ol className="bk-steps">
         {steps.map((s, i) => (
           <li
@@ -381,6 +397,7 @@ function Turn({ id, steps, did, onSend, ...c }: Common & { id: string; steps: { 
           </li>
         ))}
       </ol>
+      )}
     </Card>
   );
 }
@@ -450,6 +467,7 @@ export function Cards({
   live,
   shut,
   after,
+  at,
   keys,
   onSend,
   onQuote,
@@ -460,6 +478,8 @@ export function Cards({
   live: boolean;
   shut: Map<number, string>;
   after?: string;
+  // When the reply came: a your-turn card says how long it has waited.
+  at?: string;
   keys?: MutableRefObject<CardKeys | null>;
   onSend: Send;
   onQuote: (quote: string) => void;
@@ -499,7 +519,7 @@ export function Cards({
         };
         if (c.kind === 'actions') return <Actions key={i} {...common} buttons={c.buttons} hint={c.hint} chose={shut.get(i)} onSend={send(i, 'actions')} />;
         if (c.kind === 'draft') return <Draft key={i} {...common} where={c.where} text={c.text} onQuote={onQuote} />;
-        if (c.kind === 'turn') return <Turn key={i} {...common} id={`${id}:${i}`} steps={c.steps} did={did(i)} onSend={send(i, 'turn')} />;
+        if (c.kind === 'turn') return <Turn key={i} {...common} id={`${id}:${i}`} steps={c.steps} did={did(i)} at={at} onSend={send(i, 'turn')} />;
         if (c.kind === 'result') return <Result key={i} {...common} {...c} />;
         return null;
       })}

@@ -217,6 +217,7 @@ export interface TurnNow {
   say: string | null;
   since: string | null;
   failed: { id: string; say: string }[];
+  ask?: { q: string; multi?: boolean; options: { label: string; note?: string }[] }[];
 }
 
 // A step read again from the log: a file's change, or what it printed.

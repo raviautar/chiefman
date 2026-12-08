@@ -174,7 +174,10 @@ class Transcript extends EventEmitter {
     const t = this.turn;
     if (!t) return null;
     const last = t.steps[t.steps.length - 1];
+    // Claude Code's own questions it waits on now: all of them, for one card.
+    const ask = [...t.open.values()].find((s) => s.ask);
     return {
+      ...(ask ? { ask: ask.ask.filter((q) => q && typeof q.question === 'string').map((q) => ({ q: mask(q.question), multi: !!q.multiSelect, options: (Array.isArray(q.options) ? q.options.filter(Boolean) : []).map((o) => ({ label: mask(String(o.label ?? o)), ...(o.description ? { note: mask(String(o.description)) } : {}) })) })) } : {}),
       n: t.steps.length,
       say: last ? doing(last.say) : null,
       since: t.startTs || null,

@@ -20,6 +20,10 @@ export interface CardButton {
   quiet?: boolean;
   // At the row's left edge, apart from the others.
   left?: boolean;
+  // At the row's right edge: a card's own Send.
+  right?: boolean;
+  // Dim: nothing to send yet.
+  dim?: boolean;
   disabled?: boolean;
   title?: string;
   // Its number key, shown while the row is hovered.
@@ -84,7 +88,13 @@ export function Fold({ open }: { open: boolean }) {
 // One button of the app's one family (styles.css, .btn).
 export function CardBtn({ b }: { b: CardButton }) {
   return (
-    <button type="button" className={'btn' + (b.main ? ' dark' : '') + (b.quiet ? ' quiet' : '') + (b.left ? ' wcard-left' : '')} disabled={b.disabled} title={b.title} onClick={b.onClick}>
+    <button
+      type="button"
+      className={'btn' + (b.main ? ' dark' : '') + (b.quiet ? ' quiet' : '') + (b.dim ? ' dim' : '') + (b.left ? ' wcard-left' : '') + (b.right ? ' wcard-right' : '')}
+      disabled={b.disabled}
+      title={b.title}
+      onClick={b.onClick}
+    >
       {b.label}
       {b.k && <kbd className="btn-key">{b.k}</kbd>}
     </button>
@@ -273,9 +283,9 @@ export function Card({
 }
 
 // The two ways a card swipes. Right hands the ask back (its words: what the
-// hand-back is called); left puts the card away. Both wait for the undo bar.
-export const handBack = (label: string, run: () => void): SwipeSide => ({ label, icon: 'tick', color: 'var(--done, #9ece6a)', run });
-export const putAway = (run: () => void, label = 'Put away'): SwipeSide => ({ label, icon: 'down', color: 'var(--t3, #9b9ba3)', run });
+// hand-back is called), green with the hand; left puts the card away, grey.
+export const handBack = (label: string, run: () => void): SwipeSide => ({ label, icon: 'hand', color: '#30a46c', run });
+export const putAway = (run: () => void, label = 'Put away'): SwipeSide => ({ label, icon: label === 'Skip' ? 'skip' : 'hide', color: '#8e8e96', run });
 
 // Cards he put away, while the app runs, by their own key.
 const away = new Set<string>();

@@ -82,6 +82,7 @@ export function UndoBar() {
           Undo
         </button>
       )}
+      {u.undo && <kbd className="undo-key">⌘Z</kbd>}
     </div>
   );
 }
