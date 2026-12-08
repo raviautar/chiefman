@@ -5,7 +5,7 @@ import { Markdown, More, PictureOpen, picsOf, picUrl, Unfolded, useFold } from '
 import { ImageStack, type Pic } from './ImageStack';
 import { ImageViewer } from './ImageViewer';
 import { FindBar, findAll, paint, unpaint } from './Find';
-import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
+import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, MenuQuestions, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { QuoteHead, quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
 import { LiveTimeline, NowFailed, NowLine, SaveProtocol, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
@@ -558,6 +558,7 @@ export function ChatView({
   tools,
   onFold,
   foldTip,
+  foldCard,
 }: {
   box: Box;
   chat: ChatState | undefined;
@@ -586,6 +587,8 @@ export function ChatView({
   // opened) instead of showing the whole message.
   onFold?: (id: string) => boolean;
   foldTip?: (id: string) => string | undefined;
+  // A card in place of a folded line (the chief's drill-down); more shows the whole message.
+  foldCard?: (id: string, more: () => void) => ReactNode;
 }) {
   const [draft, setDraft] = useState(initial?.text ?? '');
   const [sending, setSending] = useState(false);
@@ -720,8 +723,10 @@ export function ChatView({
   // Claude Code's question as one card row: its choices, his picks.
   const menuChoices = menu && question ? shownOptions(menu).filter((o) => !menu.multi || o.box) : [];
   const menuN = (label: string) => menuChoices.find((o) => choiceOf(o.label).label === label)?.n;
+  // Several questions in one ask: one card holds them all (MenuQuestions).
+  const manyAsks = menu && question && !special && (chat?.now?.ask?.length ?? 0) > 1 ? chat!.now!.ask! : null;
   const menuRow: QRow | null =
-    menu && question && !special
+    menu && question && !special && !manyAsks
       ? {
           key: 'menu',
           n: 1,
@@ -1499,6 +1504,8 @@ export function ChatView({
           const folded = folds[m.id];
           // An older drill-down list: only the newest one shows.
           if (folded === '') return null;
+          const inFold = folded && !unfolded.has(m.id) ? foldCard?.(m.id, () => setUnfolded((s) => new Set(s).add(m.id))) : null;
+          if (inFold) return <div key={m.id} className="reply-group wide" data-item={m.id}>{inFold}</div>;
           if (folded && !unfolded.has(m.id))
             return (
               <button
@@ -1601,6 +1608,7 @@ export function ChatView({
                 <QuestionCard
                   rows={isLive ? liveRows : askRows(m.id, m.asks, bundle, asked.closed[m.id])}
                   live={isLive}
+                  at={m.ts}
                   done={!!asked.closed[m.id]}
                   words={isLive ? bundle[ownKey]?.text ?? '' : undefined}
                   onWords={(w) => setEntry(ownKey, w ? { text: w, words: w } : null)}
@@ -1617,6 +1625,7 @@ export function ChatView({
                   cards={cards.cards}
                   live={cards.live}
                   shut={cards.shut}
+                  at={m.ts}
                   after={cards.after != null && turnDid(cards.after) != null ? cards.after : undefined}
                   keys={m.id === replies.owner ? cardKeys : undefined}
                   onSend={sendCard(m.id)}
@@ -1681,6 +1690,11 @@ export function ChatView({
         })}
         {menu && menu.perm && <PermCard key={menuKey} menu={menu} busy={menuBusy} onPick={choose} onDeny={dismiss} />}
         {menu && menu.plan !== undefined && <PlanCard key={menuKey} menu={menu} busy={menuBusy || sending} onPick={choose} onKeep={dismiss} />}
+        {manyAsks && menu && box.paneId && (
+          <div className="ask rise">
+            <MenuQuestions paneId={box.paneId} asks={manyAsks} menu={menu} live={!closed} onCancel={canCancel(menu) ? dismiss : undefined} onError={onError} />
+          </div>
+        )}
         {menuRow && menu && (
           // The same card as a reply's questions: picks mark, the message
           // box's arrow sends.

@@ -70,7 +70,7 @@
 }
 .wcard[class*='wcard-k-'] {
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--kc) 10%, transparent), transparent 50%),
+    linear-gradient(135deg, color-mix(in srgb, var(--kc) var(--wash, 10%), transparent), transparent 52%),
     var(--card, #fff);
 }
 /* Over the window (a hover card, a sheet): the floating shadow. */
@@ -78,14 +78,17 @@
   box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
 }
 
+/* The head: the kind's tile, its label and the state on one row of 24; the
+   title on its own row under them. */
 .wcard-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 10px;
+  column-gap: 8px;
+  row-gap: 10px;
   width: 100%;
-  min-height: 48px;
   box-sizing: border-box;
-  padding: 12px 16px;
+  padding: 14px 16px 16px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -119,15 +122,29 @@
   height: 16px;
 }
 
-/* The label in the kind's colour over the title. */
+/* The label in the kind's colour beside the tile; the title under both. */
 .wcard-names {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  display: contents;
+}
+.wcard-head:not(:last-child) {
+  padding-bottom: 10px;
+}
+.wcard-head > .wcard-icon {
+  grid-column: 1;
+  grid-row: 1;
+}
+.wcard-head > .wcard-state {
+  grid-column: 3;
+  grid-row: 1;
+}
+.wcard-head > .wcard-fold {
+  grid-column: 4;
+  grid-row: 1;
 }
 .wcard-label {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   font-size: 11px;
   line-height: 14px;
   font-weight: 600;
@@ -137,12 +154,37 @@
      light card and a dark one. */
   color: color-mix(in srgb, var(--kc, var(--t2, #5f5f67)) 72%, var(--ink, #0c0c0e));
 }
+.wcard-k-ask .wcard-label {
+  color: #c2410c;
+}
+.wcard-k-turn .wcard-label {
+  color: #9a6b00;
+}
 .wcard-title {
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 15px;
+  line-height: 22px;
   font-weight: 600;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+.wcard-title .md,
+.wcard-title .md p {
+  display: inline;
+  margin: 0;
+}
+/* A card with no label keeps its title beside its icon, on one line. */
+.wcard:not(.named) .wcard-title {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -180,6 +222,14 @@
 }
 .wcard-waiting .wcard-state {
   color: var(--tone-waiting);
+}
+/* How long ago it asked: quiet, as it is. */
+.wcard-state .wcard-time {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--t3, #9b9ba3);
 }
 
 /* A kind's tile: a 24px circle in its colour, its icon in white (your
@@ -348,17 +398,54 @@
   padding: 0 16px 16px;
   animation: wcard-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-/* A card with a tile: its body lines up under the label. */
-.wcard.named > .wcard-body {
-  padding-left: 50px;
+.wcard-body:not(:last-child) {
+  padding-bottom: 10px;
 }
-
+/* The row of buttons starts at the card's left edge, the main one first:
+   30 high, ink for the main one, a soft fill for the next, plain grey words
+   for the quiet way out, and a dim one for a Send with nothing to send. */
 .wcard-buttons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 8px;
-  padding: 0 16px 16px;
+  padding: 2px 16px 16px;
+}
+.wcard-buttons .btn,
+.dcard-buttons .btn {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 14px;
+  background: var(--btn-fill, #ececf0);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wcard-buttons .btn.dark,
+.dcard-buttons .btn.dark {
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #fff);
+}
+.wcard-buttons .btn.quiet {
+  padding: 0 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--t2, #5f5f67);
+  font-weight: 500;
+}
+.wcard-buttons .btn.quiet:hover:not(:disabled),
+.wcard-buttons .btn.quiet:active:not(:disabled) {
+  background: transparent;
+  color: var(--ink, #0c0c0e);
+}
+.wcard-buttons .btn.dim,
+.wcard-buttons .btn.dim:disabled {
+  background: var(--fill, #f0f0f3);
+  color: var(--t3, #9b9ba3);
+  opacity: 1;
+}
+.wcard-right {
+  margin-left: auto;
 }
 /* Buttons only: the row alone, close under what it answers, on its left
    edge. */
@@ -379,19 +466,26 @@
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
   padding: 2px 6px;
-  margin: 0 -6px;
+  margin: 0 -2px;
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--wcard-grey);
+  color: var(--wcard-quiet);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   text-align: left;
   cursor: pointer;
+}
+.wcard-line > .wcard-icon,
+.wcard-line > .wcard-icon > svg {
+  width: 14px;
+  height: 14px;
 }
 .wcard-line:hover {
   color: var(--wcard-ink);
@@ -422,7 +516,7 @@
 .wcard-line.still,
 .wcard-line.still:hover,
 .wcard-line.still:active {
-  color: var(--wcard-grey);
+  color: var(--wcard-quiet);
   background: transparent;
   cursor: default;
 }
@@ -438,21 +532,22 @@
   letter-spacing: 0;
 }
 
-/* Choices on a card: outlined chips, 22 high; a picked one is ink with
+/* Choices on a card: outlined chips, 28 high; a picked one is ink with
    white words; the recommended one, not picked, has its words in the
    accent, a hint that Enter and You decide take it. */
 .wcard .q-chip,
 .drill .q-chip {
-  min-height: 22px;
-  height: 22px;
-  padding: 0 10px;
-  gap: 4px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 12px;
+  gap: 6px;
   border-radius: 999px;
   background: transparent;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t3, #9b9ba3) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--outline, rgba(12, 12, 14, 0.18));
   color: var(--ink, #0c0c0e);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 .wcard .q-chip:hover:not(:disabled),
 .drill .q-chip:hover:not(:disabled) {
@@ -464,7 +559,8 @@
 .drill .q-chip.on:hover:not(:disabled) {
   background: var(--ink, #0c0c0e);
   box-shadow: none;
-  color: var(--card, #fff);
+  color: var(--on-ink, #fff);
+  font-weight: 600;
 }
 .wcard .q-chip.rec:not(.on),
 .drill .q-chip.rec:not(.on) {
@@ -473,19 +569,27 @@
 }
 .wcard .q-chip.check,
 .drill .q-chip.check {
-  padding-left: 4px;
+  padding-left: 8px;
 }
 .wcard .q-box,
 .drill .q-box {
   width: 14px;
   height: 14px;
+  border: 0;
   background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--t3, #9b9ba3);
 }
 .wcard .q-chip.on .q-box,
 .drill .q-chip.on .q-box {
-  border-color: var(--card, #fff);
-  background: var(--card, #fff);
+  background: var(--on-ink, #fff);
+  box-shadow: none;
   color: var(--ink, #0c0c0e);
+}
+.wcard .q-box svg,
+.drill .q-box svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
 }
 .wcard .q-row,
 .drill .q-row {
@@ -499,13 +603,36 @@
 .wcard .q-main {
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
 }
 .wcard .q-q {
-  padding: 2px 0 0;
+  padding: 4px 0 0;
+  font-weight: 600;
 }
 .wcard .q-n {
-  line-height: 22px;
+  line-height: 26px;
+}
+/* One question: the card's title asks it; its answer has the full width. */
+.q-row.q-solo {
+  display: block;
+  padding: 0;
+}
+/* A row of choices also takes his own words. */
+.q-own-link,
+.dp-ways button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.q-own-link:hover,
+.dp-ways button:hover {
+  color: var(--ink, #0c0c0e);
 }
 
 /* ---- the coach form (Made cards): a label, a serif number with its
@@ -678,47 +805,106 @@ textarea.q-field.grow {
   flex: none;
   align-self: stretch;
   width: 100%;
-  min-height: 28px;
-  height: 28px;
-  padding: 4px 10px;
+  min-height: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill, #f0f0f3);
+  font-size: 13px;
   line-height: 18px;
   resize: none;
   overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+textarea.q-field.grow:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3e7bfa) 20%, transparent);
+}
 .wcard .q-main > textarea.q-field.grow,
-.drill-row .q-main > textarea.q-field.grow {
+.dp-row .q-main > textarea.q-field.grow {
   width: 100%;
 }
+.wcard textarea.q-own {
+  margin-top: 8px;
+}
 
-/* ---- the drill panel: the tray never runs past the panel; what else the
-   chief has on shows on the chip's hover only ---- */
-.drill-foot,
-.drill-tray {
-  min-width: 0;
-  max-width: 100%;
+/* What the approved screens add to the tokens. */
+:root {
+  --outline: rgba(12, 12, 14, 0.18);
+  --btn-fill: #ececf0;
+  --dp-bg: #f2f2f6;
+  --wash: 10%;
 }
-.drill-tray .tray-chip {
-  flex: 0 1 auto;
-  min-width: 0;
+
+/* ---- the drill panel (Drill.tsx): a head, the items as card rows, the
+   tray. Docked it is 360 wide and as tall as the window; narrow it floats
+   above the message box (styles.css places both). ---- */
+.drill-dock:has(> .dp) {
+  width: 360px;
 }
-.drill-asks {
+aside.drill.dp {
+  width: 360px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink, #0c0c0e);
+}
+.drill-dock > aside.drill.dp {
+  border-radius: 0;
+  background: var(--dp-bg, #f2f2f6);
+  box-shadow: inset 0.5px 0 0 var(--glass-line, rgba(12, 12, 14, 0.08));
+}
+aside.drill.dp.float {
+  max-width: calc(100% - 24px);
+}
+.dp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px 0 16px;
+}
+.dp-head > svg,
+.dp-head > img {
+  flex: none;
+}
+.dp-name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+/* How many still ask. What else the chief has on shows on its hover only. */
+.dp-count {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--asks, #ff9e64) 18%, transparent);
+  color: var(--asks-text, #c2410c);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
   outline: none;
 }
-.drill-also-tip {
+.dp-also {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 50;
   width: max-content;
-  max-width: 260px;
+  max-width: 230px;
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--ink, #0c0c0e);
-  color: var(--bg, #f7f7f9);
+  color: var(--on-ink, #fff);
   font-size: 12px;
   line-height: 16px;
   font-weight: 400;
@@ -726,12 +912,476 @@ textarea.q-field.grow {
   pointer-events: none;
   visibility: hidden;
 }
-.drill-asks:hover .drill-also-tip {
+.dp-count:hover .dp-also {
   visibility: visible;
   transition: visibility 0s linear 400ms;
 }
-.drill-asks:focus-visible .drill-also-tip {
+.dp-count:focus-visible .dp-also {
   visibility: visible;
+}
+.dp-close {
+  flex: none;
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  color: var(--t2, #5f5f67);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.dp-close:hover {
+  color: var(--ink, #0c0c0e);
+}
+.dp-close svg {
+  width: 14px;
+  height: 14px;
+}
+.dp-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 8px;
+}
+.dp-swipe {
+  flex: none;
+  border-radius: 16px;
+}
+/* One item: a white card row. The one the keys go to has a ring. */
+.dp-row {
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.dp-row.cur {
+  box-shadow:
+    var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06)),
+    0 0 0 1.5px color-mix(in srgb, var(--accent, #3e7bfa) 55%, transparent);
+}
+.dp-row .q-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 0;
+  border: 0;
+}
+.dp-row .q-n {
+  font-family: var(--serif, ui-serif, 'New York', Georgia, serif);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--t3, #9b9ba3);
+}
+.dp-row .q-main {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.dp-row .q-q {
+  flex: none;
+  padding: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dp-row .fact-chip {
+  padding: 0 9px;
+}
+.dp-ways {
+  display: flex;
+  gap: 14px;
+  margin-top: -2px;
+}
+/* Answered, skipped or sent: one grey line with what he gave at its end. A
+   click opens one not sent yet. */
+.dp-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--t3, #9b9ba3);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+button.dp-line {
+  cursor: pointer;
+}
+button.dp-line:hover {
+  background: var(--hover, rgba(12, 12, 14, 0.04));
+}
+.dp-line svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.dp-line-q {
+  flex: 1 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dp-line-a {
+  flex: 0 1 auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t2, #5f5f67);
+  font-weight: 500;
+}
+/* The tray: his answers by number, and the one Send. A long answer wraps
+   inside the panel. */
+.dp-tray {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 12px 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.dp-tray-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-height: 132px;
+  overflow-y: auto;
+}
+.dp-ans {
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dp-send {
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dp-send.all {
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #fff);
+}
+.dp-send:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.dp-send:disabled {
+  opacity: 0.5;
+}
+/* Nothing open: the hammock. */
+.dp-empty {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 24px 80px;
+  text-align: center;
+}
+aside.drill.dp.float .dp-empty {
+  flex: none;
+  padding: 8px 24px 28px;
+}
+.dp-art {
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 14px;
+}
+.dp-empty-head {
+  font-family: var(--serif, ui-serif, 'New York', Georgia, serif);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.dp-empty-line {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+}
+
+/* ---- a swipe on a panel row or a card: the side's full colour behind,
+   white words, the hand for a hand-back ---- */
+.dp-swipe .swipe-back,
+.wcard-swipe .swipe-back,
+.dp-swipe .swipe-back.past,
+.wcard-swipe .swipe-back.past {
+  gap: 8px;
+  padding: 0 18px;
+  background: var(--swipe);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dp-swipe .swipe-label,
+.wcard-swipe .swipe-label {
+  opacity: 1;
+}
+.dp-swipe .swipe-back .swipe-ic,
+.wcard-swipe .swipe-back .swipe-ic,
+.dp-swipe .swipe-back.past .swipe-ic,
+.wcard-swipe .swipe-back.past .swipe-ic {
+  width: auto;
+  height: auto;
+  transform: none;
+}
+.dp-swipe .swipe-ic svg {
+  width: 16px;
+  height: 16px;
+}
+.wcard-swipe .swipe-ic svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- the chief's list as one card in its chat (Drill.tsx DrillCard): the
+   label, a serif number with its word, a serif headline, a few lines ---- */
+.wcard.dcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+.dcard-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+}
+.dcard-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--t3, #9b9ba3);
+  font-variant-numeric: tabular-nums;
+}
+.dcard-num {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.dcard-n {
+  font-family: var(--serif, ui-serif, 'New York', Georgia, serif);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dcard-head {
+  font-family: var(--serif, ui-serif, 'New York', Georgia, serif);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dcard-say {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+  overflow-wrap: anywhere;
+}
+.dcard-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #3e7bfa);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dcard-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* ---- the undo bar's key (UndoBar.tsx) ---- */
+.undo-bar:has(.undo-key) {
+  gap: 12px;
+}
+.undo-key {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font: 11px/24px var(--sans, system-ui);
+  opacity: 0.8;
+}
+
+/* ---- feedback pins (Feedback.tsx), over onboarding.css: one glass line of
+   words, a blue frame with the part's name, the note under the part, the
+   pin at the part's corner, and the count on the sidebar's pin button ---- */
+.pins .pins-bar {
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--ink, #0c0c0e);
+  font-size: 12px;
+  pointer-events: none;
+}
+.pins .pins-bar svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.pins-key {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  font: 11px/18px var(--sans, system-ui);
+}
+.pins .pins-hover {
+  border: 1.5px solid var(--accent, #3e7bfa);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, #3e7bfa) 6%, transparent);
+  box-shadow: none;
+}
+.pins-hover-name {
+  position: absolute;
+  left: -1.5px;
+  top: -24px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--accent, #3e7bfa);
+  color: #fff;
+  font: 600 11px/20px var(--sans, system-ui);
+  white-space: nowrap;
+}
+/* A part at the window's top edge has its name inside the frame. */
+.pins-hover-name.in {
+  top: 2px;
+  left: 2px;
+}
+.pins .pin-dot {
+  border-radius: 50% 50% 50% 4px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--bg, #fff), 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.pins .pin-note {
+  width: 300px;
+  gap: 6px;
+  padding: 12px 14px;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+.pin-note-el {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent, #3e7bfa);
+}
+.pins .pin-note textarea,
+.pins .pin-note textarea:focus {
+  display: block;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: 14px/20px var(--sans, system-ui);
+  overflow-y: auto;
+}
+.pins .pin-note-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+.pins .pin-note-foot {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--t3, #9b9ba3);
+}
+html.pinning [aria-label^='Feedback pins']:not([data-pins] *),
+html.pinning [aria-label^='Feedback pins']:not([data-pins] *) * {
+  cursor: pointer !important;
+}
+/* The sidebar's pin button: blue while pin mode is on, and the number of
+   open pins at its corner. */
+.glass-btn.on[aria-label^='Feedback pins'] {
+  background: var(--accent, #3e7bfa);
+  box-shadow: none;
+  color: #fff;
+}
+.glass-btn[data-count]::before {
+  content: attr(data-count);
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #fff);
+  font: 700 10px/16px var(--sans, system-ui);
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --outline: rgba(255, 255, 255, 0.2);
+    --btn-fill: #2e2f37;
+    --dp-bg: #141519;
+    --wash: 16%;
+  }
+  .wcard-k-ask .wcard-label,
+  .wcard-k-turn .wcard-label {
+    color: var(--kc);
+  }
+  .pins .pin-dot {
+    box-shadow: 0 0 0 2px #0e0f12, 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

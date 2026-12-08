@@ -8,7 +8,7 @@ import { BoxSheet, SheetAction } from './BoxSheet';
 import { askState, ChatState, ChatView, Pending, norm } from './Chat';
 import { quotesOf, quoteText } from './Quotes';
 import { TerminalView } from './Terminal';
-import { DrillPanel } from './Drill';
+import { DrillCard, DrillPanel } from './Drill';
 import { DECIDE_TAIL } from './Answers';
 import { inferName, lookFor, resumeName, ResumeList } from './NewBox';
 import { copyLink, RemoteButton } from './Remote';
@@ -317,10 +317,10 @@ export function App() {
 
   const asks = drill ? drill.items.filter((i) => !sent[`${drill.id}:${i.n}`]).length : 0;
   // The panel takes room only while something needs him, and for 2 s after
-  // his answer to the last item. It opens by itself: docked from 1180 px,
-  // floating below that while he is on the chief, unless he hid this list.
-  const auto = !!drill && hid !== drill.id && (!narrow || !selected || selected === 'chief');
-  const drillShown = (panel || auto) && (asks > 0 || linger);
+  // his answer to the last item. It opens by itself while he is on the chief:
+  // docked from 1180 px, floating below that, unless he hid this list.
+  const auto = !!drill && hid !== drill.id;
+  const drillShown = (!selected || selected === 'chief') && (panel || auto) && (asks > 0 || linger);
   // A docked panel slides shut instead of vanishing, so the chat glides wide.
   const wasShown = useRef(drillShown);
   useLayoutEffect(() => {
@@ -1251,7 +1251,7 @@ export function App() {
   const at = listed.findIndex((b) => b.name === box?.name);
   const step = (d: number) => listed.length && goTo(listed[(at + d + listed.length) % listed.length].name, true);
 
-  const [feedback, toggleFeedback] = useFeedbackSwitch();
+  const [feedback, toggleFeedback, pinCount] = useFeedbackSwitch();
   // A pin's page is "/" and its box's name.
   function openPinned(route: string) {
     const name = route.replace(/^\/+/, '').split(/[?#]/)[0];
@@ -1350,8 +1350,7 @@ export function App() {
   const folds: Record<string, string> = {};
   if (box && box.name === 'chief' && drill) {
     for (const [id, kind] of Object.entries(drill.folds || {})) folds[id] = kind === 'answered' ? 'Drill-down · all answered' : 'Earlier drill-down';
-    if (asks > 0) folds[drill.id] = drillShown ? '' : 'Drill-down';
-    else if (asks === 0 && (drill.total ?? 0) > 0) folds[drill.id] = 'Drill-down · all answered';
+    if (asks > 0 || (drill.total ?? 0) > 0) folds[drill.id] = 'Drill-down';
     const lists = ((shownPane && chats[shownPane]?.items) || []).filter((i) => i.id in folds || i.id === drill.id);
     for (const i of lists.slice(0, -1)) if (i.id in folds) folds[i.id] = '';
     for (const id of (drill as Drill & { cards?: string[] }).cards || []) folds[id] = undefined as unknown as string;
@@ -1485,6 +1484,7 @@ export function App() {
           return true;
         }}
         foldTip={(id) => (drill && id === drill.id && asks > 0 && !drillShown ? 'Show it to answer' : undefined)}
+        foldCard={(id, more) => (drill && id === drill.id ? <DrillCard drill={drill} asks={asks} shown={drillShown} onShow={() => showPanel(true)} onMore={more} /> : null)}
       />
     );
   }
@@ -1627,7 +1627,7 @@ export function App() {
           )}
           <div className="foot-btns">
             <GlassButton icon="insights" label="Insights" keys="⌘I" up on={page === 'insights'} onClick={() => showInsights()} />
-            <GlassButton icon="pin" label={feedback ? 'Feedback pins are on' : 'Feedback pins'} up on={feedback} onClick={toggleFeedback} />
+            <GlassButton icon="pin" label={feedback ? 'Feedback pins are on' : 'Feedback pins'} up on={feedback} onClick={toggleFeedback} data-count={pinCount || undefined} />
             <GlassButton icon="gear" label="Settings" keys="⌘," up onClick={openSettings} />
           </div>
         </div>
