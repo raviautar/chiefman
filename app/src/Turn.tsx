@@ -5,7 +5,6 @@ import { Icon, StateDot } from './icons';
 import { Mins, useAgentRuns } from './Live';
 import { Markdown, Unfolded } from './Markdown';
 import { noteTurn } from './Protocols';
-import { WinLine } from './Wins';
 import './turn.css';
 
 export { SaveProtocol } from './Protocols';
@@ -14,11 +13,11 @@ export { SaveProtocol } from './Protocols';
 
 export type StepKind = 'read' | 'edit' | 'run' | 'search' | 'web' | 'agent' | 'background' | 'git' | 'out' | 'think' | 'done' | 'more';
 const STEP: Record<StepKind, string> = {
-  read: 'M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2H3.5z M20.5 5.5h-6A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6.5z',
-  edit: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  read: 'M7 3.5h6.5L18 8v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z M13.5 3.5V8H18',
+  edit: 'M4.5 19.5l1-4.5L15 5.5a2.1 2.1 0 0 1 3 3L8.5 18z M13 7.5l3 3',
   run: 'M5 7l5 5-5 5 M12.5 17H19',
-  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L20 20',
-  web: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3.5 12h17 M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.3 15.3L20 20',
+  web: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z',
   agent: 'M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z M5 20c.8-3.6 3.6-6 7-6s6.2 2.4 7 6',
   background: 'M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4',
   git: 'M6 3v12 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M18 9a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M18 9a9 9 0 0 1-9 9',
@@ -52,36 +51,130 @@ export function kindOf(say: string): StepKind {
   return 'run';
 }
 
-// One entry of a timeline: its mark on the line, its words, and on the
-// right its time or count.
+// One entry of a timeline: its bare mark beside the line, its words, and on
+// the right its time or count.
 function TlMark({ kind, live, bad }: { kind: StepKind; live?: boolean; bad?: boolean }) {
   return (
-    <span className={'tl-ic' + (live ? ' live st-working flicker' : '') + (bad ? ' bad' : '')} aria-hidden="true">
+    <span className={'tl-ic' + (live ? ' live flicker' : '') + (bad ? ' bad' : '')} aria-hidden="true">
       {bad ? <span className="turn-dot" /> : <StepMark kind={kind} />}
     </span>
   );
 }
 
+// The folded line's own marks: layers before its words, an arrow after.
+const LAYERS = 'M12 3.5l8.5 4.5L12 12.5L3.5 8z M3.5 12.5l8.5 4.5l8.5-4.5 M3.5 16.5l8.5 4.5l8.5-4.5';
+const Line = ({ d, size, width, className }: { d: string; size: number; width: number; className?: string }) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
 // ---- while it works: one entry per step, the newest live ------------------
 
 // The steps seen in each box's running turn, kept while he looks elsewhere:
-// a new entry each time the turn's newest step changes.
+// a new entry each time the turn's newest step changes. late: the app first
+// saw the turn with steps already done (it opened in the middle of it), so
+// the earlier steps and the live step's own start are read from the box's
+// log once (electron/live.js).
 interface LiveStep {
   n: number;
   say: string;
   at: number;
 }
-const runs = new Map<string, { since: string | null; steps: LiveStep[] }>();
+interface Run {
+  since: string | null;
+  steps: LiveStep[];
+  late: boolean;
+}
+const runs = new Map<string, Run>();
 function liveSteps(key: string, now: TurnNow | null | undefined) {
   if (!now) return [];
   let r = runs.get(key);
   if (!r || r.since !== now.since) {
-    r = { since: now.since, steps: [] };
+    r = { since: now.since, steps: [], late: now.n > 0 };
     runs.set(key, r);
   }
   const last = r.steps[r.steps.length - 1];
   if (now.say && (!last || last.n !== now.n || last.say !== now.say)) r.steps.push({ n: now.n, say: now.say, at: Date.now() });
   return r.steps;
+}
+
+// The running turn's steps as the log has them, each with when it began,
+// put before the first step this app saw itself. False while the log's
+// reader has not come that far yet.
+function seed(r: Run, logged: { say: string; since: number }[]) {
+  const mine = r.steps[0];
+  if (!mine) return false;
+  const from = r.since ? Date.parse(r.since) - 2000 : 0;
+  const list = logged.filter((s) => s.since >= from).sort((a, b) => a.since - b.since);
+  // The log counts the turn's steps as the chat does; where it does not,
+  // the newest step with the same words is the one.
+  let j = list[mine.n - 1]?.say === mine.say ? mine.n - 1 : -1;
+  for (let i = list.length - 1; i >= 0 && j < 0; i--) if (list[i].say === mine.say) j = i;
+  if (j < 0) return false;
+  r.steps = [...list.slice(0, j + 1).map((s, k) => ({ n: mine.n - (j - k), say: s.say, at: s.since })), ...r.steps.slice(1)];
+  r.late = false;
+  return true;
+}
+
+// A turn the app opened in the middle of: its earlier steps and its clock
+// come from the log, tried a few times while the log is still being read.
+function useEarlier(id: string, paneId: string | null | undefined, since: string | null | undefined, has: boolean) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const r = runs.get(id);
+    if (!paneId || !has || !r || !r.late || r.since !== (since ?? null)) return;
+    let on = true;
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const read = () =>
+      api()
+        .live(paneId)
+        .then((list) => {
+          const cur = runs.get(id);
+          if (!on || cur !== r || !cur.late) return;
+          const steps = ((list || []) as unknown as { kind: string; say: string; since: number }[]).filter((x) => x.kind === 'step');
+          if (seed(cur, steps)) tick((n) => n + 1);
+          else if (++tries < 4) t = setTimeout(read, 1500);
+        })
+        .catch(() => {});
+    read();
+    return () => {
+      on = false;
+      clearTimeout(t);
+    };
+  }, [id, paneId, since, has]);
+}
+
+// A finished step reads in the past: "Reading home.md" becomes "Read
+// home.md", "Changing home.md" "Edited home.md". The first words are the
+// ones steps.js turns into "…ing" while a step runs; any other stays.
+const VERBS =
+  'run list show check read find search get fetch create make build install start stop kill open close write update add remove delete copy move rename count print view look test push pull commit merge rebase clone compare verify wait send post set save load download upload capture take inspect extract parse convert render launch restart watch query diff fix apply revert reset clean tail sort filter scan connect switch export import generate format package pack deploy publish call ping measure confirm describe ask review map draft edit change replace insert append compile mark tag stage unstage retry poll prepare collect gather summarize scroll click type press navigate resize quit focus record monitor grep sync log message start pick use try note walk';
+const DOUBLE = new Set(['run', 'stop', 'get', 'set', 'put', 'cut', 'hit', 'plan', 'ship', 'drop', 'skip', 'grab', 'tag', 'log', 'scan', 'chat', 'map', 'wrap', 'step', 'trim', 'swap', 'commit', 'submit', 'begin', 'omit', 'admit', 'nap', 'tap', 'zip', 'pin', 'dig', 'pop']);
+const ODD: Record<string, string> = { run: 'ran', read: 'read', find: 'found', get: 'got', make: 'made', build: 'built', write: 'wrote', send: 'sent', set: 'set', reset: 'reset', take: 'took', quit: 'quit', grep: 'grepped' };
+function ing(w: string) {
+  if (DOUBLE.has(w)) return w + w[w.length - 1] + 'ing';
+  if (w.endsWith('ie')) return w.slice(0, -2) + 'ying';
+  if (w.endsWith('e') && !w.endsWith('ee') && !w.endsWith('ye') && !w.endsWith('oe')) return w.slice(0, -1) + 'ing';
+  return w + 'ing';
+}
+function pastOf(w: string) {
+  if (ODD[w]) return ODD[w];
+  if (DOUBLE.has(w)) return w + w[w.length - 1] + 'ed';
+  if (w.endsWith('e')) return w + 'd';
+  if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ied';
+  return w + 'ed';
+}
+const PAST = new Map(VERBS.split(' ').map((w) => [ing(w), pastOf(w)]));
+export function past(say: string) {
+  const m = /^([A-Za-z]+)(\b[\s\S]*)$/.exec(say);
+  if (!m) return say;
+  const w = m[1].toLowerCase();
+  // A file it changed reads "Edited".
+  const p = w === 'changing' && kindOf(say) === 'edit' ? 'edited' : PAST.get(w);
+  if (!p) return say;
+  return (m[1][0] === m[1][0].toUpperCase() ? p[0].toUpperCase() + p.slice(1) : p) + m[2];
 }
 
 // Seconds since a time, ticking each second: "4s", "1m 5s".
@@ -98,18 +191,19 @@ function Secs({ since }: { since: number }) {
 // The newest steps show; older ones fold into one line above them.
 const SHOWN = 5;
 
-// While the box works: a thin line down the left, one entry per step, the
-// time each took on the right. The live step is ink, its mark blue and
-// flickering. Esc stops the turn.
-export function LiveTimeline({ id, now, since }: { id: string; now: TurnNow | null | undefined; since?: number | null }) {
+// While the box works: one thin line down the left, one entry per step, a
+// bare mark, the time each took on the right. The live step is ink, its
+// mark blue and flickering, with a small "esc stops" beside its words.
+export function LiveTimeline({ id, paneId, now, since }: { id: string; paneId?: string | null; now: TurnNow | null | undefined; since?: number | null }) {
   const [all, setAll] = useState(false);
+  useEarlier(id, paneId, now?.since, !!now?.say);
   const steps = liveSteps(id, now);
   const last = steps[steps.length - 1];
   const done = steps.slice(0, -1);
   const hidden = all ? 0 : Math.max(0, done.length - SHOWN);
   const shown = done.slice(hidden);
   return (
-    <div className="tl tl-live" role="status" aria-live="polite" title="Esc stops it">
+    <div className="tl tl-live" role="status" aria-live="polite">
       {hidden > 0 && (
         <button type="button" className="tl-row tl-more" onClick={() => setAll(true)}>
           <TlMark kind="more" />
@@ -123,7 +217,7 @@ export function LiveTimeline({ id, now, since }: { id: string; now: TurnNow | nu
         return (
           <div key={s.n + ':' + i} className="tl-row still">
             <TlMark kind={kindOf(s.say)} />
-            <span className="tl-say">{s.say}</span>
+            <span className="tl-say">{past(s.say)}</span>
             <span className="tl-time">{took(next.at - s.at)}</span>
           </div>
         );
@@ -131,9 +225,28 @@ export function LiveTimeline({ id, now, since }: { id: string; now: TurnNow | nu
       <div className="tl-row still now-row">
         <TlMark kind={last ? kindOf(last.say) : 'think'} live />
         <span className="tl-say">{last ? last.say : 'Thinking'}</span>
+        <span className="tl-esc">esc stops</span>
         <span className="tl-time">
           <Secs since={last ? last.at : now?.since ? Date.parse(now.since) : since || Date.now()} />
         </span>
+      </div>
+    </div>
+  );
+}
+
+// A box that is not up yet, on the same thin line: "Starting", "Coming
+// back", and the seconds so far. Esc stops nothing here, so no chip.
+export function StartLine({ text, since }: { text: string; since?: number | null }) {
+  return (
+    <div className="tl tl-live" role="status" aria-live="polite">
+      <div className="tl-row still now-row">
+        <TlMark kind="run" live />
+        <span className="tl-say">{text}</span>
+        {!!since && (
+          <span className="tl-time">
+            <Secs since={since} />
+          </span>
+        )}
       </div>
     </div>
   );
@@ -327,11 +440,11 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}`;
 
-// A finished turn folds to one line under its last reply: "Worked 4m · 12
-// steps · 3 files". A click opens its timeline: what it changed, wrote, ran
-// and read, each with its mark; a click on an entry shows its change or
-// output. What it started that runs on its own is not on the line: the line
-// above the message box shows it while it runs.
+// A finished turn folds to one line above its last reply: layers, "Worked
+// 4m · 12 steps · 3 files", an arrow. A click opens its timeline under the
+// line: what it changed, wrote, ran and read, each with its mark; a click on
+// an entry shows its change or output. What it started that runs on its own
+// is not on the line: the line above the message box shows it while it runs.
 export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: string | null; onAsk: (text: string) => void; canAsk: boolean }) {
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(false);
@@ -355,8 +468,8 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
   noteTurn(item.id, t.ms);
   return (
     <div className={'tl-turn' + (open ? ' open' : '')}>
-      <button type="button" className="tl-row tl-fold" aria-expanded={open} title={open ? undefined : 'What it did'} onClick={() => setOpen(!open)}>
-        <TlMark kind={bad ? 'run' : 'done'} bad={bad} />
+      <button type="button" className="tl-fold" aria-expanded={open} title={open ? undefined : 'What it did'} onClick={() => setOpen(!open)}>
+        <Line d={LAYERS} size={14} width={1.75} className="tl-layers" />
         <span className="tl-say">
           {head}
           {facts && (
@@ -366,7 +479,7 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
             </span>
           )}
         </span>
-        <Icon name="right" className={'tl-chev' + (open ? ' open' : '')} />
+        <Line d="M9 6l6 6l-6 6" size={12} width={2} className={'tl-chev' + (open ? ' open' : '')} />
       </button>
       {open && (
         <div className="tl tl-open">
@@ -401,7 +514,6 @@ export function TurnCard({ item, paneId, onAsk, canAsk }: { item: Item; paneId: 
             ))}
         </div>
       )}
-      <WinLine item={item} />
     </div>
   );
 }

@@ -180,7 +180,7 @@ function RunsCard({ paneId, sum, state }: { paneId: string; sum: LiveSum; state:
     const get = () =>
       api()
         .live(paneId)
-        .then((r) => on && setItems(r || []))
+        .then((r) => on && setItems((r || []).filter((x) => (x.kind as string) !== 'step')))
         .catch(() => {});
     get();
     const t = setInterval(get, 2500);

@@ -191,49 +191,51 @@
   background: var(--failed);
 }
 
-/* ---- the timeline: a thin line down the left, one entry per step, a
-   round mark on the line, the words, the time on the right ---- */
+/* ---- the timeline: one thin line down the left; per step a bare mark,
+   its words, its time on the right. Rows are 28 high. ---- */
 
 .tl {
-  position: relative;
+  --tl-line: rgba(12, 12, 14, 0.12);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  margin-left: 6px;
+  padding-left: 16px;
+  box-shadow: inset 1.5px 0 0 var(--tl-line);
 }
-.tl::before {
-  content: '';
-  position: absolute;
-  left: 11.5px;
-  top: 14px;
-  bottom: 14px;
-  width: 1px;
-  background: var(--glass-line, rgba(12, 12, 14, 0.08));
-  background: color-mix(in srgb, var(--t3, #9b9ba3) 45%, transparent);
+@media (prefers-color-scheme: dark) {
+  .tl {
+    --tl-line: rgba(255, 255, 255, 0.14);
+  }
 }
 .tl-row {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 30px;
+  gap: 8px;
+  min-height: 28px;
   box-sizing: border-box;
-  padding: 3px 8px 3px 0;
+  padding: 0;
   color: var(--t2, #5f5f67);
   font-size: 13px;
   line-height: 18px;
 }
+/* A row he can click keeps its words on the line's grid; its hover wash
+   reaches 8px past them on both sides. */
 button.tl-row,
 .turn-row.tl-row {
-  width: 100%;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   font: inherit;
   font-size: 13px;
+  line-height: 18px;
   text-align: left;
   cursor: pointer;
 }
 .turn-row.tl-row {
-  padding: 3px 8px 3px 0;
   color: var(--ink, #0c0c0e);
 }
 button.tl-row:hover,
@@ -241,22 +243,20 @@ button.tl-row:hover,
   background: color-mix(in srgb, var(--fill, #f0f0f3) 70%, transparent);
   color: var(--ink, #0c0c0e);
 }
+.turn-row.tl-row.still {
+  cursor: text;
+}
 .turn-row.tl-row.still:hover {
   background: transparent;
 }
 .tl-ic {
-  position: relative;
-  z-index: 1;
   flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
+  width: 16px;
+  height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--card, #fff);
   color: var(--t3, #9b9ba3);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .tl-ic.bad .turn-dot {
   width: 8px;
@@ -271,66 +271,114 @@ button.tl-row:hover,
 }
 .tl-time {
   flex: none;
+  margin-left: auto;
   font-size: 12px;
   color: var(--t3, #9b9ba3);
   font-variant-numeric: tabular-nums;
 }
-/* The live step: ink words, its mark blue with a soft ring; it flickers
-   with hard cuts (flicker.ts). */
+/* The live step: ink words a little heavier, its mark in the accent with a
+   soft glow; it flickers with hard cuts (flicker.ts). "esc stops" sits
+   right after its words. */
 .now-row {
   color: var(--ink, #0c0c0e);
+  font-weight: 500;
+}
+.now-row .tl-say {
+  flex: 0 1 auto;
 }
 .tl-ic.live {
-  color: var(--working, #3e7bfa);
-  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--working, #3e7bfa) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--working, #3e7bfa) 14%, transparent);
+  color: var(--accent, #3e7bfa);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent, #3e7bfa) 70%, transparent));
 }
 @media (prefers-reduced-motion: no-preference) {
   .tl-ic.live.flick-off {
     color: var(--t3, #9b9ba3);
-    box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+    filter: none;
   }
+}
+.tl-esc {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t3, #9b9ba3);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.now-row .tl-time {
+  font-weight: 400;
 }
 .tl-more .tl-say,
 .tl-more .turn-say {
   color: var(--t2, #5f5f67);
 }
-.tl-live {
-  padding-top: 2px;
-}
 
-/* A finished turn: one quiet line under its last reply; a click opens its
-   timeline in place. */
+/* A finished turn: one quiet line above its last reply, layers before its
+   words and an arrow after; a click opens its timeline under the line. */
 .tl-turn {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
 }
-.tl-fold .tl-ic {
-  color: var(--t3, #9b9ba3);
+.tl-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2px);
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t2, #5f5f67);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 60ms ease;
 }
+.tl-fold:hover,
+.tl-fold[aria-expanded='true'] {
+  color: var(--ink, #0c0c0e);
+}
+.tl-fold:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 2px;
+}
+.tl-fold .tl-say {
+  flex: 0 1 auto;
+}
+.tl-layers,
 .tl-chev {
   flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--t3, #9b9ba3);
+}
+.tl-chev {
   transition: transform 60ms ease;
 }
 .tl-chev.open {
   transform: rotate(90deg);
 }
-.tl-fold:not(:hover):not(:focus-visible) .tl-chev:not(.open) {
-  visibility: hidden;
-}
 .tl-open {
-  margin-top: 2px;
+  align-self: stretch;
+  margin-top: 4px;
 }
 .tl .turn-pre,
 .tl .turn-md,
 .tl .turn-note {
-  margin-left: 34px;
+  margin-left: 24px;
 }
 .tl .turn-fail-top {
   gap: 8px;
+}
+.tl .turn-fail-top .turn-row {
+  width: auto;
+  margin-right: 0;
 }
 .tl .turn-fail-top .btn {
   min-height: 24px;

@@ -2,13 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const { StringDecoder } = require('string_decoder');
 const { mask } = require('./mask');
-const { describe, takeResult, summarize } = require('./steps');
+const { describe, doing, takeResult, summarize } = require('./steps');
 
 // Follows one session log for what the box started that runs on its own:
 // agents, background commands and watches, each until it is done. Also its
 // todo list, its newest plan, the tool calls that have no result yet (one
-// of them is what a permission question is about), and the line of facts
-// of its last turn that did something.
+// of them is what a permission question is about), the line of facts of its
+// last turn that did something, and the running turn's steps with when each
+// began, for a chat opened in the middle of a turn.
 
 const CHUNK = 16 * 1024 * 1024;
 const DONE = new Set(['completed', 'failed', 'killed', 'stopped']);
@@ -165,7 +166,7 @@ class Live {
     this.open.set(b.id, { id: b.id, name, input, at });
     if (this.open.size > 200) this.open.delete(this.open.keys().next().value);
     if (!this.turn) this.turn = { steps: [], byId: new Map(), fresh: [], at };
-    const s = { id: b.id, tool: name, ...describe(name, input) };
+    const s = { id: b.id, tool: name, at, ...describe(name, input) };
     this.turn.steps.push(s);
     this.turn.byId.set(b.id, s);
     const say = (x) => mask(clip(String(x || '').replace(/\s+/g, ' '), 120));
@@ -337,19 +338,23 @@ class Live {
   }
 
   // The long form, when he opens it: each one's words, times, report and
-  // the last line its output has.
+  // the last line its output has. After them, kind "step": the running
+  // turn's steps so far, in the words they have while they run.
   detail(from, shells) {
     const { items, runs } = this.batch(from, shells);
-    return items.map((t) => ({
-      id: t.id,
-      kind: t.kind,
-      say: t.say,
-      since: t.since,
-      done: runs(t) ? null : t.done || Date.now(),
-      status: runs(t) ? null : t.status || 'stopped',
-      report: t.report,
-      last: t.kind === 'agent' ? null : t.last || lastLine(t.out),
-    }));
+    const steps = this.turn ? this.turn.steps.map((s) => ({ id: 'step:' + s.id, kind: 'step', say: doing(s.say), since: s.at })) : [];
+    return items
+      .map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        say: t.say,
+        since: t.since,
+        done: runs(t) ? null : t.done || Date.now(),
+        status: runs(t) ? null : t.status || 'stopped',
+        report: t.report,
+        last: t.kind === 'agent' ? null : t.last || lastLine(t.out),
+      }))
+      .concat(steps);
   }
 
   // The todo list while some of it is left.

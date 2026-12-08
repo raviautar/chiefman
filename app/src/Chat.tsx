@@ -7,8 +7,9 @@ import { ImageViewer } from './ImageViewer';
 import { FindBar, findAll, paint, unpaint } from './Find';
 import { Bundle, choiceOf, compose, currentRow, DECIDE_TAIL, decided, Entry, entryFor, keyPick, MenuQuestions, oneLine, QRow, QuestionCard, recommendedPick, type Kind } from './Answers';
 import { QuoteHead, quoteKey, quotesOf, quoteText, Quoter, Tray } from './Quotes';
-import { LiveTimeline, NowFailed, NowLine, SaveProtocol, TurnCard } from './Turn';
+import { LiveTimeline, NowFailed, NowLine, SaveProtocol, StartLine, TurnCard } from './Turn';
 import { Jump, NEW_LINE, usePlace } from './Place';
+import { WinLine } from './Wins';
 import { CardData, CardKeys, Cards, CHECK_NOW, inferActions, isDismissed, turnDid, type CardSend } from './Blocks';
 import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
@@ -351,30 +352,47 @@ function Words({ text }: { text: string }) {
   return <Markdown text={text} fold={false} />;
 }
 
-// His quote replies: each quoted piece as a quiet line, his words under it.
+// His quote replies: each quoted piece with his note on it (the lines right
+// under it) is one small block with a rule beside both; what he wrote after
+// an empty line is his message, at full size.
 function Quoted({ text }: { text: string }) {
   if (!/^> /m.test(text)) return <Words text={text} />;
-  const parts: { q: boolean; t: string[] }[] = [];
+  const parts: { q: string[] | null; t: string[]; open: boolean }[] = [];
   for (const l of text.split('\n')) {
-    const q = l.startsWith('> ');
     const last = parts[parts.length - 1];
-    if (last && last.q === q) last.t.push(q ? l.slice(2) : l);
-    else parts.push({ q, t: [q ? l.slice(2) : l] });
+    if (l.startsWith('> ')) {
+      if (last?.q && last.open && !last.t.length) last.q.push(l.slice(2));
+      else parts.push({ q: [l.slice(2)], t: [], open: true });
+    } else if (last?.q) {
+      if (!l.trim()) last.open = false;
+      else if (last.open) last.t.push(l);
+      else parts.push({ q: null, t: [l], open: true });
+    } else if (last) last.t.push(l);
+    else parts.push({ q: null, t: [l], open: true });
   }
   return (
     <>
       {parts.map((p, i) => {
         const t = p.t.join('\n').replace(/^\n+|\n+$/g, '');
-        if (!t) return null;
-        return p.q ? (
-          <span key={i} className="you-quote">
-            <QuoteHead quote={t} />
-          </span>
-        ) : (
+        const q = p.q ? p.q.join('\n').trim() : '';
+        if (q)
+          return (
+            <div key={i} className="you-q">
+              <span className="you-quote">
+                <QuoteHead quote={q} />
+              </span>
+              {t && (
+                <div className="you-note">
+                  <Words text={t} />
+                </div>
+              )}
+            </div>
+          );
+        return t ? (
           <div key={i} className="you-line">
             <Words text={t} />
           </div>
-        );
+        ) : null;
       })}
     </>
   );
@@ -1393,7 +1411,7 @@ export function ChatView({
     return true;
   }
 
-  // A turn's line of facts sits under the reply it closes, in that reply's
+  // A turn's line of facts sits above the reply it closes, in that reply's
   // column: the same left edge and width.
   const under = new Map<string, Item>();
   for (let i = 1; i < rows.length; i++) {
@@ -1402,6 +1420,19 @@ export function ChatView({
     if (t.k === 'work' && t.turn && r.k === 'box' && !r.mono && (!folds[r.id] || unfolded.has(r.id))) under.set(r.id, t);
   }
   const taken = new Set([...under.values()].map((t) => t.id));
+  // The New line goes once he answers what is under it. Above a reply with
+  // a turn's line, it sits between the two.
+  const lineAt = rows.findIndex((r) => r.id === NEW_LINE);
+  const lineGone = lineAt >= 0 && (pending.length > 0 || rows.slice(lineAt + 1).some((r) => r.k === 'you'));
+  const lineIn = lineAt >= 0 && !lineGone && rows[lineAt + 1] && under.has(rows[lineAt + 1].id) ? rows[lineAt + 1].id : null;
+  const newLine = (
+    <div key={NEW_LINE} className="new-line" role="separator">
+      New
+    </div>
+  );
+  // The newest turn's win shows after everything that turn left in the chat.
+  const tail = to >= items.length ? rows[rows.length - 1] : undefined;
+  const tailTurn = tail && tail.k === 'work' && tail.turn ? tail : null;
   // The row Cmd+F is on: the item itself, or the reply whose turn it is.
   let holder: string | null = null;
   if (findNow) {
@@ -1551,14 +1582,15 @@ export function ChatView({
               </div>
             );
           // Where his unseen replies start.
-          if (m.id === NEW_LINE)
+          if (m.id === NEW_LINE) return lineGone || lineIn ? null : newLine;
+          // A turn's one line of facts; a click opens what it did.
+          if (m.k === 'work' && m.turn)
             return (
-              <div key={m.id} className="new-line" role="separator">
-                New
+              <div key={m.id} className="reply-group wide">
+                {turnCard(m)}
+                {m !== tailTurn && <WinLine item={m} />}
               </div>
             );
-          // A turn's one line of facts; a click opens what it did.
-          if (m.k === 'work' && m.turn) return <div key={m.id} className="reply-group wide">{turnCard(m)}</div>;
           // Claude Code's own question or plan, answered: its rows,
           // "question · answer".
           if (m.k === 'work' && m.asked)
@@ -1581,9 +1613,9 @@ export function ChatView({
             );
           if (m.mono) return <ShellOut key={m.id} id={m.id} text={m.t} fresh={isFresh} />;
           if (m.id.startsWith('o:') && contextOf(m.t)) return <ContextCard key={m.id} text={m.t} fresh={isFresh} />;
-          // The box's reply sits in a soft bubble; its cards (its questions,
-          // its blocks, the turn's facts) sit under it, outside the bubble,
-          // in its column.
+          // The box's reply sits on a white card. The line of its turn's
+          // facts sits above it; its cards (its questions, its blocks) sit
+          // under it, outside the card, in its column.
           const view = replies.views.get(m.id);
           const text = view ? view.text : m.t;
           // A waiting block shows on the line above the message box only.
@@ -1598,6 +1630,8 @@ export function ChatView({
           const isLive = m.id === asked.live && !closed;
           return (
             <div key={m.id} className={'reply-group wide' + (cards ? ' has-cards' : '') + (isFresh ? ' rise' : '')} data-item={m.id}>
+              {t && turnCard(t)}
+              {lineIn === m.id && newLine}
               {text.trim() && (
                 <div className="say" data-quote={text}>
                   <Markdown text={text} />
@@ -1633,7 +1667,7 @@ export function ChatView({
                   onDismiss={() => setCardTick((n) => n + 1)}
                 />
               )}
-              {t && turnCard(t)}
+              {t && t !== tailTurn && <WinLine item={t} />}
             </div>
           );
         })()))}
@@ -1773,7 +1807,7 @@ export function ChatView({
         {/* The turn that runs: a failure shows at once, in red; then what it
             does now, in plain words. */}
         {chat?.now && chat.now.failed.length > 0 && !closed && <NowFailed now={chat.now} />}
-        {working && <LiveTimeline id={box.paneId ?? box.name} now={chat?.now} since={box.since} />}
+        {working && <LiveTimeline id={box.paneId ?? box.name} paneId={box.paneId} now={chat?.now} since={box.since} />}
       </div>
     );
 
