@@ -520,13 +520,15 @@ const sentKey = (s: string) => norm(s).slice(0, 800).replace(/\s+/g, '').slice(0
 // it. at: when he sent it. fresh: the chat was empty then, so the log's
 // first message of his is this one. seen: when a chat last showed it held.
 // gone: when the app stopped holding it; the bubble stays a moment longer,
-// so it never blinks away before the log's copy shows.
+// so it never blinks away before the log's copy shows. done: the box began
+// to work on it, or said something after it.
 interface First {
   raw: string;
   at: number;
   fresh: boolean;
   seen: number;
   gone?: number;
+  done?: boolean;
 }
 const firsts = new Map<string, First>();
 const LINGER = 20000;
@@ -765,6 +767,20 @@ export function ChatView({
   // A box that ended as it started has his words in its field instead.
   const heldText = first && !firstInLog && !unsent && !blocked && (waiting || lingering) ? first.raw : null;
   if (first && first.fresh && (waiting || lingering)) fromTop.current = true;
+  // The live line stays under his first message until the box works on it:
+  // also in the moment the log has it and Claude has not begun.
+  if (first && (working || (firstItem && items[items.length - 1]?.id !== firstItem.id))) first.done = true;
+  const firstNew = !!first && !first.done && Date.now() - first.at < 10 * 60000;
+  const firstWaits = firstNew && !!firstItem && !working && !closed;
+  useEffect(() => {
+    const f = first;
+    if (!firstWaits || !f) return;
+    const t = setTimeout(() => {
+      f.done = true;
+      setFirstTick((n) => n + 1);
+    }, 6000);
+    return () => clearTimeout(t);
+  }, [firstWaits]);
   // Sent, the app was told, yet the log never got it: it did not go.
   const unsentFrom = useRef(Date.now());
   useEffect(() => {
@@ -1666,7 +1682,7 @@ export function ChatView({
   };
 
   let middle;
-  if (starting && !menu && !heldText && !unsent && !pending.length)
+  if (starting && !menu && !heldText && !unsent && !pending.length && !items.length)
     middle = (
       <div className="empty">
         <NowLine text="Starting" />
@@ -1945,7 +1961,7 @@ export function ChatView({
         )}
         {/* Not up yet, or up with his first message on its way in: the live
             line says so. */}
-        {(starting || (!!heldText && !working && !closed)) && !menu && <StartLine text="Starting" since={heldText && first ? first.at : null} />}
+        {(starting || ((!!heldText || firstWaits) && !working && !closed)) && !menu && <StartLine text="Starting" since={firstNew && first ? first.at : null} />}
         {resuming && !menu && <StartLine text="Coming back" />}
         {ended && (
           <div className="ended rise" role="status">
