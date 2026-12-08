@@ -133,8 +133,9 @@ function parseList(text) {
         .filter((w) => w.split(/\s+/).length <= 6 && !/https?:/.test(w));
       items.push(itemOf(Number(m[1]), raw, [...new Set(words)].slice(0, 4), now));
     }
-    // What the chief wrote above the list: the summary's headline.
-    const lead = sentences(stripMarks(lines.slice(0, head).join(' ')).replace(/\s{2,}/g, ' ').trim())[0];
+    // The line the chief wrote right above the list: the summary's headline.
+    const above = lines.slice(0, head).filter((l) => /[a-z0-9]/i.test(l));
+    const lead = sentences(stripMarks(above[above.length - 1] || '').replace(/^\s*#+\s*/, '').replace(/\s{2,}/g, ' ').trim())[0];
     if (lead && lead.length <= 140) items.lead = lead;
     items.alsoLine = also;
     items.also = also || items.filter((x) => !x.now).map((x) => x.text).join(' · ') || null;

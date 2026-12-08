@@ -1202,15 +1202,16 @@ export function App() {
       : [];
   const boxMore: Action[] = [...boxActions, ...made, ...endedActions];
 
-  // His answer to the last card: "Nothing needs you." shows for 2 s, then the
-  // panel folds away. A wide window shows it again when a new item comes, if
-  // he had it open; a narrow one opens it only on his click.
+  // His answer to the last card: the docked panel stays, with "Nothing needs
+  // you", until he hides it. A floating one shows that for 2 s, then folds
+  // away, and opens again only on his click.
   useEffect(() => {
     if (asks > 0) {
       setLinger(false);
       setNothing(false);
       return;
     }
+    if (linger && !narrow) return;
     if (linger) {
       const t = setTimeout(() => {
         setLinger(false);
@@ -1219,7 +1220,7 @@ export function App() {
       return () => clearTimeout(t);
     }
     if (narrow) setPanel(false);
-  }, [asks]);
+  }, [asks, narrow]);
 
   // The list his Drill down click asked the chief for: the panel opens with
   // it. With nothing for him, he is told so, if he is still on the chief.

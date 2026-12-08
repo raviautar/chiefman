@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Drill, DrillItem } from './api';
 import { Check, Icon, KindIcon, Logo } from './icons';
 import { arrange } from './Chat';
-import { answerText, choiceOf, DECIDE_TAIL, keyPick, QRow, QuestionRow, recommendedPick, WAKE, type Kind } from './Answers';
+import { answerText, choiceOf, keyPick, QRow, QuestionRow, recommendedPick, WAKE, type Kind } from './Answers';
 import { handBack, putAway, Swipe } from './Card';
 import { shortUrl } from './Markdown';
 
@@ -18,7 +18,9 @@ type Item = DrillItem & { ctx?: string; boxes?: string[] };
 type List = Drill & { said?: Record<number, string>; lead?: string | null; asked?: { n: number; text: string; ctx?: string }[] };
 
 const same = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-const shown = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// The app's own answer words start with a capital; a choice and his own
+// words stay as they are written.
+const shown = (s: string) => (/^(yes|no|you decide|answered)$/i.test(s) ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s);
 // An item's own key is its words, so his picks stay while a newer list
 // still has the item, whatever its number there.
 const itemKey = (it: DrillItem) => 'i:' + same(it.full || it.text);
@@ -119,15 +121,17 @@ export function DrillPanel({
     const open = sent[`${drill!.id}:${it.n}`] == null && drill!.items.some((x) => x.n === it.n);
     const p = picks[itemKey(it)];
     const r = rowOf(it, p);
-    // What his answer says: You decide, else his words or picks.
-    const ans = p?.decide ? 'you decide' : answerText(r.kind, r.picks, r.words);
+    // What his answer says, as it goes to the chief: You decide, else his
+    // words or picks.
+    const ans = p?.decide ? 'You decide' : shown(answerText(r.kind, r.picks, r.words));
     return { it, r, p, open, ans, skip: open && skipped.has(r.key) };
   });
   const open = rows.filter((x) => x.open && !x.skip);
   const given = open.filter((x) => !!x.ans);
   const left = open.filter((x) => !x.ans);
   const cur = open.find((x) => x.r.key === focus) ?? left[0];
-  const asking = rows.filter((x) => x.open && (x.skip || !x.ans)).length;
+  // How many still ask: every open item that has not folded to a grey line.
+  const asking = rows.filter((x) => x.open && (x.skip || !x.ans || x === cur)).length;
   const awake = () => Date.now() - born.current >= WAKE;
 
   const setPick = (key: string, p: Pick | null) =>
@@ -145,15 +149,12 @@ export function DrillPanel({
       return next;
     });
 
-  // Exactly what the tray holds goes, by number.
+  // Exactly what the tray holds goes, by number, and no line he did not give.
   async function send() {
     const list = given.map((x) => ({ n: x.r.n, text: x.ans, key: x.r.key }));
     if (!list.length || sending) return false;
     setSending(true);
-    const ok = await onSend(
-      list.map(({ n, text }) => ({ n, text })),
-      list.some((a) => a.text === 'you decide') ? DECIDE_TAIL : undefined,
-    );
+    const ok = await onSend(list.map(({ n, text }) => ({ n, text })));
     setSending(false);
     if (!ok) return false;
     setFocus(null);
@@ -248,7 +249,7 @@ export function DrillPanel({
                 <button key={r.key} type="button" className="dp-line" title="Open it again" onClick={() => reopen(x)}>
                   {x.skip ? <Icon name="skip" /> : <Check />}
                   <span className="dp-line-q">{it.text}</span>
-                  <span className="dp-line-a">{x.skip ? 'Skipped' : shown(x.ans)}</span>
+                  <span className="dp-line-a">{x.skip ? 'Skipped' : x.ans}</span>
                 </button>
               );
             return (
@@ -268,7 +269,7 @@ export function DrillPanel({
                     }}
                     onEnter={() => onward(r)}
                   >
-                    {x === cur && !x.ans && (
+                    {x === cur && (
                       <span className="dp-ways">
                         <button type="button" title="The chief takes its recommended choice, else its own best call" onClick={() => decide(r.key)}>
                           You decide
@@ -296,7 +297,7 @@ export function DrillPanel({
           <div className="dp-tray-chips">
             {given.map((x) => (
               <span key={x.r.key} className="dp-ans">
-                {x.r.n}. {shown(x.ans)}
+                {x.r.n}. {x.ans}
               </span>
             ))}
           </div>
@@ -339,7 +340,7 @@ export function DrillCard({ drill, asks, shown: panel, onShow, onMore }: { drill
       </div>
       <div className="dcard-num">
         <span className="dcard-n">{total}</span>
-        <span className="wcard-label">{asks > 0 ? (total === 1 ? 'needs you' : 'need you') : 'answered'}</span>
+        <span className="wcard-label">{total === 1 ? 'needs you' : 'need you'}</span>
       </div>
       <div className="dcard-head">{head}</div>
       <p className="dcard-say">
