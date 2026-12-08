@@ -6,7 +6,8 @@ const { Transcript } = require('./transcript');
 const { newestDrill } = require('./drilldown');
 const { State } = require('./state');
 const { mask } = require('./mask');
-const { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove, promptShown } = require('./screen');
+const screens = require('./screen');
+const { parseActivity, parseMenu, parseMode, strip, SEND_ALL, parseShells, planAbove, promptShown } = screens;
 const { Live, askWords } = require('./live');
 const { doing } = require('./steps');
 const { DefaultKeeper } = require('./defaults');
@@ -26,6 +27,15 @@ const MODELS = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'cla
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const ALIASES = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-2' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The editor's selection marker Claude Code shows in a prompt ("[⧉ In
+// notes.md]", or "⧉ 3 lines selected" to the line's end) is never his text:
+// a prompt that holds only the marker is empty.
+const SEQ = String.raw`\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`;
+const SELECTION = new RegExp(String.raw`\[(?:${SEQ}|[ \t])*⧉(?:${SEQ}|[^\]\n\x1b])*\]?|⧉.*$`, 'gm');
+const SEQ_OR_CHAR = new RegExp(`${SEQ}|.`, 'g');
+const noSelection = (s) => String(s || '').replace(SELECTION, (m) => m.replace(SEQ_OR_CHAR, (x) => (x.length > 1 ? x : ' ')));
+const promptState = (s) => screens.promptState(noSelection(s));
+const promptText = (s) => screens.promptText(noSelection(s));
 const READY = (s) => /(?:⏵⏵|⏸) .+ on\b/.test(s) && /❯/.test(s) && !parseMenu(s);
 // CHIEFMAN_START_LIMIT_MS shortens the limit for a test run.
 const START_LIMIT = Number(process.env.CHIEFMAN_START_LIMIT_MS) || 90000;
