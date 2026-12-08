@@ -25,6 +25,8 @@ export interface Made {
   files: FileSum[];
   questions: { id: string; q: string; at: number }[];
   spells: Spell[];
+  // What it made or changed, in words: "Wrote the tea list".
+  what: string;
 }
 
 const tsOf = (i: Item) => (i.ts ? Date.parse(i.ts) || 0 : 0);
@@ -120,7 +122,7 @@ export function madeOf(items: Item[], open: { id: string; q: string }[]): Made {
     const it = items.find((i) => i.id === id);
     return it?.ts ? Date.parse(it.ts) || 0 : 0;
   };
-  return {
+  const made = {
     prs: newest([...prs.values()]),
     commits: newest(commits),
     drafts: newest(drafts),
@@ -129,23 +131,139 @@ export function madeOf(items: Item[], open: { id: string; q: string }[]): Made {
     questions: newest(open.map((q) => ({ ...q, at: atOf(q.id) }))),
     spells: spellsOf(items),
   };
+  return { ...made, what: whatOf(items, made) };
+}
+
+// ---- the headline: what it made or changed, in words ----
+
+// Past tenses a reply uses for what it made or changed.
+const DID = new Set(
+  (
+    'wrote rewrote added fixed changed updated made created removed deleted renamed moved edited built rebuilt opened merged pushed committed ' +
+    'replaced cut trimmed refactored reworked redesigned drafted saved set put turned split joined cleaned tidied shortened sorted bumped ' +
+    'upgraded installed configured wired connected released shipped deployed posted sent published filled marked simplified restored reverted ' +
+    'raised lowered dropped swapped switched linked documented translated generated exported imported copied patched corrected reordered ' +
+    'centred centered aligned styled polished reworded rephrased gave drew named listed filed logged recorded noted wrapped finished appended ' +
+    'inserted extended expanded'
+  ).split(' '),
+);
+// Past tenses that only looked or waited: they say nothing about what it made.
+const LOOKED = new Set(
+  (
+    'used checked tested looked tried verified noticed needed wanted asked confirmed followed searched reviewed compared explored investigated ' +
+    'walked watched waited stopped failed missed skipped assumed guessed planned considered decided expected hoped seemed traced scanned ' +
+    'inspected examined grepped queried fetched loaded called started'
+  ).split(' '),
+);
+// An object that names nothing: the file names say it instead.
+const VAGUE = /^(?:it|them|this|that|these|those|both|everything|all of (?:it|them)|the (?:file|files|change|changes|fix|fixes|code|edit|edits|update|updates))$/i;
+// A PR, a commit or a branch alone, by its number or name.
+const ONLY_REF = /^(?:a |the |my |its |this |that )?(?:pr|pull request|commit|branch)s?\s*#?[\w.-]*$/i;
+// The count the number above already says.
+const COUNTED = /\b\d+\s+(?:files?|commits?|prs?|pull requests?|lines?|changes?)\b/i;
+const TRAIL = /\s+(?:the|a|an|and|or|of|to|in|on|for|with|so|that|its|it|by|at|from|as|into|is|are)$/i;
+
+// A reply as plain sentences: no code, links, marks, or folders before a
+// file's name.
+function sentences(md: string) {
+  return md
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/`([^`\n]*)`/g, '$1')
+    .replace(/(^|[\s("'])~?\/?(?:[\w.@+-]+\/)+([\w.@+-]+)/g, '$1$2')
+    .replace(/(\*\*|\*)([^*\n]+)\1/g, '$2')
+    .split(/\n+|(?<=[.!?])\s+(?=[A-Z"'“])/)
+    .map((s) => s.replace(/^\s*(?:#+|[-*+]|\d+[.)]|>)\s+/, '').trim())
+    .filter(Boolean);
+}
+
+// Up to 64 characters, cut between words, never on a small word.
+function short(s: string) {
+  if (s.length <= 64) return s;
+  let t = s.slice(0, 64).replace(/\s+\S*$/, '');
+  while (TRAIL.test(t)) t = t.replace(TRAIL, '');
+  return t;
+}
+
+// The two file names, or the first two and others.
+const namesOf = (fs: { name: string }[]) =>
+  fs.length === 1 ? fs[0].name : fs.length === 2 ? `${fs[0].name} and ${fs[1].name}` : `${fs[0].name}, ${fs[1].name} and others`;
+
+// "I wrote the tea list, and it holds…" becomes "Wrote the tea list". A
+// vague "the file" takes the turn's file names; a clause that is only a
+// count or a PR number says nothing new, so it is passed over.
+function said(sentence: string, files: { name: string }[]) {
+  const s = sentence.replace(/^(?:done|ok|okay|all set|sure|yes|great)\b[\s.:,!—–-]*/i, '');
+  const m = /^(?:(I|We)(?:\s+|(?=['’]))(?:(?:have|'ve|’ve|just|also|now|then|first|went ahead and)\s+)*)?([A-Za-z]+)\b(.*)$/.exec(s);
+  if (!m) return '';
+  const verb = m[2].toLowerCase();
+  if (!DID.has(verb) && !(m[1] && /^[a-z]{3,}ed$/.test(verb) && !LOOKED.has(verb))) return '';
+  const rest = m[3]
+    .split(
+      /,\s*(?=(?:and|but|so|which|then|because|while|since|as|where|now|it|they)\b)|\s+(?:so that|so|because|which|since|while|but|after|before|once|until)\s+|\s+and\s+(?=(?:it|they|then|now|I|also)\b)|[;:()[\]—–]|\s-\s/,
+    )[0]
+    .replace(/[.!?,]+$/, '')
+    .trim();
+  if (!rest || COUNTED.test(rest) || ONLY_REF.test(rest)) return '';
+  const Verb = verb[0].toUpperCase() + verb.slice(1);
+  if (VAGUE.test(rest)) return files.length ? short(`${Verb} ${namesOf(files)}`) : '';
+  return short(`${Verb} ${rest}`);
+}
+
+// What the session made, in words: from the newest turn that made
+// something, its reply's first sentence that says what it did; else its
+// newest commit's message; else its files, PR or writes elsewhere.
+function whatOf(items: Item[], m: Omit<Made, 'what'>) {
+  const turns: { reply: string[]; files: { name: string }[] }[] = [];
+  let reply: string[] = [];
+  for (const it of items) {
+    if (it.k === 'you' || (it.k === 'work' && it.id.startsWith('u:'))) reply = [];
+    else if (it.k === 'box' && !it.mono) reply.push(it.t || '');
+    else if (it.k === 'work' && it.turn) {
+      const t = it.turn;
+      if (t.files.length || t.outside.length || t.git.some((g) => g.kind === 'commit' || g.kind in STATE || g.kind === 'pr')) turns.push({ reply, files: t.files });
+      reply = [];
+    }
+  }
+  for (const t of turns.reverse()) {
+    for (const text of [...t.reply].reverse()) {
+      for (const s of sentences(text).slice(0, 8)) {
+        const w = said(s, t.files);
+        if (w) return w;
+      }
+    }
+  }
+  const commit = m.commits[0]?.say
+    .replace(/^Commit\b\s*(?:[0-9a-f]{7}\b\s*)?/i, '')
+    .replace(/^(?:feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(?:\([^)]*\))?!?:\s*/i, '')
+    .trim();
+  if (commit) return short(commit[0].toUpperCase() + commit.slice(1));
+  if (m.files.length) return short(`${m.files.every((f) => f.created) ? 'Wrote' : 'Changed'} ${namesOf(m.files)}`);
+  const pr = m.prs[0];
+  if (pr) {
+    const repo = pr.say.split(' · ')[1]?.split('/').pop();
+    return `${pr.kind === 'merged' ? 'Merged' : 'Opened'} a PR${repo ? ` in ${repo}` : ''}`;
+  }
+  const o = m.drafts[0] || m.outside[0];
+  return o ? short(o.say[0].toUpperCase() + o.say.slice(1)) : '';
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// The coach form's top: one number with its word, a headline, a few lines.
-// The number is the first of PRs, commits, files that has any; the status
-// word says how many PRs merged, or that it is still open.
+// The coach form's top: one number with its word, a headline in words, and a
+// few lines only for what those two leave out. The number is the first of
+// PRs, commits, files that has any; the status word says whether the PRs
+// merged, or that it is still open.
 function coach(m: Made) {
   const merged = m.prs.filter((r) => r.kind === 'merged').length;
   const [num, word] = m.prs.length ? [m.prs.length, m.prs.length === 1 ? 'PR' : 'PRs'] : m.commits.length ? [m.commits.length, m.commits.length === 1 ? 'commit' : 'commits'] : [m.files.length, m.files.length === 1 ? 'file' : 'files'];
-  const status = m.prs.length ? (merged ? `${merged} merged` : 'open') : num ? 'not in a PR' : 'nothing yet';
-  const pr = m.prs[0];
-  const headline = pr ? `${pr.say}${pr.kind ? ` ${pr.kind}` : ''}` : m.commits[0]?.say || (m.files.length ? `${plural(m.files.length, 'file', 'files')} changed` : 'Nothing made yet');
+  const status = m.prs.length ? (merged === m.prs.length ? 'merged' : merged ? `${merged} merged` : 'open') : num ? 'not in a PR' : 'nothing yet';
+  const headline = m.what || 'Nothing made yet';
+  // The kinds under the one the number counts.
   const parts = [
-    m.prs.length ? plural(m.prs.length, 'PR', 'PRs') : '',
-    m.commits.length ? plural(m.commits.length, 'commit', 'commits') : '',
-    m.files.length ? `${plural(m.files.length, 'file', 'files')} changed` : '',
+    m.prs.length && m.commits.length ? plural(m.commits.length, 'commit', 'commits') : '',
+    (m.prs.length || m.commits.length) && m.files.length ? `${plural(m.files.length, 'file', 'files')} changed` : '',
   ].filter(Boolean);
   const say = [
     parts.length ? `${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]}.` : '',
