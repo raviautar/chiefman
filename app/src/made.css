@@ -73,10 +73,22 @@
 }
 
 /* In the chat, under the newest reply: the number and the headline in the
-   heavier serif, the status word in the card's colour like its label. */
+   heavier serif, the status word in the card's colour like its label. When
+   it was made reads as a time, small and grey, not as a status word. */
 .made-note .coach-n,
 .made-note .coach-head {
   font-weight: 600;
+}
+.wcard.made-note .wcard-state {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--t3, #9b9ba3);
+}
+.wcard.made-note > .wcard-body {
+  padding-bottom: 8px;
 }
 .made-note .coach-status {
   color: color-mix(in srgb, var(--kc, #5b5fe6) 72%, var(--ink, #0c0c0e));

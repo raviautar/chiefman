@@ -787,7 +787,7 @@ export function MadeCard({ box, items, asked }: { box: Box; items: Item[]; asked
   };
   return (
     <>
-      <Card className="made-card made-note rise" icon={<KindIcon kind="made" />} title="" state={at ? ago(at) : undefined} buttons={[{ label: 'Open', main: true, onClick: () => setOpen(true) }]} fixed>
+      <Card className="made-card made-note rise" icon={<KindIcon kind="made" />} title="" state={at ? ago(at) : undefined} buttons={[{ label: 'Open', main: true, left: true, onClick: () => setOpen(true) }]} fixed>
         <div className="coach">
           {c.num > 0 && (
             <div className="coach-num">
