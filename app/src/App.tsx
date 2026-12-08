@@ -1162,8 +1162,13 @@ export function App() {
         { label: 'Remove', run: () => void removeEnded(box.name).then((r) => !r.ok && show(r.reason || "Couldn't remove it.", true)) },
       ]
     : [];
+  // The chief has no pill to say it under, so it says it in a toast.
   const remoteLink = (b: Box) =>
-    copyLink(b, (t) => show(t, true)).then((url) => url && b.paneId && setLinkCopied({ pane: b.paneId, url }));
+    copyLink(b, (t) => show(t, true)).then((url) => {
+      if (!url || !b.paneId) return;
+      if (b.name === 'chief') show('Link copied');
+      else setLinkCopied({ pane: b.paneId, url });
+    });
   // The menu a click on the box's name opens.
   // A row he rests the mouse on shows its card after a short wait (100 ms,
   // the longest any hover waits); moving on takes it away.
@@ -1396,6 +1401,12 @@ export function App() {
   const chiefRests =
     page === 'box' && !newConv && view === 'chat' && draftsReady && !!chiefChat?.loaded && !chiefChat.items.length && asks === 0 && !drillShown && !closing;
 
+  // His first message shows once: its waiting bubble goes as soon as the
+  // box's log holds the message.
+  const heldText = box ? held[box.name] : undefined;
+  const firstHeld =
+    heldText && !((shownPane && chats[shownPane]?.items) || []).some((i) => i.k === 'you' && sameSent(norm(i.t), norm(heldText))) ? heldText : undefined;
+
   // The view switch. Insights (Insights.tsx) lies over it while open.
   if (newConv && draftsReady) {
     const named = newConv.name;
@@ -1466,7 +1477,7 @@ export function App() {
         onRemove={() => removeEnded(box.name)}
         onResume={() => resumeBox(box.name)}
         note={notes[box.name]}
-        waiting={held[box.name]}
+        waiting={firstHeld}
         onOpen={setFull}
         onSend={sendToBox}
         onLost={(t) => giveBack(box.name, undefined, t)}
@@ -1488,7 +1499,7 @@ export function App() {
       <nav className="nav" aria-label="Sidebar">
         {/* The window's lights sit at the left; New box at the right. */}
         <div className="nav-top">
-          <GlassButton icon="plus" label="New box" keys="⌘N" className="new-btn" on={!!newConv} onClick={openNew} />
+          <GlassButton icon="plus" label="New box" keys="⌘N" className="new-btn" onClick={openNew} />
         </div>
         {/* The header is the chief's row: a click opens it, and it pops as
             the white card while it is open. */}
@@ -1506,7 +1517,7 @@ export function App() {
             onMouseLeave={rail ? hidePeek : undefined}
           >
             <span className="brand-logo">
-              <Logo size={24} />
+              <Logo size={26} />
               {/* The chief's own state, while another box is open. */}
               {chiefState && !chiefOn && <span className={'dot brand-dot' + stateClass(chiefState)} role="img" aria-label={STATE_WORD[chiefState]} />}
             </span>
@@ -1586,8 +1597,8 @@ export function App() {
         <div className="nav-foot">
         {/* The plan's session and week, a thin bar each; a model's own limit
             joins them from 80% (the model picker says it always). How much
-            shows on hover, with the time left to its reset, and at rest from
-            80%. */}
+            shows on hover and at rest from 80%; the time left to its reset
+            is in its hover title. */}
         {planInfo.plan && (
           <div className="usage" role="group" aria-label="Plan usage">
             {footBars.map((l) => {
@@ -1595,13 +1606,13 @@ export function App() {
               const said = `${pct}${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`;
               const high = l.pct >= 80;
               return (
-                <div key={l.label} className={'u' + (high ? ' high' : '')}>
+                <div key={l.label} className={'u' + (high ? ' high' : '') + (l.pct >= 99.5 ? ' full' : '')} title={said}>
                   <b>{planLabel(l.label)}</b>
                   <div className="u-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(l.pct)} aria-label={`${planLabel(l.label)}: ${said}`}>
                     {/* Any share above none shows, at least as a dot. */}
                     {l.pct > 0 && <i style={{ width: `max(3px, ${Math.min(100, l.pct)}%)` }} />}
                   </div>
-                  <span className="u-num">{high ? said : pct}</span>
+                  <span className="u-num">{pct}</span>
                 </div>
               );
             })}
@@ -1677,7 +1688,9 @@ export function App() {
                 ) : null}
               </div>
               <div className="head-right">
-                {box && box.paneId && !newConv && (
+                {/* The chief has no pill: Cmd+K holds its Remote Control and
+                    its terminal (⌘T). */}
+                {box && box.paneId && !newConv && box.name !== 'chief' && (
                   <GlassPill label="Remote Control and terminal">
                     {live && (
                       <RemoteButton
@@ -1864,7 +1877,8 @@ const firstRunShows = () => {
   }
 };
 
-// The sign beside the logo. It turns while boxes come back, then says "All
+// The sign beside the logo. It turns while boxes come back (a box whose
+// question holds the others up shows as the count instead), then says "All
 // boxes connected" in the name's place for 3 s (once he has landed, on a
 // first run), then goes. While boxes ask him, it is an orange count; a click
 // opens the one that asked first. When the last ask is answered it says
@@ -1909,7 +1923,14 @@ function SyncSign({
     const t = setTimeout(() => setSaid(null), 3000);
     return () => clearTimeout(t);
   }, [said]);
-  if (said && !restoring && (said === CONNECTED || asks === 0))
+  if (restoring && !(waiting && asks > 0))
+    return (
+      <span className="sync" role="status" title={restore ? restore.label : undefined}>
+        <Spinner />
+        {restore ? `${restore.done} of ${restore.total}` : ''}
+      </span>
+    );
+  if (!restoring && said && (said === CONNECTED || asks === 0))
     return (
       <span className="sync said" role="status">
         <Check snap />
@@ -1918,16 +1939,11 @@ function SyncSign({
     );
   if (asks > 0)
     return (
-      <button className="sync-ask tip" data-tip={waiting ? `${waiting} needs you` : 'Open the one that asked first'} onClick={onNext}>
-        {asks} ask
+      <button className="sync-ask tip" data-tip={waiting ? `${waiting} needs you` : 'Open the one that asked first'} onClick={onNext} aria-label={`${asks} ask`}>
+        {asks}
+        {/* The narrow sidebar shows the count alone, as a badge on the logo. */}
+        <span className="ask-word"> ask</span>
       </button>
-    );
-  if (restoring)
-    return (
-      <span className="sync" role="status" title={restore ? restore.label : undefined}>
-        <Spinner />
-        {restore ? `${restore.done} of ${restore.total}` : ''}
-      </span>
     );
   return null;
 }

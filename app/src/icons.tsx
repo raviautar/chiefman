@@ -159,10 +159,6 @@ function Glyph({ icon }: { icon: string }) {
   );
 }
 
-// Done puts a check on a box's tile that pops in once; the row's tint and
-// word say every other state.
-const DONE_MARK = 'M5.5 12.5l4 4L18.5 7.5';
-
 // A box's state as its tmux tab shows it, in words.
 export const STATE_WORD: Record<State, string> = {
   working: 'Working',
@@ -208,11 +204,11 @@ export function StateMark({ box }: { box: Box }) {
   );
 }
 
-// A sidebar row's picture: the box's icon, filled, on a tile in the box's
-// own colour (the chief's gold crown on ink). Alive: it bounces once when
-// the box starts to ask, a done check pops in once, and while it works the
-// icon hops with the row's flicker (styles.css). Keyed by state where it is
-// used, so each change plays once.
+// A sidebar row's picture: the box's icon, filled, on a round tile in the
+// box's own colour (the chief's gold crown on ink). Alive: it bounces once
+// when the box starts to ask, and while it works the icon hops with the
+// row's flicker (styles.css). Keyed by state where it is used, so each
+// change plays once.
 export function Avatar({ box }: { box: Box }) {
   const chief = box.name === 'chief';
   const tile = !chief && box.color ? ({ '--tile': box.color } as CSSProperties) : undefined;
@@ -226,13 +222,6 @@ export function Avatar({ box }: { box: Box }) {
       aria-label={saidOf(box)}
     >
       {coming ? <Spinner /> : chief ? <Crown /> : <Glyph icon={box.icon} />}
-      {box.tab === 'done' && (
-        <span className="av-mark" aria-hidden="true">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d={DONE_MARK} />
-          </svg>
-        </span>
-      )}
     </span>
   );
 }

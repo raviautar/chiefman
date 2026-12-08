@@ -9,6 +9,8 @@
   /* The sidebar, over the Mac's vibrancy, so the desktop shows through. */
   --panel: rgba(242, 242, 246, 0.78);
   --card: #ffffff;
+  /* What pops over the panel: the sidebar's open row, a tooltip. */
+  --raised: #ffffff;
   --fill: #f0f0f3;
   --fill-2: #e6e6ea;
   --glass: rgba(255, 255, 255, 0.72);
@@ -130,6 +132,7 @@
     --bg: #0e0f12;
     --panel: rgba(28, 29, 34, 0.72);
     --card: #1b1c21;
+    --raised: #2c2d35;
     --fill: #26272e;
     --fill-2: #30313a;
     --glass: rgba(44, 45, 52, 0.62);
@@ -236,7 +239,7 @@ svg {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 0 10px 12px;
+  padding: 0 12px 12px;
   background: var(--panel);
   box-shadow: inset -0.5px 0 0 var(--glass-line);
   -webkit-app-region: drag;
@@ -244,11 +247,17 @@ svg {
 
 /* The window's lights at the left, New box at the right. */
 .nav-top {
-  height: 48px;
+  height: 52px;
+  box-sizing: border-box;
+  padding-top: 4px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+.nav-top .new-btn {
+  width: 28px;
+  height: 28px;
 }
 
 /* The logo and its name are the chief's row; the sync sign at the right.
@@ -269,8 +278,8 @@ svg {
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 0 0 14px;
+  gap: 10px;
+  padding: 0 0 0 13px;
   border: 0;
   border-radius: var(--r-control);
   background: transparent;
@@ -288,7 +297,7 @@ svg {
   cursor: default;
 }
 .nav-brand.on .brand-btn {
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--pop);
 }
 .brand-logo {
@@ -336,6 +345,7 @@ svg {
 /* Its word takes the name's place, beside the logo. */
 .sync.said {
   margin: 0 auto 0 49px;
+  gap: 5px;
   color: var(--t2);
   pointer-events: none;
 }
@@ -427,15 +437,19 @@ svg {
   background: color-mix(in srgb, var(--st) var(--tint-hover), transparent);
 }
 .row.on {
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--pop);
 }
-.row.on.st {
-  background: color-mix(in srgb, var(--st) 9%, var(--card));
+.row.on.st,
+.row.on.st:hover {
+  background: var(--raised);
 }
+/* The room of its two lines is kept: a row with no line yet does not move
+   the rows under it. */
 .row .txt {
   flex: 1;
   min-width: 0;
+  min-height: 36px;
   display: flex;
   flex-direction: column;
 }
@@ -460,7 +474,7 @@ svg {
   align-items: center;
   gap: 6px;
   font-size: var(--small);
-  color: var(--t3);
+  color: var(--t2);
   font-variant-numeric: tabular-nums;
 }
 .row:hover .row-more,
@@ -597,7 +611,7 @@ svg {
 /* Starting or coming back: turning dots on a plain circle. */
 .av.coming {
   background: var(--fill);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--glass-line);
   color: var(--t2);
 }
 .av-g {
@@ -628,30 +642,6 @@ svg {
 .av.gone {
   opacity: 0.45;
   filter: grayscale(1);
-}
-/* Done: a green check at the tile's edge that pops in once. */
-.av-mark {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--r-full);
-  background: var(--done);
-  color: var(--on-done);
-  box-shadow: 0 0 0 2px var(--card);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: pop 220ms var(--ease) both;
-}
-@keyframes pop {
-  0% {
-    transform: scale(0.2);
-  }
-  60% {
-    transform: scale(1.25);
-  }
 }
 /* A box that starts to ask bounces once. Its own class: the chat's .ask
    rules would size the tile. */
@@ -729,9 +719,8 @@ svg {
 }
 
 /* The foot of the sidebar: the plan's limits, one quiet line each, its name
-   and a thin bar that shows its share (orange from 80%); then the workspace
-   tag, shown on hover of the foot, and three glass buttons: Insights,
-   Feedback pins, Settings. */
+   and a thin bar that shows its share (red once spent); then the working
+   folder's tag and three glass buttons: Insights, Feedback pins, Settings. */
 .nav-foot {
   flex-shrink: 0;
   display: flex;
@@ -755,45 +744,46 @@ svg {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 6px;
+  gap: 6px;
+  padding: 0 10px;
 }
 /* The labels and bars read as quiet text on the panel, in light and dark. */
 .u {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 16px;
-  font-size: var(--small);
+  height: 14px;
+  font-size: var(--label);
   color: var(--t2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .u b {
   flex-shrink: 0;
-  width: 4.5em;
+  width: 48px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: var(--regular);
+  color: var(--t3);
 }
 /* The track reads as an empty bar at 0%. */
 .u-bar {
   flex: 1;
   height: 4px;
   border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--t2) 26%, transparent);
+  background: color-mix(in srgb, var(--t2) 22%, transparent);
   overflow: hidden;
 }
 .u-bar i {
   display: block;
   height: 100%;
   border-radius: var(--r-full);
-  background: var(--t2);
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
 }
 /* How much: on hover of the bars, and always from 80%. Its room is kept,
    so the bars do not move. */
 .u-num {
-  min-width: 3.5ch;
+  min-width: 30px;
   text-align: right;
   visibility: hidden;
 }
@@ -801,8 +791,8 @@ svg {
 .u.high .u-num {
   visibility: visible;
 }
-.u.high .u-bar i {
-  background: var(--asks);
+.u.full .u-bar i {
+  background: var(--limit);
 }
 .ws {
   --ws: var(--t3);
@@ -859,7 +849,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 24px;
+  padding: 0 12px 0 20px;
   -webkit-app-region: drag;
 }
 .head-name {
@@ -888,7 +878,8 @@ svg {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: 100%;
+  /* Its margins reach 14px past the row's own width. */
+  max-width: calc(100% + 14px);
   height: 30px;
   margin: 0 -6px 0 -8px;
   padding: 0 8px;
@@ -1255,14 +1246,14 @@ svg {
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  padding: 4px 9px;
-  border-radius: var(--r-key);
-  background: var(--card);
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--raised);
   color: var(--ink);
-  box-shadow: var(--pop);
+  box-shadow: var(--float);
   font-size: var(--small);
   font-weight: var(--regular);
-  line-height: 16px;
+  line-height: 26px;
   white-space: pre;
   pointer-events: none;
   visibility: hidden;
@@ -3171,41 +3162,78 @@ button:disabled {
     height: 84px;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 6px;
+    padding-bottom: 14px;
   }
   .nav-brand {
-    height: auto;
-    flex-direction: column;
-    gap: 6px;
+    display: block;
+    width: 48px;
+    height: 48px;
     padding: 0;
   }
   .brand-btn {
-    position: static;
-    flex: none;
-    width: 48px;
-    height: 48px;
     justify-content: center;
     padding: 0;
+    border-radius: 12px;
+  }
+  .brand-btn .logo {
+    width: 32px;
+    height: 32px;
   }
   .brand-name,
   .sync {
     display: none;
   }
-  .sync-ask {
+  /* The count of boxes that ask, as a badge on the logo. */
+  .sync-ask,
+  .sync-ask:hover {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 18px;
+    height: 18px;
+    box-sizing: border-box;
     margin: 0;
-    padding: 0 7px;
+    padding: 0 5px;
+    background: var(--asks);
+    color: var(--on-asks);
+    font-size: var(--label);
+    font-weight: 700;
+    line-height: 18px;
+  }
+  .ask-word {
+    display: none;
   }
   .nav-list {
     margin: 0 -8px;
     padding: 2px 8px 16px;
     align-items: center;
+    gap: 6px;
   }
   .row-swipe {
     width: 48px;
   }
   .row {
     justify-content: center;
-    padding: 8px;
+    padding: 7px;
+  }
+  .row .av {
+    width: 34px;
+    height: 34px;
+  }
+  /* A row's state, as a dot on its avatar. */
+  .row.st .av::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--st);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .row.on.st .av::after {
+    box-shadow: 0 0 0 2px var(--raised);
   }
   .row .txt,
   .nav-foot .usage,
