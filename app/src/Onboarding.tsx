@@ -54,18 +54,21 @@ const seen = () => {
   }
 };
 
-// The same stars every time: a small fixed scatter, brighter ones larger.
-const STARS = Array.from({ length: 54 }, (_, i) => {
-  const r = (n: number) => {
-    const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
-    return x - Math.floor(x);
-  };
-  return { x: r(1) * 100, y: r(2) * 62, s: r(3) < 0.18 ? 1.6 : r(3) < 0.55 ? 1.1 : 0.7, d: r(4) * 8 };
-});
+// The same stars every time: a fixed scatter over the upper sky, a few of
+// them larger.
+const STARS = Array.from({ length: 70 }, (_, k) => ({
+  x: ((k * 197 + 61) % 1440) / 14.4,
+  y: ((k * 113 + 29) % 560) / 9,
+  r: k % 5 === 0 ? 2.2 : k % 3 === 0 ? 1.6 : 1.1,
+  d: ((k * 37) % 80) / 10,
+}));
 
-const Chevron = ({ back }: { back?: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+// Eight spokes, each fainter than the one before; it turns a spoke a step.
+const Spinner = () => (
+  <svg className="w-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+    {['M12 3.5v3', 'M18 6l-2.1 2.1', 'M20.5 12h-3', 'M18 18l-2.1-2.1', 'M12 20.5v-3', 'M6 18l2.1-2.1', 'M3.5 12h3', 'M6 6l2.1 2.1'].map((d, i) => (
+      <path key={d} d={d} opacity={1 - i * 0.12} />
+    ))}
   </svg>
 );
 
@@ -148,14 +151,14 @@ export function Onboarding({ boxes, info, onOpen }: { boxes: Box[]; info: PhaseI
     body = (
       <>
         <h1 className="w-hero">All your boxes, in one calm place.</h1>
-        <p className="w-line">See what each box needs, answer it here, and let the rest run.</p>
+        <p className="w-line">Every Claude box in one window. Only what needs you comes forward.</p>
       </>
     );
   else if (page === 1)
     body = (
       <>
         <h1 className="w-hero">What do you hand your boxes?</h1>
-        <p className="w-line quiet">Pick all that apply.</p>
+        <p className="w-line">Tick all that fit. Insights names your work with them.</p>
         <div className="w-picks" role="group" aria-label="What you hand your boxes">
           {KINDS.map((k) => {
             const on = kinds.includes(k.key);
@@ -195,22 +198,21 @@ export function Onboarding({ boxes, info, onOpen }: { boxes: Box[]; info: PhaseI
   else
     body = (
       <>
-        <h1 className="w-hero">
-          <span className="w-num">{n}</span> boxes found
-        </h1>
-        <div className="w-facts">
-          {asks.length > 0 ? (
-            <span className="w-chip asks">
-              <i />
+        <h1 className="w-hero">{n} boxes found.</h1>
+        {asks.length > 0 && (
+          <div className="w-facts">
+            <span className="w-chip">
               {asks.length} ask{asks.length === 1 ? 's' : ''} you
             </span>
-          ) : (
-            <span className="w-chip">None needs you yet</span>
-          )}
-        </div>
+          </div>
+        )}
+        <p className="w-line">Each one is where you left it.</p>
       </>
     );
 
+  // Each page's drawing is 1440 by 900 and holds its ground and its figure;
+  // the sky, the stars and the two moons lie behind it, so each can take its
+  // own place in a narrow window.
   return createPortal(
     <div className={`welcome p${page}` + (leaving ? ' leaving' : '')} role="dialog" aria-modal="true" aria-label="Welcome to chiefman">
       <div className="w-sky s0" />
@@ -218,65 +220,54 @@ export function Onboarding({ boxes, info, onOpen }: { boxes: Box[]; info: PhaseI
       <div className="w-sky s2" />
       <svg className="w-stars" aria-hidden="true">
         {STARS.map((s, i) => (
-          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.s} style={{ animationDelay: `-${s.d}s` }} />
+          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} style={{ animationDelay: `-${s.d}s` }} />
         ))}
       </svg>
-      <div className="w-sun" aria-hidden="true" />
-      <svg className="w-moon" viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <mask id="w-crescent">
-            <rect width="100" height="100" fill="#fff" />
-            <circle cx="64" cy="40" r="34" fill="#000" />
-          </mask>
-        </defs>
-        <circle cx="50" cy="50" r="34" fill="#fffaf1" mask="url(#w-crescent)" />
-        <path d="M18 58 q18 -6 38 -2 q14 3 28 -2" stroke="#cfd6ee" strokeWidth="5" strokeLinecap="round" fill="none" mask="url(#w-crescent)" opacity="0.7" />
+      <svg className="w-moon crescent" viewBox="0 0 112 112" aria-hidden="true">
+        <path d="M56 4a52 52 0 1 0 46 74a42 42 0 1 1-46-74z" fill="#f7ead6" />
       </svg>
-      <div className="w-clouds" aria-hidden="true">
-        <i className="c1" />
-        <i className="c2" />
-        <i className="c3" />
-        <i className="c4" />
-      </div>
+      <svg className="w-moon full" viewBox="0 0 520 520" aria-hidden="true">
+        <defs>
+          <radialGradient id="w-moonlight">
+            <stop offset="0" stopColor="#f7ead6" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#f7ead6" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle className="w-moonlight" cx="260" cy="260" r="260" fill="url(#w-moonlight)" />
+        <circle cx="260" cy="260" r="104" fill="#f7ead6" />
+        <circle cx="226" cy="236" r="16" fill="#ecdcc2" />
+        <circle cx="294" cy="290" r="22" fill="#ecdcc2" />
+        <circle cx="280" cy="210" r="9" fill="#ecdcc2" />
+      </svg>
       <div key={'scene' + page} className="w-scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: scene }} />
 
       <div className="w-drag" />
-      <button className="w-skip" onClick={() => finish(false)}>
-        Skip
-      </button>
+      {page < 2 && (
+        <button className="w-skip" onClick={() => finish(false)}>
+          Skip
+        </button>
+      )}
 
       <div key={'body' + page} className="w-body">
         {body}
       </div>
 
-      <div className="w-foot">
-        <button className={'w-back' + (page === 0 ? ' gone' : '')} onClick={() => go(page - 1)} tabIndex={page === 0 ? -1 : 0} aria-hidden={page === 0}>
-          <Chevron back />
-          Back
-        </button>
-        <span className="w-mid">
-          <span className="w-steps" aria-label={`Page ${page + 1} of 3`}>
-            {[0, 1, 2].map((i) => (
-              <i key={i} className={i === page ? 'on' : ''} />
-            ))}
-          </span>
-          {busy && page < 2 && info.phase !== 'error' && (
-            <span className="w-finding" role="status">
-              Finding your boxes{back && back.total > 0 ? ` · ${back.done} of ${back.total} back` : ''}
-            </span>
-          )}
+      {/* The middle of the foot, the same spot on every page. */}
+      {busy && page < 2 && info.phase !== 'error' && (
+        <span className="w-finding" role="status">
+          <Spinner />
+          Finding your boxes{back && back.total > 0 ? ` · ${back.done} of ${back.total}` : ''}
         </span>
-        {page < 2 ? (
-          <button ref={main} className="w-next" onClick={() => go(page + 1)}>
-            Next
-            <Chevron />
-          </button>
-        ) : (
-          <button ref={main} className="w-next w-open" onClick={() => finish(true)}>
-            Open my boxes
-            <Chevron />
+      )}
+      <div className="w-foot">
+        {page === 1 && (
+          <button className="w-back" onClick={() => go(0)}>
+            Back
           </button>
         )}
+        <button ref={main} className="w-next" onClick={() => (page < 2 ? go(page + 1) : finish(true))}>
+          {page < 2 ? 'Next' : 'Open my boxes'}
+        </button>
       </div>
     </div>,
     document.body,

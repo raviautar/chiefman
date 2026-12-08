@@ -1985,7 +1985,7 @@ export function ChatView({
             aria-expanded={pop || slash.open ? 'true' : 'false'}
             // Escape here clears the newest card's picks first (App reads it).
             data-held={cardHeld && !draft ? '' : undefined}
-            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : box.name ? `Reply to ${box.name}` : 'Describe what it should do'}
+            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : box.name ? `Reply to ${box.name}` : 'Tell the new box what to do'}
             onChange={(e) => {
               setDraft(e.target.value);
               setHist(null);

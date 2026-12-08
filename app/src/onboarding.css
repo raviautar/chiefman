@@ -4,7 +4,14 @@
 
 /* ---- the first run: three pages, night to sunrise ---- */
 
+/* The drawings are 1440 by 900. --u is one of their units on screen: the
+   scene and the moons are sized and placed in it, so a window of that shape
+   shows the page as drawn, and any other shows every part whole. The words
+   start 120 from the left and 200 from the top, nearer in a small window. */
 .welcome {
+  --u: min(100vw / 1440, 100vh / 900);
+  --w-left: clamp(32px, 8.34vw, 120px);
+  --w-top: clamp(88px, 55.5vh - 233px, 200px);
   position: fixed;
   inset: 0;
   z-index: 2000;
@@ -14,7 +21,7 @@
   -webkit-font-smoothing: antialiased;
   user-select: none;
   cursor: default;
-  background: #0a1029;
+  background: #0b1128;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .welcome.leaving {
@@ -36,13 +43,13 @@
   transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .w-sky.s0 {
-  background: linear-gradient(180deg, #080d24 0%, #121c40 42%, #223769 78%, #2f4b86 100%);
+  background: linear-gradient(180deg, #0b1128 0%, #1f2a48 62%, #2c3d6b 100%);
 }
 .w-sky.s1 {
-  background: linear-gradient(180deg, #0b1233 0%, #1c2a5a 46%, #435c96 80%, #7a83ab 100%);
+  background: linear-gradient(180deg, #1a2342 0%, #3b5b9a 55%, #7d8fc4 100%);
 }
 .w-sky.s2 {
-  background: linear-gradient(180deg, #f3d68e 0%, #ecc08c 26%, #c9a99a 46%, #8b98b0 66%, #4d6896 100%);
+  background: linear-gradient(180deg, #3b5b9a 0%, #c77a6a 42%, #f59a4a 72%, #f7ead6 100%);
 }
 .p0 .w-sky.s0,
 .p1 .w-sky.s1,
@@ -55,14 +62,15 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: #ffffff;
+  fill: #f7ead6;
+  opacity: 0.75;
   transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .w-stars circle {
   animation: w-twinkle 8s ease-in-out infinite;
 }
 .p1 .w-stars {
-  opacity: 0.85;
+  opacity: 0.6;
 }
 .p2 .w-stars {
   opacity: 0;
@@ -70,125 +78,52 @@
 @keyframes w-twinkle {
   0%,
   100% {
-    opacity: 0.95;
+    opacity: 1;
   }
   50% {
-    opacity: 0.2;
+    opacity: 0.4;
   }
 }
 
-/* The moon rides higher and larger on the question, and sets for the sun. */
+/* Two moons, each on its own page: a thin one over the desk, a full one
+   over the question. Both sit at the right, clear of the words. */
 .w-moon {
   position: absolute;
-  top: 8%;
-  right: 12%;
-  width: 120px;
-  height: 120px;
-  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  animation: w-moonglow 8s ease-in-out infinite;
-}
-.p1 .w-moon {
-  transform: translate(-16vw, 3vh) scale(1.45);
-}
-.p2 .w-moon {
-  transform: translate(-16vw, 60vh) scale(1.2);
   opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@keyframes w-moonglow {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 22px rgba(96, 128, 255, 0.55)) drop-shadow(0 0 60px rgba(40, 60, 200, 0.45));
-  }
-  50% {
-    filter: drop-shadow(0 0 30px rgba(120, 150, 255, 0.7)) drop-shadow(0 0 90px rgba(40, 60, 200, 0.55));
-  }
+.w-moon.crescent {
+  top: calc(128 * var(--u));
+  right: calc(88 * var(--u));
+  width: calc(112 * var(--u));
+  height: calc(112 * var(--u));
 }
-
-.w-sun {
-  position: absolute;
-  left: 62%;
-  top: 30%;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #dd5a3c 0%, #ee7f3e 16%, rgba(245, 154, 74, 0.8) 26%, rgba(248, 190, 100, 0.42) 44%, rgba(250, 214, 140, 0.16) 60%, rgba(250, 214, 140, 0) 72%);
-  opacity: 0;
-  transform: translate(-50%, -50%) translateY(26vh);
-  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* Its box is its light, 520 across; the moon itself is 208 of it. */
+.w-moon.full {
+  top: calc(40 * var(--u));
+  right: calc(110 * var(--u));
+  width: calc(520 * var(--u));
+  height: calc(520 * var(--u));
 }
-.p2 .w-sun {
+.p0 .w-moon.crescent,
+.p1 .w-moon.full {
   opacity: 1;
-  transform: translate(-50%, -50%);
-  animation: w-sunglow 8s ease-in-out infinite;
 }
-@keyframes w-sunglow {
-  0%,
-  100% {
-    scale: 1;
-  }
-  50% {
-    scale: 1.07;
-  }
+.w-moonlight {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: w-lamp 8s ease-in-out infinite;
 }
 
-/* Long thin clouds that drift across, as on the Sleep as Android sky. */
-.w-clouds i {
-  position: absolute;
-  display: block;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.13) 24%, rgba(255, 255, 255, 0.07) 78%, rgba(255, 255, 255, 0));
-  filter: blur(1.5px);
-  animation: w-drift 8s ease-in-out infinite alternate;
-  transition: background 500ms;
-}
-.w-clouds .c1 {
-  top: 16%;
-  left: 50%;
-  width: 42%;
-  height: 9px;
-}
-.w-clouds .c2 {
-  top: 22%;
-  left: 62%;
-  width: 34%;
-  height: 5px;
-  animation-delay: -3s;
-}
-.w-clouds .c3 {
-  top: 47%;
-  left: -6%;
-  width: 48%;
-  height: 14px;
-  opacity: 0.4;
-  animation-delay: -5s;
-}
-.w-clouds .c4 {
-  top: 62%;
-  left: 38%;
-  width: 30%;
-  height: 7px;
-  animation-delay: -1.5s;
-}
-.p2 .w-clouds i {
-  background: linear-gradient(90deg, rgba(255, 246, 228, 0), rgba(255, 246, 228, 0.36) 24%, rgba(255, 246, 228, 0.18) 78%, rgba(255, 246, 228, 0));
-}
-@keyframes w-drift {
-  from {
-    transform: translateX(-28px);
-  }
-  to {
-    transform: translateX(28px);
-  }
-}
-
-/* The drawing stands on the foot band; nothing of it runs under a button. */
+/* The page's drawing: its ground and its figure, set on the window's bottom
+   right corner. Its ground runs on past its left edge. */
 .w-scene {
   position: absolute;
-  right: 3vw;
-  bottom: 72px;
-  width: min(56vw, 800px);
-  aspect-ratio: 560 / 440;
-  max-height: min(66vh, calc(100vh - 72px - 24vh));
+  right: 0;
+  bottom: 0;
+  width: calc(1440 * var(--u));
+  height: calc(900 * var(--u));
   pointer-events: none;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -196,10 +131,12 @@
   display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 
 /* What moves in the drawings, on the same 8 s loop. */
-.w-scene .lamp-glow {
+.w-scene .lamp-glow,
+.w-scene .sun-glow {
   animation: w-lamp 8s ease-in-out infinite;
 }
 .w-scene .nd-screen-glow {
@@ -212,39 +149,6 @@
   }
   50% {
     opacity: 0.7;
-  }
-}
-.w-scene .steam path {
-  animation: w-steam 4s ease-in-out infinite;
-}
-.w-scene .steam path + path {
-  animation-delay: -2s;
-}
-@keyframes w-steam {
-  0% {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-.w-scene .cat {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: w-breathe 4s ease-in-out infinite;
-}
-@keyframes w-breathe {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(1.06);
   }
 }
 .w-scene .float {
@@ -273,9 +177,6 @@
   50% {
     transform: translateY(-9px);
   }
-}
-.w-scene .held {
-  animation: w-lamp 8s ease-in-out infinite;
 }
 
 .w-drag {
@@ -307,37 +208,29 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* The words keep to the left 44% of the window, the drawing's figure and
+   the moons to the right of that, so they never meet. */
 .w-body {
   position: absolute;
-  left: max(56px, 7vw);
-  top: 21vh;
+  left: var(--w-left);
+  top: var(--w-top);
   width: min(560px, 44vw);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .w-hero {
-  margin: 0 0 16px;
-  font: 400 48px/52px ui-serif, 'New York', Georgia, serif;
+  margin: 0;
+  font: 600 48px/52px ui-serif, 'New York', Georgia, serif;
   letter-spacing: -0.01em;
-  text-wrap: balance;
-  text-shadow: 0 1px 14px rgba(8, 13, 36, 0.25);
-}
-.w-num {
-  display: block;
-  font-size: 104px;
-  line-height: 100px;
-  font-variant-numeric: tabular-nums;
 }
 .w-line {
   margin: 0;
   max-width: 440px;
   font-size: 17px;
   line-height: 24px;
-  color: rgba(255, 255, 255, 0.84);
-  text-wrap: pretty;
-}
-.w-line.quiet {
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.66);
+  opacity: 0.82;
 }
 .w-dots::after {
   content: '';
@@ -361,46 +254,44 @@
   }
 }
 
-/* His picks: ticks white on the sky, ticked ones filled. */
+/* His picks: two columns of plain rows, a ticked box filled white. */
 .w-picks {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 20px;
-  margin-top: 26px;
-  max-width: 470px;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 14px 24px;
+  margin-top: 14px;
 }
 .w-pick {
   display: flex;
   align-items: center;
-  gap: 14px;
-  height: 46px;
-  margin-left: -8px;
-  padding: 0 10px 0 8px;
+  gap: 12px;
+  padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 7px;
   background: transparent;
   color: #ffffff;
-  font: 400 17px var(--sans, system-ui);
+  font: 400 17px/24px var(--sans, system-ui);
   text-align: left;
   cursor: pointer;
-  transition: background-color 60ms;
-}
-.w-pick:hover {
-  background: rgba(255, 255, 255, 0.08);
 }
 .w-box {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.92);
+  width: 22px;
+  height: 22px;
   border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
   transition: background-color 60ms;
 }
-.w-pick.on .w-box {
+.w-pick:hover .w-box {
+  background: rgba(255, 255, 255, 0.22);
+}
+.w-pick.on .w-box,
+.w-pick.on:hover .w-box {
   background: #ffffff;
+  box-shadow: none;
   color: #1f2a48;
 }
 .w-pick.on .w-box svg {
@@ -412,147 +303,97 @@
   }
 }
 
+/* How many of the boxes ask him: one white chip under the count. */
 .w-facts {
   display: flex;
-  gap: 8px;
-  margin-top: 20px;
 }
 .w-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   height: 30px;
   padding: 0 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.5);
-  color: #1f2a48;
+  background: #ffffff;
+  color: #c2410c;
   font-size: 14px;
   font-weight: 600;
-  backdrop-filter: blur(12px);
-}
-.w-chip.asks i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #f5883a;
-  box-shadow: 0 0 0 3px rgba(245, 136, 58, 0.25);
+  box-shadow: 0 4px 14px rgba(120, 60, 20, 0.18);
 }
 
 /* On the sunrise the words go navy, which reads on the warm sky. */
 .p2 .w-body {
   color: #1f2a48;
 }
-.p2 .w-hero {
-  text-shadow: 0 1px 16px rgba(255, 236, 200, 0.5);
-}
-.p2 .w-line {
-  color: rgba(31, 42, 72, 0.78);
-}
-.p2 .w-skip {
-  color: rgba(31, 42, 72, 0.7);
-}
-.p2 .w-skip:hover {
-  color: #1f2a48;
-  background: rgba(31, 42, 72, 0.08);
-}
 
-/* A flat band of night navy along the foot, the same on every page: Back,
-   the page dots with what the app is finding, and Next sit in it. */
+/* The foot: Back at the left on the question's page, Next at the right, and
+   between them, in the middle of the window on every page, what the app is
+   finding. */
 .w-foot {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  height: 72px;
-  padding: 0 32px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  background: #1f2a48;
-}
-.w-foot > .w-back {
-  justify-self: start;
-}
-.w-foot > .w-next {
-  justify-self: end;
-}
-.w-mid {
+  left: 40px;
+  right: 40px;
+  bottom: 32px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  pointer-events: none;
+}
+.w-foot button {
+  pointer-events: auto;
 }
 .w-finding {
+  position: absolute;
+  left: 50%;
+  bottom: 45px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
-  line-height: 16px;
-  color: rgba(255, 255, 255, 0.66);
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.7);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.w-spin {
+  flex-shrink: 0;
+  animation: w-spin 800ms steps(8) infinite;
+}
+@keyframes w-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .w-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   height: 44px;
-  padding: 0 16px 0 10px;
+  padding: 0 24px;
   border: 0;
   border-radius: 22px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.88);
-  font: 500 16px var(--sans, system-ui);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font: 600 15px var(--sans, system-ui);
   cursor: pointer;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3);
   transition: background-color 60ms, transform 60ms;
 }
 .w-back:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-.w-back.gone {
-  visibility: hidden;
-}
-.w-steps {
-  display: flex;
-  gap: 6px;
-}
-.w-steps i {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.42);
-  transition: width 100ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 100ms;
-}
-.w-steps i.on {
-  width: 18px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
 }
 .w-next {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 148px;
-  height: 48px;
-  padding: 0 20px 0 28px;
-  box-sizing: border-box;
-  border: 1.5px solid rgba(255, 255, 255, 0.78);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  font: 600 17px var(--sans, system-ui);
+  margin-left: auto;
+  height: 44px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #1f2a48;
+  font: 600 15px var(--sans, system-ui);
   cursor: pointer;
-  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   transition: background-color 60ms, transform 60ms;
 }
 .w-next:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-.w-next.w-open {
-  border-color: #ffffff;
-  background: #ffffff;
-  color: #1f2a48;
-  box-shadow: 0 10px 30px rgba(20, 30, 60, 0.28);
-}
-.w-next.w-open:hover {
   background: #f7ead6;
 }
 .w-next:active,
@@ -563,80 +404,147 @@
   outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
-.p2 .w-skip:focus-visible {
+.p2 button:focus-visible {
   outline-color: #1f2a48;
 }
 
+/* A narrow window has no room for the words and the figure side by side:
+   the words go on top, the figure under them at the size the window's
+   height gives, and the moons small in the top right corner, which the
+   words leave free. */
 @media (max-width: 899px) {
+  .welcome {
+    --u: min(100vh / 900, 100vw / 720);
+  }
   .w-body {
-    left: 32px;
-    right: 32px;
-    top: 14vh;
-    width: auto;
+    width: min(560px, calc(100vw - var(--w-left) - 124px));
   }
   .w-hero {
     font-size: 36px;
     line-height: 40px;
   }
-  .w-num {
-    font-size: 80px;
-    line-height: 80px;
+  .w-moon.crescent {
+    top: 60px;
+    right: 36px;
+    width: 72px;
+    height: 72px;
   }
-  .w-scene {
-    width: 76vw;
-    max-height: 42vh;
+  .w-moon.full {
+    top: 6px;
+    right: -18px;
+    width: 180px;
+    height: 180px;
   }
-  .w-foot {
-    padding: 0 16px;
+  .w-moonlight {
+    transform: scale(0.7);
   }
-}
-@media (max-height: 640px) {
-  .w-body {
-    top: 15vh;
-  }
-  .w-scene {
-    max-height: min(58vh, calc(100vh - 72px - 20vh));
+  .w-scene .lamp-glow {
+    transform-origin: 1236px 520px;
+    transform: scale(0.55);
   }
 }
 
-/* ---- a new box: the dawn desk and one question ---- */
+/* ---- a new box: the dawn desk, one question, the message box under it ---- */
 
+/* The scene: the drawing on its cream tile, 360 by 220, and the question.
+   Where the column is too short to hold the drawing, the drawing shrinks,
+   then goes; the question stays. */
 .nb-scene {
-  position: absolute;
-  z-index: 1;
-  box-sizing: border-box;
+  order: -2;
+  flex: 0 1 288px;
+  min-height: 68px;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px 40px;
+  justify-content: flex-end;
   pointer-events: none;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .nb-art {
-  aspect-ratio: 360 / 260;
-  max-width: 100%;
+  flex: 0 1 220px;
+  min-height: 0;
+  aspect-ratio: 360 / 220;
 }
 .nb-art svg {
   display: block;
   width: 100%;
   height: 100%;
 }
+@container (max-height: 180px) {
+  .nb-art {
+    display: none;
+  }
+}
 .nb-title {
-  margin: 0;
-  font: 400 34px/40px ui-serif, 'New York', Georgia, serif;
-  letter-spacing: -0.01em;
+  flex: none;
+  margin: 20px 0;
+  font: 600 22px/28px ui-serif, 'New York', Georgia, serif;
   color: var(--ink, #0c0c0e);
   text-align: center;
 }
+
+/* The main column of a new box, top to bottom: the bar, room above (the
+   chat, which is empty), the scene, the message box, and a little more room
+   below, 1 to 1.25. */
+.main:has(> .nb-scene:not(.empty)) > .head {
+  order: -4;
+}
+.main:has(> .nb-scene:not(.empty)) > .chat {
+  order: -3;
+  flex: 1 1 0;
+  padding: 0;
+  overflow: hidden;
+}
+/* The message box and its menus always draw over the scene. */
+.main:has(> .nb-scene:not(.empty)) > .composer-wrap {
+  order: -1;
+  z-index: 2;
+  padding-top: 0;
+}
+.nb-below {
+  flex: 1.25 1 0;
+  min-height: 0;
+}
+/* 600 wide at most, like his protocols under it; the model chip shows at
+   once. */
+.main:has(> .nb-scene:not(.empty)) .composer.pill,
+.main:has(> .nb-scene:not(.empty)) .protos {
+  max-width: 600px;
+}
+.main:has(> .nb-scene:not(.empty)) .composer.pill .tools {
+  display: flex;
+}
+/* A list that opens above the message box floats over the scene, so the
+   message box stays where it is. */
+.main:has(> .nb-scene:not(.empty)) > .composer-wrap > .pop-list,
+.main:has(> .nb-scene:not(.empty)) > .composer-wrap > .quick {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: calc(100% + 8px);
+  width: auto;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* With no boxes at all there is no message box: the scene takes the page
+   and says so instead of "Connecting…". */
+.nb-scene.empty {
+  position: absolute;
+  inset: 48px 0 0;
+  z-index: 1;
+  justify-content: center;
+}
+.nb-scene.empty .nb-title {
+  margin-bottom: 8px;
+}
 .nb-line {
-  margin: -6px 0 0;
+  margin: 0;
   font-size: 13px;
   line-height: 18px;
   color: var(--t2, #5f5f67);
 }
-/* With no boxes at all, the scene says so instead of "Connecting…". */
 .main:has(> .nb-scene.empty) > .chat > .empty {
   visibility: hidden;
 }

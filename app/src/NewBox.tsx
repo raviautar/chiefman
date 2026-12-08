@@ -6,9 +6,9 @@ import { SYMBOLS } from './icons';
 import { Protocols } from './Protocols';
 import dawnDesk from './drawings/dawn-desk.svg?raw';
 
-// New box: the empty chat shows the dawn desk and one question over the
-// message box, and his protocols under it, until his first message starts
-// the box. With no boxes at all it says how to start one.
+// New box: mid-window, the dawn desk on its tile, one question, the message
+// box right under it and his protocols under that, until his first message
+// starts the box. With no boxes at all it says how to start one.
 export function NewBoxScene({ empty }: { empty?: boolean }) {
   return (
     <>
@@ -18,47 +18,23 @@ export function NewBoxScene({ empty }: { empty?: boolean }) {
   );
 }
 
-// The scene lies over the chat's own area and takes no clicks, so the chat
-// under it works as always.
+// The scene joins the main column, and the stylesheet (onboarding.css) lays
+// that column out around it: room above, the scene, the message box, room
+// below. It takes no clicks. With no boxes there is no message box, and it
+// sits in the middle of the page.
 function Scene({ empty }: { empty?: boolean }) {
   const [main, setMain] = useState<Element | null>(null);
-  const [at, setAt] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    const m = document.querySelector('.main');
-    if (!m) return;
-    setMain(m);
-    let chat: Element | null = null;
-    const measure = () => {
-      const c = m.querySelector(':scope > .chat');
-      if (c !== chat) {
-        if (chat) sized.unobserve(chat);
-        chat = c;
-        if (c) sized.observe(c);
-      }
-      if (!c) return setAt(null);
-      const mr = m.getBoundingClientRect();
-      const r = c.getBoundingClientRect();
-      setAt({ top: r.top - mr.top, left: r.left - mr.left, width: r.width, height: r.height });
-    };
-    const sized = new ResizeObserver(measure);
-    sized.observe(m);
-    const moved = new MutationObserver(measure);
-    moved.observe(m, { childList: true });
-    measure();
-    return () => {
-      sized.disconnect();
-      moved.disconnect();
-    };
-  }, []);
-  if (!main || !at) return null;
-  // The drawing only where it fits whole above the question.
-  const art = Math.min(240, at.height - 150);
+  useLayoutEffect(() => setMain(document.querySelector('.main')), []);
+  if (!main) return null;
   return createPortal(
-    <div className={'nb-scene' + (empty ? ' empty' : '')} style={at} aria-hidden={empty ? undefined : true}>
-      {art >= 110 && <div className="nb-art" style={{ height: art }} dangerouslySetInnerHTML={{ __html: dawnDesk }} />}
-      <h2 className="nb-title">{empty ? 'No boxes yet' : 'What should it do?'}</h2>
-      {empty && <p className="nb-line">Press + or ⌘N to start one.</p>}
-    </div>,
+    <>
+      <div className={'nb-scene' + (empty ? ' empty' : '')} aria-hidden={empty ? undefined : true}>
+        <div className="nb-art" dangerouslySetInnerHTML={{ __html: dawnDesk }} />
+        <h2 className="nb-title">{empty ? 'No boxes yet' : 'What should it do?'}</h2>
+        {empty && <p className="nb-line">Press + or ⌘N to start one.</p>}
+      </div>
+      {!empty && <div className="nb-below" />}
+    </>,
     main,
   );
 }
