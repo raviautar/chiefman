@@ -220,9 +220,10 @@
   gap: 18px;
   animation: w-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* 48 on 52 from 1180 wide, smaller in step with a narrower window. */
 .w-hero {
   margin: 0;
-  font: 600 48px/52px ui-serif, 'New York', Georgia, serif;
+  font: 600 clamp(36px, 4.07vw, 48px) / 1.084 ui-serif, 'New York', Georgia, serif;
   letter-spacing: -0.01em;
 }
 .w-line {
@@ -419,10 +420,6 @@
   .w-body {
     width: min(560px, calc(100vw - var(--w-left) - 124px));
   }
-  .w-hero {
-    font-size: 36px;
-    line-height: 40px;
-  }
   .w-moon.crescent {
     top: 60px;
     right: 36px;
@@ -486,7 +483,7 @@
 
 /* The main column of a new box, top to bottom: the bar, room above (the
    chat, which is empty), the scene, the message box, and a little more room
-   below, 1 to 1.25. */
+   below, 1 to 1.18. */
 .main:has(> .nb-scene:not(.empty)) > .head {
   order: -4;
 }
@@ -503,7 +500,7 @@
   padding-top: 0;
 }
 .nb-below {
-  flex: 1.25 1 0;
+  flex: 1.18 1 0;
   min-height: 0;
 }
 /* 600 wide at most, like his protocols under it; the model chip shows at
