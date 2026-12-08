@@ -196,10 +196,10 @@ function Field({
 
 // Lives inside the scrolling chat. A selection in a box's reply gets a small
 // Reply button at its end; Reply opens a bubble there for his words. A reply
-// under the pointer gets a reply button and a copy button just outside its
-// right edge, for the whole reply; the keyboard reaches them with Tab, and Up
-// and Down move them. Copy takes the reply's Markdown, which its bubble
-// carries in data-quote.
+// under the pointer gets one round reply button inside its top right corner,
+// for the whole reply; the pointer on that button brings a copy button out
+// beside it. The keyboard reaches both with Tab, and Up and Down move them.
+// Copy takes the reply's Markdown, which its card carries in data-quote.
 export function Quoter({
   scroller,
   on,
@@ -269,8 +269,8 @@ export function Quoter({
     };
   }, [on]);
 
-  // The reply under the pointer. On the way from it to its button, and while
-  // the keyboard is on the button, it stays.
+  // The reply under the pointer. While the pointer or the keyboard is on
+  // its buttons, it stays.
   useEffect(() => {
     const root = scroller.current;
     if (!on || !root) {
@@ -286,12 +286,7 @@ export function Quoter({
         if (host !== now.current.over) setOver(host);
         return;
       }
-      const h = now.current.over;
-      if (!h || keyboard()) return;
-      const r = h.getBoundingClientRect();
-      const end = whole.current ? whole.current.getBoundingClientRect().right + 4 : r.right + 44;
-      if (e.clientX >= r.right - 2 && e.clientX <= end && e.clientY >= r.top - 6 && e.clientY <= r.top + 40) return;
-      setOver(null);
+      if (now.current.over && !keyboard()) setOver(null);
     };
     const leave = () => {
       if (!keyboard()) setOver(null);
@@ -304,16 +299,16 @@ export function Quoter({
     };
   }, [on]);
 
-  // The whole-reply button sits just outside its reply's right edge, at its
-  // top, as far right as the chat allows.
+  // The whole-reply buttons sit inside their reply's card, 10 from its top
+  // and its right edge.
   useLayoutEffect(() => {
     const root = scroller.current;
     const el = whole.current;
     if (!root || !el || !over || !over.isConnected) return;
     const r = over.getBoundingClientRect();
     const o = root.getBoundingClientRect();
-    el.style.left = Math.min(r.right - o.left + root.scrollLeft + 6, root.clientWidth - el.offsetWidth - 4) + 'px';
-    el.style.top = r.top - o.top + root.scrollTop + 'px';
+    el.style.left = r.right - o.left - root.clientLeft + root.scrollLeft - el.offsetWidth - 10 + 'px';
+    el.style.top = r.top - o.top - root.clientTop + root.scrollTop + 10 + 'px';
   });
 
   const target = () => {
@@ -428,7 +423,7 @@ export function Quoter({
           <button className="icon-btn tip" aria-label="Reply to this message" data-tip="Reply" onClick={quoteWhole}>
             <Icon name="reply" />
           </button>
-          <button className="icon-btn tip" aria-label="Copy this reply" data-tip="Copy" onClick={copyWhole}>
+          <button className="icon-btn tip say-copy" aria-label="Copy this reply" data-tip="Copy" onClick={copyWhole}>
             {copied && copied === over ? <Check snap /> : <Icon name="copy" />}
           </button>
         </div>
@@ -446,8 +441,9 @@ export function Quoter({
   );
 }
 
-// What waits for Send, just above the message field: one line per quote
-// reply. A click on a reply edits it. His picks show on their card only.
+// What waits for Send, just above the message field: one chip per quote
+// reply, as wide as its words: a reply arrow, the quote, his words, a ×. A
+// click on a chip edits his words. His picks show on their card only.
 export function Tray({
   quotes,
   onReply,
@@ -498,13 +494,14 @@ export function Tray({
         ) : (
           <div key={key} className="qt-line">
             <button className="qt-main" title="Edit your reply" onClick={() => setEditing({ key, text: e.text })}>
+              <Icon name="reply" className="qt-arrow" />
               <span className="qt-quote">
                 <QuoteHead quote={e.quote!} />
               </span>
               {e.text && <span className="qt-reply">{e.text}</span>}
             </button>
             <button className="qt-x" aria-label="Remove this reply" title="Remove this reply" onClick={() => onRemove(key)}>
-              ×
+              <Icon name="close" />
             </button>
           </div>
         ),

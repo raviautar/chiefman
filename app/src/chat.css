@@ -1,26 +1,56 @@
 /* ---- the conversation and the ask pill (Chat.tsx, Quotes.tsx, Place.tsx,
    Picker.tsx, Commands.tsx, Live.tsx's dock) ----
    Only the redesign's tokens (styles.css), each with its light value as a
-   fallback. Talk is 15/22; cards 16 inside, 8 apart; 24 between turns. */
+   fallback. Talk is 15/22; 12 between the chat's rows, 24 above his
+   messages; the pill is 720 wide, 20 from the window's foot. */
 
-/* ---- the column: 760 wide, centred ---- */
+/* ---- the column: 760 wide, centred, 32 from the sides (20 in a narrow
+   window); the scrollbar's gutter is 6 of that. What scrolls up fades
+   under the top bar. ---- */
 
+.chat,
+.composer-wrap {
+  --outline: color-mix(in srgb, var(--ink, #0c0c0e) 18%, transparent);
+}
 .chat {
-  padding: 20px 32px 8px;
+  padding: 8px 26px 8px;
+}
+.chat:not(:has(.find-bar)) {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 32px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 32px);
 }
 .chat-col {
   max-width: 760px;
-  gap: 8px;
+  gap: 12px;
   font-size: 15px;
   line-height: 22px;
+}
+/* A new box's chat starts at the top: his first message, the live step
+   under it. */
+.chat-col.from-top {
+  margin: 16px auto auto;
 }
 .chat-col > .you,
 .chat-col > .pending,
 .chat-col > .tag {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .chat-col > :first-child {
   margin-top: 0;
+}
+/* The day above the day's first message: "Yesterday", "Today". */
+.day-line {
+  align-self: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+  user-select: none;
+}
+@media (max-width: 899px) {
+  .chat {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }
 .chat-col > .tag {
   margin-bottom: 0;
@@ -33,7 +63,7 @@
 /* ---- his messages: slate bubbles on the right, white words ---- */
 
 .you {
-  max-width: min(560px, 86%);
+  max-width: min(560px, calc(100% - 80px));
   padding: 10px 14px;
   border-radius: 16px 16px 6px 16px;
   background: var(--you, #2f3238);
@@ -42,11 +72,71 @@
   line-height: 22px;
 }
 .pending {
-  max-width: min(560px, 86%);
+  max-width: min(560px, calc(100% - 80px));
   gap: 6px;
 }
-.pending.waiting .you {
-  opacity: 0.6;
+.pending > .you {
+  max-width: 100%;
+}
+/* A quote he replied to, with his note on it: one small block, a rule
+   beside both. His own message follows at full size. */
+.you-q {
+  display: flex;
+  flex-direction: column;
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.35);
+  font-size: 13px;
+  line-height: 18px;
+}
+.you-q .you-quote {
+  padding-left: 0;
+  border-left: 0;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+}
+.you-q .md {
+  font-size: 13px;
+  line-height: 18px;
+}
+.you-q .md > :last-child {
+  margin-bottom: 0;
+}
+.you-q + .you-q,
+.you-q + .you-line,
+.you-line + .you-q {
+  margin-top: 6px;
+}
+/* A first message that did not go: it says so under the bubble, with the
+   one way to send it again. */
+.unsent-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--limit-text, #b91c1c);
+}
+.unsent-again {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.unsent-again:hover {
+  background: var(--fill-2, #e6e6ea);
+}
+.unsent-again:active {
+  transform: scale(0.96);
+}
+.unsent-again:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 2px;
 }
 /* "Queued": a chip under his bubble while the box is busy. */
 .queued {
@@ -96,7 +186,12 @@
   align-self: stretch;
   width: auto;
   max-width: none;
-  gap: 8px;
+  gap: 12px;
+}
+/* A turn's win under its reply sits in the group's own rhythm. */
+.reply-group > .win,
+.chat-col > .win {
+  margin-top: 0;
 }
 .reply-group.wide > .say {
   justify-self: stretch;
@@ -127,6 +222,61 @@
 .md .md-marks {
   margin-bottom: 12px;
 }
+/* On the white card its parts are 8 apart, and a list's points too. A
+   point has a small quiet dot at the card's text edge, its words 15 in. */
+.say .md p,
+.say .md ul,
+.say .md ol,
+.say .md .md-code,
+.say .md .md-table-wrap,
+.say .md .md-marks {
+  margin-bottom: 8px;
+}
+.say .md p + ul,
+.say .md p + ol {
+  margin-top: 0;
+}
+.say .md ul {
+  padding-left: 0;
+  list-style: none;
+}
+.say .md li {
+  margin: 0;
+  padding-left: 0;
+}
+.say .md li + li,
+.say .md li ul,
+.say .md li ol {
+  margin-top: 8px;
+}
+.say .md li ul,
+.say .md li ol {
+  margin-bottom: 0;
+}
+.say .md ul > li:not(.task) {
+  position: relative;
+  padding-left: 15px;
+}
+.say .md ul > li:not(.task)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--t3, #9b9ba3);
+}
+.say .md li.task {
+  margin-left: 0;
+}
+.say .md li::marker {
+  color: var(--t3, #9b9ba3);
+}
+.say .md > :last-child,
+.say .md .md-body > :last-child {
+  margin-bottom: 0;
+}
 /* On the white card, code sits on the quiet fill; inline code too. */
 .say .md-code pre,
 .turn-md .md-code pre {
@@ -139,6 +289,54 @@
 .say .md-copy {
   background: var(--card, #fff);
 }
+/* A long code block folds to one bar: an arrow, its name in ink, how many
+   lines. A click opens the code under it. */
+.md-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill, #f0f0f3);
+  color: var(--t3, #9b9ba3);
+  font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.md-fold:hover {
+  color: var(--t2, #5f5f67);
+}
+.md-fold:focus-visible {
+  outline: 2px solid var(--accent, #3e7bfa);
+  outline-offset: 1px;
+}
+.md-fold-arrow {
+  flex: none;
+  transition: transform 60ms ease;
+}
+.md-fold[aria-expanded='true'] .md-fold-arrow {
+  transform: rotate(90deg);
+}
+.md-fold-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink, #0c0c0e);
+}
+.md-code.folds pre {
+  margin-top: 4px;
+}
+.md-code.folds .md-copy {
+  top: 44px;
+}
 /* An older drill-down list, folded to one quiet line. */
 .work.fold {
   font-size: 13px;
@@ -148,7 +346,7 @@
 /* ---- his place: a thin New line in the accent ---- */
 
 .new-line {
-  margin: 8px 0;
+  margin: 0;
   gap: 10px;
   color: var(--accent, #3e7bfa);
   font-size: 11px;
@@ -159,7 +357,7 @@
 }
 .new-line::before,
 .new-line::after {
-  background: color-mix(in srgb, var(--accent, #3e7bfa) 40%, transparent);
+  background: color-mix(in srgb, var(--accent, #3e7bfa) 45%, transparent);
 }
 .jump {
   border: 0;
@@ -178,24 +376,48 @@
   color: #fff;
 }
 
-/* ---- a reply under the pointer: round glass Reply and Copy at its edge;
-   words he selects: a floating Reply chip ---- */
+/* ---- a reply under the pointer: one round glass reply button inside the
+   card's top right corner; the pointer on it, or the keyboard, brings Copy
+   out at its left. Words he selects: a floating Reply chip ---- */
 
 .say-tools {
+  flex-direction: row-reverse;
   gap: 4px;
+  width: 60px;
+}
+.say-tools.on,
+.say-tools:has(:focus-visible) {
+  pointer-events: none;
+}
+.say-tools.on .icon-btn,
+.say-tools:has(:focus-visible) .icon-btn {
+  pointer-events: auto;
 }
 .say-tools .icon-btn {
+  flex: none;
   width: 28px;
   height: 28px;
   background: var(--glass, rgba(255, 255, 255, 0.72));
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
-  color: var(--t2, #5f5f67);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 2px 8px rgba(0, 0, 0, 0.08);
+  color: var(--ink, #0c0c0e);
 }
 .say-tools .icon-btn:hover {
-  background: var(--glass, rgba(255, 255, 255, 0.72));
+  background: var(--card, #fff);
   color: var(--ink, #0c0c0e);
+}
+/* Copy stays a moment after the pointer leaves, so the way to it holds. */
+.say-tools .say-copy {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 60ms ease 160ms, visibility 0s linear 220ms;
+}
+.say-tools.on:hover .say-copy,
+.say-tools:focus-within .say-copy {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 .say-tools .icon-btn:active {
   transform: scale(0.94);
@@ -232,34 +454,41 @@
   background-color: color-mix(in srgb, var(--accent, #3e7bfa) 18%, transparent);
 }
 
-/* ---- the message box: one glass pill, 44 high at rest ---- */
+/* ---- the message box: one glass pill, 720 wide, 44 high at rest, 20
+   above the window's foot. In use it keeps its glass and gets a soft ring
+   in the accent. ---- */
 
 .composer-wrap {
-  padding: 8px 32px 16px;
+  --pill-drop: 0 8px 28px rgba(0, 0, 0, 0.08);
+  padding: 8px 32px 20px;
+}
+/* The new box page sets its own room under the pill (onboarding.css). */
+.main:has(> .nb-scene:not(.empty)) > .composer-wrap {
+  padding-bottom: 16px;
 }
 .composer.pill {
-  max-width: 760px;
+  max-width: 720px;
   border-radius: 22px;
   background: var(--glass, rgba(255, 255, 255, 0.72));
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pill-drop);
   transition: box-shadow 60ms ease, opacity 60ms ease;
 }
 .composer.pill:focus-within {
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--pill-drop);
 }
 .composer.pill.open {
-  background: var(--card, #fff);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), var(--float, 0 12px 40px rgba(0, 0, 0, 0.16));
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 0 0 3px color-mix(in srgb, var(--accent, #3e7bfa) 18%, transparent), var(--pill-drop);
 }
 .composer.pill.shell {
-  box-shadow: 0 0 0 1.5px var(--ink, #0c0c0e), var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+  box-shadow: 0 0 0 1.5px var(--ink, #0c0c0e), var(--pill-drop);
 }
 .pill-row {
   display: flex;
   align-items: flex-end;
-  gap: 4px;
+  gap: 8px;
   min-height: 44px;
   box-sizing: border-box;
   padding: 6px;
@@ -270,14 +499,14 @@
   width: auto;
   height: 32px;
   max-height: 186px;
-  padding: 5px 6px;
+  padding: 5px 0;
   font-size: 15px;
   line-height: 22px;
 }
 .composer.pill textarea::placeholder {
   color: var(--t3, #9b9ba3);
 }
-/* ✦: quick actions. */
+/* ✦: quick actions. A bare mark; while its sheet is open, an ink circle. */
 .spark {
   width: 32px;
   height: 32px;
@@ -288,18 +517,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--glass, rgba(255, 255, 255, 0.72));
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  background: transparent;
   color: var(--t2, #5f5f67);
   cursor: pointer;
   transition: color 60ms ease;
 }
-.spark:hover,
-.spark.on {
+.spark:hover {
   color: var(--ink, #0c0c0e);
 }
-.spark.on {
-  background: var(--fill, #f0f0f3);
+.spark.on,
+.spark.on:hover {
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #fff);
 }
 .spark:active {
   transform: scale(0.94);
@@ -313,12 +542,18 @@
 }
 .composer.pill .send.ready {
   background: var(--ink, #0c0c0e);
-  color: var(--card, #fff);
+  color: var(--on-ink, #fff);
+}
+/* Stop: a 10 square on the ink circle. */
+.composer.pill .send.stop svg {
+  width: 22px;
+  height: 22px;
 }
 /* The second row, once he clicks the pill or types: the skills on the
-   left, the model on the right. Its picker or a skill's note keeps it. */
+   left, outlined, under his text's left edge; the model on the right, on
+   the quiet fill. Its picker or a skill's note keeps it. */
 .composer.pill .tools {
-  padding: 0 8px 8px 8px;
+  padding: 0 6px 8px 46px;
   gap: 6px;
 }
 .composer.pill:not(.open):not(:has(.picker, .nothing-pop)) .tools {
@@ -326,30 +561,44 @@
 }
 .composer.pill .skill-btn {
   min-height: 26px;
-  padding: 3px 11px;
-  background: var(--fill, #f0f0f3);
+  padding: 3px 10px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--outline);
   color: var(--ink, #0c0c0e);
-  font-size: 13px;
+  font-size: 12px;
 }
-.composer.pill .skill-btn.on {
+.composer.pill .skill-btn:hover:not(:disabled) {
+  background: var(--fill, #f0f0f3);
+}
+.composer.pill .skill-btn.on,
+.composer.pill .skill-btn.on:hover:not(:disabled) {
   background: var(--ink, #0c0c0e);
-  color: var(--card, #fff);
+  box-shadow: none;
+  color: var(--on-ink, #fff);
+  font-weight: 600;
 }
 .composer.pill .skill-btn.count {
   background: transparent;
+  box-shadow: none;
 }
 .composer.pill .tool-pill {
   min-height: 26px;
   padding: 3px 10px;
   border-radius: 999px;
+  background: var(--fill, #f0f0f3);
   color: var(--t2, #5f5f67);
   font-size: 12px;
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  font-weight: 500;
 }
 .composer.pill .tool-pill:hover:not(:disabled),
 .composer.pill .tool-pill.open {
-  background: var(--fill, #f0f0f3);
+  background: var(--fill-2, #e6e6ea);
   color: var(--ink, #0c0c0e);
+}
+.composer.pill .tool-pill.mode.plan,
+.composer.pill .tool-pill.mode.plan:hover:not(:disabled) {
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #fff);
 }
 .composer.pill .tool-pill svg {
   width: 12px;
@@ -363,11 +612,15 @@
 
 .above-pill {
   width: 100%;
-  max-width: 760px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
   margin-bottom: 8px;
+}
+.above-pill > .ans-tray {
+  align-self: stretch;
 }
 .ans-tray {
   display: flex;
@@ -408,35 +661,101 @@
 .ans-send {
   min-height: 28px;
 }
+/* His quote replies: one white chip each, as wide as its words: a reply
+   arrow, the quote behind a thin rule, his words, a ×. */
 .above-pill .quote-tray {
-  max-height: 140px;
-  padding: 6px;
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: var(--glass, rgba(255, 255, 255, 0.72));
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  align-items: flex-start;
+  gap: 8px;
+  overflow: visible;
 }
-.above-pill .qt-line.editing {
+.above-pill .qt-line {
+  max-width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.above-pill .qt-line:hover,
+.above-pill .qt-line:active {
   background: var(--card, #fff);
 }
-/* One suggested next message, on his side: Tab takes it. */
+.above-pill .qt-main {
+  flex: 0 1 auto;
+  height: 34px;
+  padding: 0;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--t2, #5f5f67);
+}
+.qt-arrow {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+.above-pill .qt-quote,
+.above-pill .qt-main .qt-quote:last-child {
+  max-width: 260px;
+  border-left: 0;
+  box-shadow: inset 2px 0 0 var(--outline);
+  color: var(--t3, #9b9ba3);
+}
+.above-pill .qt-reply {
+  flex: 0 1 auto;
+  color: var(--ink, #0c0c0e);
+}
+.above-pill .qt-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--t2, #5f5f67);
+  opacity: 0.6;
+}
+.above-pill .qt-x svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+.above-pill .qt-x:hover,
+.above-pill .qt-x:focus-visible {
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
+  opacity: 1;
+}
+.above-pill .qt-line.editing {
+  align-self: stretch;
+  height: auto;
+  padding: 8px 12px 6px;
+  border-radius: 16px;
+  background: var(--card, #fff);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.above-pill .qt-line.editing .qt-quote {
+  max-width: none;
+}
+/* One suggested next message: a glass chip, Tab takes it. */
 .suggest {
-  align-self: flex-end;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  max-width: min(560px, 100%);
-  min-height: 32px;
+  gap: 8px;
+  max-width: 100%;
+  height: 30px;
   box-sizing: border-box;
-  padding: 4px 6px 4px 14px;
+  padding: 0 6px 0 12px;
   border: 0;
-  border-radius: 16px 16px 6px 16px;
+  border-radius: 999px;
   background: var(--glass, rgba(255, 255, 255, 0.72));
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 3px rgba(0, 0, 0, 0.06);
   color: var(--ink, #0c0c0e);
   font: inherit;
   font-size: 13px;
@@ -458,20 +777,21 @@
 }
 .suggest kbd {
   flex: none;
-  padding: 1px 6px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 6px;
   background: var(--fill, #f0f0f3);
   color: var(--t3, #9b9ba3);
   font: inherit;
   font-size: 11px;
-  line-height: 14px;
+  line-height: 20px;
 }
 
 /* ---- ✦ quick actions: a glass sheet of round icons with names ---- */
 
 .quick {
   width: 100%;
-  max-width: 760px;
+  max-width: 720px;
   box-sizing: border-box;
   margin-bottom: 8px;
   padding: 16px 12px 12px;
@@ -545,7 +865,7 @@
 
 .composer-wrap .pop-list {
   width: 100%;
-  max-width: 760px;
+  max-width: 720px;
   padding: 8px;
   border-radius: 22px;
   background: var(--card, #fff);
@@ -571,7 +891,7 @@
 /* ---- what runs and the todo list: one quiet line above the pill ---- */
 
 .composer-wrap .live-dock {
-  max-width: 760px;
+  max-width: 720px;
   padding: 0 12px 6px;
 }
 
@@ -657,6 +977,15 @@
 @media (prefers-color-scheme: dark) {
   .ans-chip svg {
     color: #9ece6a;
+  }
+  .composer-wrap {
+    --pill-drop: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+}
+@media (max-width: 899px) {
+  .composer-wrap {
+    padding-left: 20px;
+    padding-right: 20px;
   }
 }
 

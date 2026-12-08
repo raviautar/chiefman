@@ -471,7 +471,7 @@ type Block =
   | { k: 'hr' }
   | { k: 'list'; l: List }
   | { k: 'table'; ls: string[] }
-  | { k: 'code'; lang: string; t: string }
+  | { k: 'code'; lang: string; name?: string; t: string }
   | { k: 'quote'; bs: Block[]; ls: string[] }
   | { k: 'marks'; ls: string[] };
 
@@ -564,7 +564,7 @@ function parse(src: string): Block[] {
       const body: string[] = [];
       for (i++; i < ls.length && !close.test(ls[i]); i++) body.push(ls[i].replace(cut, ''));
       i++;
-      const code: Block = { k: 'code', lang: f[3].toLowerCase(), t: body.join('\n') };
+      const code: Block = { k: 'code', lang: f[3].toLowerCase(), name: f[3], t: body.join('\n') };
       // Indented under a list item after an empty line: part of that item.
       const li = f[1].length >= 2 ? lastList() : null;
       if (li) li.more.push(code);
@@ -647,29 +647,48 @@ export function More({ open, onClick }: { open: boolean; onClick: () => void }) 
   );
 }
 
+// The name on a folded code block's bar: the file its first line names
+// ("CHANGELOG.md"), else its language, else "Code".
+function codeName(lang: string) {
+  if (!lang) return 'Code';
+  return /[./]/.test(lang) ? lang.slice(lang.lastIndexOf('/') + 1) || lang : lang;
+}
+
 // A code block: monospace on a quiet ground, scrolls sideways, a Copy button
-// on hover. One over 8 lines shows its first 6. A questions block never
-// folds.
-function Code({ lang, t, fold }: { lang: string; t: string; fold: boolean }) {
+// on hover. One over 8 lines folds to one bar, an arrow, its name and how
+// many lines ("CHANGELOG.md · 42 lines"); a click opens it under the bar,
+// and Cmd+F on a place in it does too. A questions block never folds.
+function Code({ lang, name, t, fold }: { lang: string; name: string; t: string; fold: boolean }) {
   const f = useFold();
+  const found = useContext(Unfolded) != null;
   const [copied, setCopied] = useState(false);
   const ls = t.split('\n');
   const long = fold && lang !== 'questions' && ls.length > 8;
-  const cut = long && !f.open;
+  const open = !long || f.open || found;
   return (
-    <div className={'md-code' + (cut ? ' cut' : '')} ref={f.ref}>
-      <pre>{cut ? ls.slice(0, 6).join('\n') : t}</pre>
-      <button
-        className="md-copy"
-        onClick={() => {
-          api().copy(t);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1400);
-        }}
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-      {long && <More open={f.open} onClick={f.toggle} />}
+    <div className={'md-code' + (long ? ' folds' : '')} ref={f.ref}>
+      {long && (
+        <button type="button" className="md-fold" aria-expanded={open} onClick={f.toggle}>
+          <svg className="md-fold-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6l-6 6" />
+          </svg>
+          <span className="md-fold-name">{codeName(name)}</span>
+          <span>· {ls.length} lines</span>
+        </button>
+      )}
+      {open && <pre>{t}</pre>}
+      {open && (
+        <button
+          className="md-copy"
+          onClick={() => {
+            api().copy(t);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1400);
+          }}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      )}
     </div>
   );
 }
@@ -789,7 +808,7 @@ function block(b: Block, key: number, fold: boolean): ReactNode {
     case 'table':
       return <Table key={key} ls={b.ls} fold={fold} />;
     case 'code':
-      return <Code key={key} lang={b.lang} t={b.t} fold={fold} />;
+      return <Code key={key} lang={b.lang} name={b.name ?? b.lang} t={b.t} fold={fold} />;
     case 'quote':
       return <Quote key={key} bs={b.bs} ls={b.ls} fold={fold} />;
     case 'marks':

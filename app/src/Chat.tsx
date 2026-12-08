@@ -511,6 +511,64 @@ export const norm = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// Two copies of a message are the same when their first 200 characters
+// that are not spaces are.
+const sentKey = (s: string) => norm(s).slice(0, 800).replace(/\s+/g, '').slice(0, 200);
+
+// His first message to a new box, by the box's name, from the moment he
+// sends it: the chat shows it at once, as sent, until the box's log holds
+// it. at: when he sent it. fresh: the chat was empty then, so the log's
+// first message of his is this one. seen: when a chat last showed it held.
+// gone: when the app stopped holding it; the bubble stays a moment longer,
+// so it never blinks away before the log's copy shows.
+interface First {
+  raw: string;
+  at: number;
+  fresh: boolean;
+  seen: number;
+  gone?: number;
+}
+const firsts = new Map<string, First>();
+const LINGER = 20000;
+
+// A first message that did not go, by box name: it stays in the chat with
+// Send again, across restarts, until it is sent.
+const UNSENT = 'cm-unsent';
+const unsentBy: Record<string, string> = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(UNSENT) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, t]) => typeof t === 'string' && t)) as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+})();
+function keepUnsent(name: string, text: string | null) {
+  if (text) unsentBy[name] = text;
+  else delete unsentBy[name];
+  try {
+    localStorage.setItem(UNSENT, JSON.stringify(unsentBy));
+  } catch {}
+}
+
+// The day a message is from, as the line above the day's first message
+// says it: "Today", "Yesterday", the weekday within a week, else the date.
+const dayKey = (ts?: string) => {
+  const d = ts ? new Date(ts) : null;
+  return d && !isNaN(d.getTime()) ? d.toDateString() : null;
+};
+function dayWord(ts: string) {
+  const d = new Date(ts);
+  const now = new Date();
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return d.toLocaleDateString('en-GB', { weekday: 'long' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+}
+// A chat that began today says so only once its first message is a while
+// back.
+const EARLIER = 30 * 60000;
+
 // An option that ends, exits, denies or deletes something.
 const ENDING = /^\s*(no\b|never ?mind|cancel|exit|quit|deny|decline|reject|delete|remove|discard|abort|stop|don'?t|do not|go back)/i;
 
@@ -684,6 +742,51 @@ export function ChatView({
   const typed = !!draft.trim() || atts.length > 0 || quotes.length > 0;
   // An ended box takes text for Resume and send; it does not send itself.
   const typeAhead = !!ended && !!box.ended?.start;
+  // His first message to a new box shows at once, as sent, at the top of
+  // the chat, until the log holds it. One that did not go stays in the chat
+  // and says so, with Send again.
+  const [unsent, setUnsent] = useState<string | null>(() => unsentBy[box.name] ?? null);
+  const [resending, setResending] = useState(false);
+  const [, setFirstTick] = useState(0);
+  const fromTop = useRef(false);
+  let first = firsts.get(box.name) ?? null;
+  if (waiting && (!first || first.raw !== waiting || first.gone != null)) {
+    first = { raw: waiting, at: Date.now(), seen: Date.now(), fresh: !!chat?.loaded && !items.length };
+    firsts.set(box.name, first);
+  }
+  if (first && waiting) {
+    first.seen = Date.now();
+    first.gone = undefined;
+  } else if (first && first.gone == null) first.gone = first.seen;
+  const firstKey = first ? sentKey(first.raw) : '';
+  const firstItem = first ? items.find((i) => i.k === 'you' && (first!.fresh || sentKey(i.t) === firstKey)) : undefined;
+  const firstInLog = !!firstItem;
+  const lingering = !!first && !waiting && first.gone != null && Date.now() - first.gone < LINGER;
+  const heldText = first && !firstInLog && !unsent && (waiting || lingering) ? first.raw : null;
+  if (first && first.fresh && (waiting || lingering)) fromTop.current = true;
+  useEffect(() => {
+    if (!lingering || !heldText || !first) return;
+    const t = setTimeout(() => setFirstTick((n) => n + 1), Math.max(0, first.gone! + LINGER - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [lingering, heldText]);
+  // A box that takes no message has the unsent one in its field instead.
+  useEffect(() => {
+    if (!unsent || !blocked) return;
+    keepUnsent(box.name, null);
+    setUnsent(null);
+    setDraft((d) => [unsent, d].filter(Boolean).join('\n'));
+  }, [unsent, blocked]);
+  async function sendAgain() {
+    const text = unsent;
+    if (!text || resending) return;
+    setResending(true);
+    stick.current = true;
+    const ok = await onSend(text);
+    if (ok) keepUnsent(box.name, null);
+    if (!alive.current) return;
+    setResending(false);
+    if (ok) setUnsent(null);
+  }
   const history = [...items.filter((i) => i.k === 'you').map((i) => i.t), ...pending.filter((p) => !p.skill).map((p) => p.t)];
   // His messages that Claude's rewind menu lists: no commands, no shell lines.
   const earlier = items.filter((i) => i.k === 'you' && !/^[/!]/.test(i.t));
@@ -1161,10 +1264,21 @@ export function ChatView({
 
   useEffect(report, [draft, atts, bundle]);
 
-  // His message, back from an edit, goes in the field.
+  // His message, back from an edit, goes in the field. His first message to
+  // this box that did not go stays in the chat as not sent; only what he
+  // typed before it goes in the field.
   useEffect(() => {
     if (!incoming) return;
-    setDraft(incoming.text);
+    const f = firsts.get(box.name);
+    if (f && !firstInLog && !blocked && box.paneId && (incoming.text === f.raw || incoming.text.endsWith('\n' + f.raw))) {
+      const rest = incoming.text === f.raw ? '' : incoming.text.slice(0, -(f.raw.length + 1));
+      firsts.delete(box.name);
+      keepUnsent(box.name, f.raw);
+      setUnsent(f.raw);
+      setDraft(rest);
+      const held = Object.keys(bundle).length > 0;
+      onDraft(rest || atts.length || held ? { text: rest, caret: rest.length, atts, ...(held ? { bundle } : {}) } : null);
+    } else setDraft(incoming.text);
     setHist(null);
     onTaken();
     setTimeout(() => input.current?.focus(), 0);
@@ -1516,20 +1630,43 @@ export function ChatView({
     />
   );
 
-  let middle;
-  if (starting && !menu && !waiting && !pending.length)
-    middle = (
-      <div className="empty">
-        <NowLine text="Starting…" />
+  // The day above the day's first message: "Yesterday", "Today". A chat
+  // that began today says "Earlier today" once its start is a while back,
+  // and nothing while it is new.
+  let dayWas = from > 0 ? dayKey(items[from - 1].ts) : null;
+  let dayShown = from > 0;
+  const dayLine = (m: Item) => {
+    const day = m.id === NEW_LINE ? null : dayKey(m.ts);
+    if (!day) return null;
+    const top = !dayShown;
+    const changed = day !== dayWas;
+    dayShown = true;
+    dayWas = day;
+    if (!changed) return null;
+    const word = dayWord(m.ts!);
+    if (top && word === 'Today' && Date.now() - Date.parse(m.ts!) < EARLIER) return null;
+    return (
+      <div key={'day:' + m.id} className="day-line" role="separator">
+        {top && word === 'Today' ? 'Earlier today' : word}
       </div>
     );
-  else if (chat?.loaded && !items.length && !pending.length && !working && !menu && !resuming && !failed && !ended && !waiting && !draft.trim())
+  };
+
+  let middle;
+  if (starting && !menu && !heldText && !unsent && !pending.length)
+    middle = (
+      <div className="empty">
+        <NowLine text="Starting" />
+      </div>
+    );
+  else if (chat?.loaded && !items.length && !pending.length && !working && !menu && !resuming && !failed && !ended && !heldText && !unsent && !draft.trim())
     middle = <div className="empty">{off ? 'Nothing runs in this window.' : ''}</div>;
   else
     middle = (
-      <div className="chat-col">
+      <div className={'chat-col' + (fromTop.current ? ' from-top' : '')}>
         {note && <div className="ended-note">{note}</div>}
-        {rows.map((m) => mark(m, (() => {
+        {rows.map((m) => {
+          const row = mark(m, (() => {
           if (taken.has(m.id)) return null;
           const isFresh = chat!.fresh.has(m.id);
           const folded = folds[m.id];
@@ -1567,9 +1704,11 @@ export function ChatView({
                 {byCard.label}
               </div>
             );
+          // His first message was in the chat already: its copy from the log
+          // takes its place without moving.
           if (m.k === 'you')
             return (
-              <div key={m.id} className={'you' + (isFresh && !quiet.has(m.id) ? ' sent' : '')}>
+              <div key={m.id} className={'you' + (isFresh && !quiet.has(m.id) && m.id !== firstItem?.id ? ' sent' : '')}>
                 <YouText text={m.t} attachDir={attachDir} onOpen={onOpen} />
                 <SaveProtocol text={m.t} id={m.id} />
               </div>
@@ -1670,15 +1809,35 @@ export function ChatView({
               {t && t !== tailTurn && <WinLine item={t} />}
             </div>
           );
-        })()))}
+          })());
+          const day = row ? dayLine(m) : null;
+          return day ? [day, row] : row;
+        })}
         {!working && !menu && !pending.length && <MadeCard box={box} items={items} asked={asked} />}
-        {/* His first message until it is sent: under a start-up question, and
-            while the box comes up after his answer. What he sends after it
-            waits below it. */}
-        {waiting && (
-          <div className="pending waiting" title="Sent once the box is ready">
-            <div className="you">{waiting}</div>
-            <span className="queued">Waiting to send</span>
+        {/* The newest turn's win comes after what the turn made. */}
+        {tailTurn && <WinLine key={'win:' + tailTurn.id} item={tailTurn} />}
+        {/* His first message until the log holds it: it reads as sent from
+            the first moment, also under a start-up question and while the
+            box comes up. What he sends after it waits below it. */}
+        {heldText && (
+          <div className="pending first">
+            <div className="you">
+              <YouText text={heldText} attachDir={attachDir} onOpen={onOpen} />
+            </div>
+          </div>
+        )}
+        {/* It did not go: it says so, with the one way to send it again. */}
+        {unsent && !resending && box.paneId && (
+          <div className="pending unsent" role="alert">
+            <div className="you">
+              <YouText text={unsent} attachDir={attachDir} onOpen={onOpen} />
+            </div>
+            <span className="unsent-line">
+              Not sent
+              <button type="button" className="unsent-again" onClick={() => void sendAgain()}>
+                Send again
+              </button>
+            </span>
           </div>
         )}
         {pending.map((p) => {
@@ -1771,8 +1930,10 @@ export function ChatView({
             </div>
           </div>
         )}
-        {starting && !menu && <NowLine text="Starting…" />}
-        {resuming && !menu && <NowLine text="Coming back…" />}
+        {/* Not up yet, or up with his first message on its way in: the live
+            line says so. */}
+        {(starting || (!!heldText && !working && !closed)) && !menu && <StartLine text="Starting" since={heldText && first ? first.at : null} />}
+        {resuming && !menu && <StartLine text="Coming back" />}
         {ended && (
           <div className="ended rise" role="status">
             {/* The reason has its own line, above the actions it explains. */}
@@ -2035,7 +2196,7 @@ export function ChatView({
             aria-expanded={pop || slash.open ? 'true' : 'false'}
             // Escape here clears the newest card's picks first (App reads it).
             data-held={cardHeld && !draft ? '' : undefined}
-            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : box.name ? `Reply to ${box.name}` : 'Tell the new box what to do'}
+            placeholder={box.panel && !closed ? 'Claude shows a panel in the terminal · ⌘T' : menu?.perm && !closed ? 'Enter allows · Esc denies' : menu?.plan !== undefined && !closed ? 'Or tell it what to change' : menu && (closed || !menu.free) ? 'Pick an option above' : box.name ? `Reply to ${box.name === 'chief' ? 'the chief' : box.name}` : 'Tell the new box what to do'}
             onChange={(e) => {
               setDraft(e.target.value);
               setHist(null);
