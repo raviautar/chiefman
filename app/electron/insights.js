@@ -13,8 +13,8 @@ const { builtIns, slashList } = require('./commands');
 
 // 2: built-in commands, the app's own words and test words no longer count.
 const VERSION = 2;
-// Sixteen weeks: the streak grid.
-const SPAN = 112;
+// Twenty weeks: the streak grid.
+const SPAN = 140;
 const DAY = 86400000;
 // A longer pause between two steps of a box is not work.
 const GAP = 10 * 60000;
@@ -374,7 +374,7 @@ class Reader {
     return [...out];
   }
 
-  // Every log written to in the last sixteen weeks, the newest first.
+  // Every log written to in the last twenty weeks, the newest first.
   async list(st) {
     const since = Date.now() - SPAN * DAY;
     const found = [];
@@ -481,7 +481,7 @@ class Reader {
         this.log('insights skipped a log', String((e && e.message) || e).slice(0, 120));
       }
     }
-    // Counts older than sixteen weeks go.
+    // Counts older than twenty weeks go.
     const old = Date.now() - SPAN * DAY;
     for (const [k, r] of Object.entries(cache.files)) if ((r.last || r.mtime || 0) < old) delete cache.files[k];
     const data = this.summary(st);
@@ -509,7 +509,7 @@ class Reader {
     return this.running;
   }
 
-  // What the page draws: a line per day for the last sixteen weeks, oldest
+  // What the page draws: a line per day for the last twenty weeks, oldest
   // first, and what the boxes did over the last four.
   summary(st) {
     const cache = this.load();
@@ -526,6 +526,8 @@ class Reader {
     const skills = {};
     const hrs = new Array(168).fill(0);
     const busy = {};
+    // Each box's work in the last eight weeks, a week per slot.
+    const busyWeeks = {};
     let messages = 0;
     let first = null;
     for (const r of Object.values(cache.files)) {
@@ -549,6 +551,10 @@ class Reader {
           for (const [kind, n] of Object.entries(x.k || {})) kinds[kind] = (kinds[kind] || 0) + n;
           if (box && x.w) busy[box] = (busy[box] || 0) + x.w;
         }
+        if (box && x.w && i >= SPAN - 56) {
+          const weeks = busyWeeks[box] || (busyWeeks[box] = new Array(8).fill(0));
+          weeks[Math.floor((i - (SPAN - 56)) / 7)] += x.w;
+        }
         if (i >= SPAN - 7) for (const [kind, n] of Object.entries(x.k || {})) kinds7[kind] = (kinds7[kind] || 0) + n;
       }
       if (r.sub) continue;
@@ -571,6 +577,9 @@ class Reader {
     hrs.forEach((n, i) => {
       if (n > 0 && (!peak || n > peak.n)) peak = { dow: Math.floor(i / 24), hour: i % 24, n };
     });
+    // The hours round his peak, five before it to two after: its small chart.
+    if (peak) peak.near = [-5, -4, -3, -2, -1, 0, 1, 2].map((k) => hrs[(peak.dow * 24 + peak.hour + k + 168) % 168]);
+    const hoursOf = (ms) => Math.round((ms / 3600000) * 10) / 10;
     const nightShare = hrs.reduce((t, n, i) => t + (i % 24 >= 22 || i % 24 < 4 ? n : 0), 0) / Math.max(1, hrs.reduce((t, n) => t + n, 0));
     const [busiestName, busiestMs] = top(busy, 1)[0] || [];
     const data = {
@@ -581,9 +590,9 @@ class Reader {
       kinds,
       kinds7,
       words: top(words, 10),
-      skills: top(skills, 5),
+      skills: top(skills, 8),
       peak,
-      busiest: busiestName ? { name: busiestName, hours: Math.round((busiestMs / 3600000) * 10) / 10 } : null,
+      busiest: busiestName ? { name: busiestName, hours: hoursOf(busiestMs), weeks: (busyWeeks[busiestName] || []).map(hoursOf) } : null,
       messages,
       week: this.week(keys.slice(-7), names),
     };

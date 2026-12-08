@@ -1,31 +1,40 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawFigure, figureShapes } from './Chart';
+import { createPortal } from 'react-dom';
+import { drawFigure, FIG_W } from './Chart';
 import { escOnTop } from './Insights';
 
 // The share sheet: his insights as a set of bold image cards, one colour
-// each, swiped with dots. Each card is drawn on a canvas and shown as that
+// each, the one in front full size and its neighbours behind it at the
+// sides, swiped with dots. Each card is drawn on a canvas and shown as that
 // canvas, so the picture he copies or saves is exactly the card he sees.
-// Box names never go on a card.
+// Box names and cost never go on a card.
 
-type Base = { id: string; title: string; bg: string; ink?: boolean };
-export type Share = Base &
-  (
-    | { kind: 'numbers'; rows: [string, string][] }
-    | { kind: 'profile'; name: string; label: string; text: string; marks: { colour: string; share: number }[] }
-    | { kind: 'quote'; head: string; label: string; text: string }
-    | { kind: 'bars'; label: string; rows: { word: string; n: number; colour: string }[] }
-    | { kind: 'grid'; rows: [string, string][]; levels: number[]; todayDow: number; colour: string }
-  );
+export type Share = {
+  id: string;
+  // Said aloud, and the name of its dot.
+  title: string;
+  // The small capitals on the card.
+  label: string;
+  bg: string;
+  // Ink text, on the two light colours.
+  ink?: boolean;
+  big: string;
+  sub: string;
+  pairs: [string, string][];
+  fig?: boolean;
+};
 
 type Bridge = { insights(what: string, arg?: unknown): Promise<{ ok?: boolean; path?: string; reason?: string }> };
 const bridge = () => (window as unknown as { chiefman: Bridge }).chiefman;
 
-const W = 600;
-const H = 360;
-const SCALE = 2;
+const W = 380;
+const H = 540;
+const PAD = 28;
+const SCALE = 3;
+// From one card to the next, as a share of a card's height.
+const STEP = 330 / H;
 const SANS = '-apple-system, "SF Pro Text", system-ui, sans-serif';
 const SERIF = 'ui-serif, "New York", Georgia, serif';
-const CROWN = 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z';
 
 function round(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -46,173 +55,146 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
   return out;
 }
 
-function caps(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
-  ctx.font = `600 10px ${SANS}`;
-  ctx.fillStyle = colour;
-  (ctx as unknown as { letterSpacing: string }).letterSpacing = '1px';
-  ctx.fillText(text.toUpperCase(), x, y);
-  (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
+// One line of text as a page lays it: top is the top of its line box.
+function line(ctx: CanvasRenderingContext2D, text: string, x: number, top: number, font: string, height: number) {
+  ctx.font = font;
+  const m = ctx.measureText('Hg');
+  const up = m.fontBoundingBoxAscent || 0;
+  const down = m.fontBoundingBoxDescent || 0;
+  ctx.fillText(text, x, top + (height - (up + down)) / 2 + up);
 }
 
-// The crown mark; a small one gets soft corners from a thin line round it.
-function crown(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, colour: string, alpha: number, turn = 0) {
+function spaced(ctx: CanvasRenderingContext2D, px: string) {
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = px;
+}
+
+// chiefman's mark, as icons.tsx draws it.
+function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(turn);
-  ctx.scale(size / 24, size / 24);
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = colour;
-  const p = new Path2D(CROWN);
+  ctx.scale(size / 64, size / 64);
+  const sq = ctx.createLinearGradient(2, 2, 62, 62);
+  sq.addColorStop(0, '#1f2a48');
+  sq.addColorStop(0.55, '#2c4a92');
+  sq.addColorStop(1, '#3e7bfa');
+  round(ctx, 2, 2, 60, 60, 15);
+  ctx.fillStyle = sq;
+  ctx.fill();
+  const light = ctx.createRadialGradient(20, 9, 0, 20, 9, 51);
+  light.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+  light.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = light;
+  ctx.fill();
+  const crown = ctx.createLinearGradient(0, 17, 0, 44);
+  crown.addColorStop(0, '#fffaf0');
+  crown.addColorStop(1, '#f0dcbc');
+  const p = new Path2D('M15 43.5L12.6 23l10.6 8.4L32 17l8.8 14.4L51.4 23 49 43.5z');
+  ctx.fillStyle = crown;
+  ctx.strokeStyle = crown;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
   ctx.fill(p);
-  if (size < 60) {
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 2;
-    ctx.stroke(p);
+  ctx.stroke(p);
+  round(ctx, 14.6, 44.6, 34.8, 5.4, 2.7);
+  ctx.fillStyle = '#f7ead6';
+  ctx.fill();
+  const jewels: [number, number, number, string][] = [
+    [23, 38, 2.9, '#ff9e64'],
+    [32, 35.6, 3.2, '#3e7bfa'],
+    [41, 38, 2.9, '#9ece6a'],
+  ];
+  for (const [cx, cy, r, colour] of jewels) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = colour;
+    ctx.fill();
   }
   ctx.restore();
 }
 
-function draw(s: Share, foot: string) {
+function draw(s: Share) {
   const canvas = document.createElement('canvas');
   canvas.width = W * SCALE;
   canvas.height = H * SCALE;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(SCALE, SCALE);
-  const fg = s.ink ? '#0c0c0e' : '#ffffff';
   round(ctx, 0, 0, W, H, 24);
   ctx.fillStyle = s.bg;
   ctx.fill();
-  ctx.save();
-  ctx.clip();
-  // A big faint crown rises behind the top right corner, the card's own mark.
-  crown(ctx, 372, -30, 300, fg, s.ink ? 0.08 : 0.12, 0.1);
-  ctx.restore();
+  ctx.fillStyle = s.ink ? '#16161e' : '#ffffff';
+  const inner = W - PAD * 2;
 
-  ctx.fillStyle = fg;
-  ctx.font = `600 24px ${SANS}`;
-  ctx.fillText(s.title, 36, 52);
+  ctx.globalAlpha = 0.8;
+  spaced(ctx, '0.66px');
+  line(ctx, s.label.toUpperCase(), PAD, PAD, `600 11px ${SANS}`, 14);
+  spaced(ctx, '0px');
+  ctx.globalAlpha = 1;
+  let y = PAD + 14;
 
-  // The white card inside.
-  const ix = 36;
-  const iy = 76;
-  const iw = W - 72;
-  const ih = 200;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.12)';
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 4;
-  round(ctx, ix, iy, iw, ih, 16);
-  ctx.fillStyle = '#fdfdfd';
-  ctx.fill();
-  ctx.restore();
-
-  const ink = '#0c0c0e';
-  const quiet = '#5f5f67';
-  const px = ix + 24;
-  if (s.kind === 'numbers') {
-    const gap = s.rows.length > 2 ? 54 : 70;
-    const top = iy + ih / 2 - ((s.rows.length - 1) * gap) / 2 + 14;
-    s.rows.forEach(([num, word], i) => {
-      const y = top + i * gap;
-      ctx.font = `400 42px ${SERIF}`;
-      ctx.fillStyle = ink;
-      ctx.fillText(num, px, y);
-      const nw = ctx.measureText(num).width;
-      ctx.font = `400 18px ${SANS}`;
-      ctx.fillStyle = ink;
-      ctx.fillText(word, px + nw + 10, y);
-    });
-  } else if (s.kind === 'profile' || s.kind === 'quote') {
-    const head = s.kind === 'profile' ? s.name : s.head;
-    const textW = s.kind === 'profile' ? 290 : iw - 48;
-    ctx.font = `400 30px ${SERIF}`;
-    ctx.fillStyle = ink;
-    ctx.fillText(head, px, iy + 52);
-    caps(ctx, s.label, px, iy + 74, ink);
-    ctx.font = `400 14px ${SANS}`;
-    ctx.fillStyle = quiet;
-    wrap(ctx, s.text, textW)
-      .slice(0, 5)
-      .forEach((l, i) => ctx.fillText(l, px, iy + 104 + i * 21));
-    if (s.kind === 'profile') drawFigure(ctx, figureShapes(s.marks), ix + iw - 198, iy + 40, 0.84);
-  } else if (s.kind === 'bars') {
-    caps(ctx, s.label, px, iy + 34, quiet);
-    const max = Math.max(1, ...s.rows.map((r) => r.n));
-    const rows = s.rows.slice(0, 6);
-    const step = Math.min(26, 140 / Math.max(1, rows.length));
-    rows.forEach((r, i) => {
-      const y = iy + 56 + i * step;
-      const bw = 240;
-      round(ctx, px, y, bw, 10, 5);
-      ctx.fillStyle = '#f0f0f3';
-      ctx.fill();
-      round(ctx, px, y, Math.max(10, (r.n / max) * bw), 10, 5);
-      ctx.fillStyle = r.colour;
-      ctx.fill();
-      ctx.font = `600 15px ${SANS}`;
-      ctx.fillStyle = ink;
-      const n = String(r.n);
-      ctx.fillText(n, px + bw + 16, y + 10);
-      const nw = ctx.measureText(n).width;
-      ctx.font = `400 15px ${SANS}`;
-      ctx.fillStyle = quiet;
-      ctx.fillText(r.word, px + bw + 22 + nw, y + 10);
-    });
-  } else if (s.kind === 'grid') {
-    s.rows.forEach(([num, word], i) => {
-      const y = iy + 78 + i * 64;
-      ctx.font = `400 42px ${SERIF}`;
-      ctx.fillStyle = ink;
-      ctx.fillText(num, px, y);
-      const nw = ctx.measureText(num).width;
-      ctx.font = `400 16px ${SANS}`;
-      ctx.fillText(word, px + nw + 10, y);
-    });
-    const cell = 10;
-    const gap = 3;
-    const cols = 16;
-    const gx = ix + iw - 24 - (cols * (cell + gap) - gap);
-    const gy = iy + (ih - (7 * (cell + gap) - gap)) / 2;
-    const row = (s.todayDow + 6) % 7;
-    const op = [0, 0.28, 0.5, 0.75, 1];
-    for (let c = cols - 1, i = s.levels.length - 1; c >= 0; c--) {
-      for (let r = c === cols - 1 ? row : 6; r >= 0 && i >= 0; r--, i--) {
-        const v = s.levels[i];
-        round(ctx, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, 2.5);
-        ctx.fillStyle = v ? s.colour : '#ececf0';
-        ctx.globalAlpha = v ? op[Math.min(4, v)] : 1;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    }
+  if (s.fig) {
+    drawFigure(ctx, PAD - 8, y + 6, 150 / FIG_W);
+    ctx.fillStyle = s.ink ? '#16161e' : '#ffffff';
+    y += 6 + 125 - 4;
   }
 
-  // The foot: the mark and the name, and the date.
-  crown(ctx, 36, 311, 20, fg, 1);
-  ctx.fillStyle = fg;
-  ctx.font = `600 18px ${SANS}`;
-  ctx.fillText('chiefman', 62, 328);
-  ctx.font = `400 14px ${SANS}`;
-  ctx.globalAlpha = 0.8;
-  ctx.textAlign = 'right';
-  ctx.fillText(foot, W - 36, 328);
-  ctx.textAlign = 'left';
+  // The big words: large when short, and smaller until every line fits.
+  let size = s.big.length > 8 ? 44 : 72;
+  let lines: string[] = [];
+  for (; ; size -= 4) {
+    ctx.font = `600 ${size}px ${SERIF}`;
+    lines = wrap(ctx, s.big, inner);
+    if (size <= 24 || (lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= inner))) break;
+  }
+  y += s.fig ? 6 : 28;
+  for (const l of lines.slice(0, 3)) {
+    line(ctx, l, PAD, y, `600 ${size}px ${SERIF}`, size + 4);
+    y += size + 4;
+  }
+
+  y += 8;
+  ctx.globalAlpha = 0.9;
+  ctx.font = `400 17px ${SANS}`;
+  for (const l of wrap(ctx, s.sub, inner).slice(0, 2)) {
+    line(ctx, l, PAD, y, `400 17px ${SANS}`, 22);
+    y += 22;
+  }
   ctx.globalAlpha = 1;
+
+  // From the foot up: the mark and the name, then the pairs of a number and
+  // its word.
+  const foot = H - PAD - 18;
+  logo(ctx, PAD, foot, 18);
+  ctx.fillStyle = s.ink ? '#16161e' : '#ffffff';
+  ctx.globalAlpha = 0.9;
+  line(ctx, 'chiefman', PAD + 24, foot, `600 12px ${SANS}`, 18);
+  ctx.globalAlpha = 1;
+  const top = foot - 20 - 48;
+  let x = PAD;
+  for (const [n, word] of s.pairs) {
+    ctx.font = `400 12px ${SANS}`;
+    const ww = ctx.measureText(word).width;
+    ctx.font = `600 28px ${SERIF}`;
+    const nw = ctx.measureText(n).width;
+    if (x > PAD && x + Math.max(nw, ww) > W - PAD) break;
+    line(ctx, n, x, top, `600 28px ${SERIF}`, 32);
+    ctx.globalAlpha = 0.8;
+    line(ctx, word, x, top + 32, `400 12px ${SANS}`, 16);
+    ctx.globalAlpha = 1;
+    x += Math.max(nw, ww) + 28;
+  }
   return canvas;
 }
 
 const pngOf = (c: HTMLCanvasElement) =>
   new Promise<Uint8Array | null>((done) => c.toBlob((b) => (b ? b.arrayBuffer().then((a) => done(new Uint8Array(a))) : done(null)), 'image/png'));
 
-const Svg = ({ d }: { d: string }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const Svg = ({ d, size = 16, width = 2 }: { d: string; size?: number; width?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={d} />
   </svg>
 );
-const COPY =
-  'M10.5 9h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 9 18.5v-8A1.5 1.5 0 0 1 10.5 9z M15 6V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H6';
-const SAVE = 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14';
+const COPY = 'M9 8.5h9.5a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1zM5 15.5V5a1 1 0 0 1 1-1h9.5';
+const SAVE = 'M12 3.5v11M7.5 10L12 14.5l4.5-4.5M5 19.5h14';
 const TICK = 'M5 12.5l4.5 4.5L19 7.5';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
 
@@ -225,26 +207,28 @@ function Pic({ c, label }: { c: HTMLCanvasElement; label: string }) {
     c.setAttribute('aria-label', label);
     ref.current?.replaceChildren(c);
   }, [c, label]);
-  return <div ref={ref} />;
+  return <div className="share-picbox" ref={ref} />;
 }
 
-export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; start: number; foot: string; name: string; onClose: () => void }) {
-  const [at, setAt] = useState(Math.max(0, Math.min(set.length - 1, start)));
+export function ShareSheet({ set, start, name, onClose }: { set: Share[]; start: number; name: string; onClose: () => void }) {
+  const [pos, setPos] = useState(start);
   const [cards, setCards] = useState<HTMLCanvasElement[]>([]);
+  // How far a drag has moved the row, in cards.
   const [drag, setDrag] = useState(0);
   const [done, setDone] = useState<{ what: 'copied' | 'saved' | 'failed'; path?: string; reason?: string } | null>(null);
-  const view = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const wheel = useRef({ sum: 0, until: 0 });
-  const atRef = useRef(at);
-  atRef.current = at;
+  // A new count may change the set while the sheet is open.
+  const at = Math.max(0, Math.min(set.length - 1, pos));
+  const now = useRef({ at, n: set.length });
+  now.current = { at, n: set.length };
 
-  useEffect(() => setCards(set.map((s) => draw(s, foot))), [set, foot]);
+  useEffect(() => setCards(set.map(draw)), [set]);
 
   const go = (i: number) => {
-    const n = Math.max(0, Math.min(set.length - 1, i));
-    if (n !== atRef.current) setDone(null);
-    setAt(n);
+    const n = Math.max(0, Math.min(now.current.n - 1, i));
+    if (n !== now.current.at) setDone(null);
+    setPos(n);
   };
 
   useEffect(() => {
@@ -255,7 +239,7 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         e.stopPropagation();
-        go(atRef.current + (e.key === 'ArrowLeft' ? -1 : 1));
+        go(now.current.at + (e.key === 'ArrowLeft' ? -1 : 1));
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -273,21 +257,24 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
     if (now < w.until) return;
     w.sum += e.deltaX;
     if (Math.abs(w.sum) > 40) {
-      go(atRef.current + (w.sum > 0 ? 1 : -1));
+      go(now.current.at + (w.sum > 0 ? 1 : -1));
       w.sum = 0;
       w.until = now + 380;
     }
   };
 
-  // A drag follows the pointer; past 30% of the card, or a quick flick, it moves on.
+  // A drag follows the pointer; past 30% of the way to the next card, or a
+  // quick flick, it moves on. A click on a card at the side brings it front.
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const x0 = e.clientX;
     const t0 = Date.now();
-    const width = view.current?.clientWidth || 1;
     const el = e.currentTarget as HTMLElement;
+    const step = Math.max(1, (el.clientHeight - 20) * STEP);
+    const hit = (e.target as Element).closest('[data-card]');
+    const card = hit ? Number(hit.getAttribute('data-card')) : -1;
     el.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => setDrag(ev.clientX - x0);
+    const move = (ev: PointerEvent) => setDrag((ev.clientX - x0) / step);
     const up = (ev: PointerEvent) => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
@@ -295,7 +282,8 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
       const dx = ev.clientX - x0;
       const quick = Math.abs(dx) > 24 && Date.now() - t0 < 250;
       setDrag(0);
-      if (Math.abs(dx) > width * 0.3 || quick) go(atRef.current + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > step * 0.3 || quick) go(now.current.at + (dx < 0 ? 1 : -1));
+      else if (Math.abs(dx) < 5 && card >= 0 && card !== now.current.at) go(card);
     };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
@@ -326,21 +314,41 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
     setDone(r && r.ok && r.path ? { what: 'saved', path: r.path } : { what: 'failed', reason: (r && r.reason) || "Couldn't save it." });
   }
 
-  return (
+  // Over the whole window, the sidebar too.
+  return createPortal(
     <>
       <div className="share-scrim" onClick={onClose} />
-      <div className="share-sheet" role="dialog" aria-label="Share" tabIndex={-1} ref={sheet}>
-        <button className="ins-glass share-x tip" data-tip="Close  Esc" aria-label="Close" onClick={onClose}>
-          <Svg d={CLOSE} />
-        </button>
-        <div className="share-view" ref={view} onWheel={onWheel} onPointerDown={onDown}>
-          <div className={'share-track' + (drag ? ' ins-dragging' : '')} style={{ transform: `translateX(calc(${-at * 100}% + ${drag}px))` }}>
-            {set.map((s, i) => (
-              <div className="share-slide" key={s.id} aria-hidden={i !== at}>
+      <div className="share-sheet" role="dialog" aria-label="Share your numbers" tabIndex={-1} ref={sheet}>
+        <div className="share-head">
+          <span>Share your numbers</span>
+          <button className="share-x" aria-label="Close" onClick={onClose}>
+            <Svg d={CLOSE} size={14} />
+          </button>
+        </div>
+        <div className={'share-stage' + (drag ? ' ins-dragging' : '')} onWheel={onWheel} onPointerDown={onDown}>
+          {set.map((s, i) => {
+            const p = i - at + drag;
+            const far = Math.min(1, Math.abs(p));
+            if (Math.abs(p) > 1.6) return null;
+            return (
+              <div
+                className={'share-slide' + (i === at ? ' ins-on' : '')}
+                key={s.id}
+                data-card={i}
+                aria-hidden={i !== at}
+                style={
+                  {
+                    '--sh': s.bg,
+                    transform: `translateX(calc(var(--share-h) * ${(p * STEP).toFixed(4)})) scale(${(1 - 0.16 * far).toFixed(3)})`,
+                    opacity: 1 - 0.45 * far,
+                    zIndex: i === at ? 2 : 1,
+                  } as React.CSSProperties
+                }
+              >
                 {cards[i] ? <Pic c={cards[i]} label={s.title} /> : <div className="share-wait" style={{ background: s.bg }} />}
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
         {set.length > 1 && (
           <div className="share-dots" role="tablist" aria-label="Cards">
@@ -350,18 +358,19 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
           </div>
         )}
         <div className="share-acts">
-          <button className="share-copy" onClick={copy} disabled={!cards[at]}>
-            {done?.what === 'copied' ? 'Copied' : 'Copy image'}
+          <button className={'share-copy' + (done?.what === 'copied' ? ' ins-done' : '')} onClick={copy} disabled={!cards[at]}>
             <Svg d={done?.what === 'copied' ? TICK : COPY} />
+            {done?.what === 'copied' ? 'Copied' : 'Copy image'}
           </button>
-          <button className="share-save tip" data-tip="Save to Downloads" aria-label="Save to Downloads" onClick={save} disabled={!cards[at]}>
+          <button className="share-save" onClick={save} disabled={!cards[at]}>
             <Svg d={done?.what === 'saved' ? TICK : SAVE} />
+            {done?.what === 'saved' ? 'Saved' : 'Save'}
           </button>
         </div>
         <div className="share-note" role="status">
           {done?.what === 'saved' && (
             <>
-              Saved to Downloads ·{' '}
+              In Downloads ·{' '}
               <button className="share-link" onClick={() => done.path && bridge().insights('show', done.path)}>
                 Show
               </button>
@@ -370,6 +379,7 @@ export function ShareSheet({ set, start, foot, name, onClose }: { set: Share[]; 
           {done?.what === 'failed' && done.reason}
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

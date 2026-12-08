@@ -1,12 +1,12 @@
-/* Insights: small cards with room around each, one number, one chart.
-   The tokens come from styles.css; the values after each are the light ones,
-   for a build without them. */
+/* Insights: white cards with room around each, one number, one chart; Your
+   style in bold colours. The tokens come from styles.css; the values after
+   each are the light ones, for a build without them. */
 
 .insights {
   /* The usual band is ink at 6% (7% on dark), so it reads on either. */
   --ins-band: color-mix(in srgb, var(--ink, #0c0c0e) 6%, transparent);
-  --ins-streak: #0d4a3e;
-  --ins-serif: ui-serif, 'New York', Georgia, serif;
+  --ins-outline: color-mix(in srgb, var(--ink, #0c0c0e) 18%, transparent);
+  --ins-serif: var(--serif, ui-serif, 'New York', Georgia, serif);
   /* A day against his usual: cool under, green usual, warm above; the
      second of each is its number, darker on light. */
   --ins-under: #3e7bfa;
@@ -15,9 +15,16 @@
   --ins-usual-t: #4d7c0f;
   --ins-above: #ff5a43;
   --ins-above-t: #c8341f;
-  /* Time and cost in the week, day by day. */
+  /* Time and cost in the week, day by day: the hours card's blue and the
+     cost card's orange. */
   --ins-time: #2563eb;
-  --ins-cost: #0f766e;
+  --ins-cost: #b45309;
+  --ins-streak: #6aa53a;
+  --ins-kind: #64748b;
+  --ins-answered: #2f3238;
+  --ins-handed: #ff9e64;
+  --ins-profile: #fbf4e8;
+  --ins-next: rgba(31, 42, 72, 0.12);
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -34,33 +41,35 @@
   }
 }
 
-/* ---- the top bar: the name, the two tabs, close ---- */
+/* ---- the top bar: the name and the two tabs ---- */
 
 .ins-head {
   position: relative;
-  height: 52px;
+  height: 48px;
   flex-shrink: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  padding: 0 14px 0 28px;
+  padding: 0 12px 0 24px;
   -webkit-app-region: drag;
 }
 .ins-head h1 {
   margin: 0;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .ins-seg {
   position: absolute;
   left: 50%;
+  top: 8px;
   transform: translateX(-50%);
   display: flex;
   padding: 2px;
   border-radius: 999px;
   background: var(--glass, rgba(255, 255, 255, 0.72));
-  box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   -webkit-app-region: no-drag;
@@ -73,43 +82,17 @@
   background: transparent;
   color: var(--t2, #5f5f67);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .ins-seg button:hover {
   color: var(--ink, #0c0c0e);
 }
 .ins-seg button.ins-on {
-  background: var(--ink, #0c0c0e);
-  color: var(--card, #ffffff);
-}
-
-/* Round glass icon buttons. */
-.ins-glass {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: var(--glass, rgba(255, 255, 255, 0.72));
-  box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 1px 2px rgba(0, 0, 0, 0.04);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  color: var(--t2, #5f5f67);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-.ins-glass:hover,
-.ins-glass.ins-on {
+  background: var(--card, #ffffff);
   color: var(--ink, #0c0c0e);
-}
-.ins-glass:active {
-  transform: scale(0.94);
-}
-.ins-close {
-  margin-left: auto;
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
 }
 
 .ins-counting {
@@ -117,7 +100,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 0 28px 8px;
+  padding: 0 32px 4px;
   font-size: 12px;
   color: var(--t3, #9b9ba3);
 }
@@ -138,43 +121,97 @@
   transition: width 100ms linear;
 }
 
-/* ---- the cards ---- */
+/* ---- the page under the bar ---- */
 
 .ins-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 28px 24px;
-}
-.ins-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 1080px;
-  margin: 0 auto;
-}
-@media (min-width: 1180px) {
-  .ins-grid:not(.ins-two) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-/* Inside Your style's column it takes the full width. */
-.ins-style .ins-grid {
-  width: 100%;
-  margin: 0;
-}
-
-.ins-card {
-  position: relative;
-  min-width: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px;
+  gap: 16px;
+  padding: 8px 32px 16px;
+}
+.ins-scroll > * {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1400px;
+  align-self: center;
+}
+
+.ins-label,
+.ins-kicker,
+.ins-word {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ins-label {
+  color: var(--t2, #5f5f67);
+}
+.ins-kicker,
+.ins-word {
+  color: var(--t3, #9b9ba3);
+}
+
+/* The week in one sentence, over the cards. */
+.ins-topline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.ins-headline {
+  margin: 0;
+  font-family: var(--ins-serif);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+/* The trust line, at the foot of the page. */
+.ins-foot {
+  margin: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t3, #9b9ba3);
+}
+
+/* ---- your usage: the cards ---- */
+
+.ins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  /* A closed card's inner width, as seen from inside an opened one. */
+  --ins-mainw: calc(50cqw - 24px);
+}
+@media (min-width: 1180px) {
+  .ins-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --ins-mainw: calc(100cqw / 3 - 32px);
+  }
+}
+
+/* The foot is 4 deeper than the sides: the dot charts' key shows there. */
+.ins-card {
+  position: relative;
+  min-width: 0;
+  min-height: 322px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 20px;
   border-radius: 16px;
-  background-color: var(--card, #ffffff);
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--k) 9%, transparent), transparent 50%);
+  background: var(--card, #ffffff);
   box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
 }
 .ins-main {
@@ -182,12 +219,73 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
-.ins-top {
+.ins-num {
   display: flex;
-  align-items: center;
-  min-height: 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 2px;
+}
+.ins-num b {
+  font-family: var(--ins-serif);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ins-chip {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--fill, #f0f0f3);
+  font-size: 12px;
+  line-height: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ins-note {
+  margin: 4px 0 0;
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--t2, #5f5f67);
+}
+
+/* Share waits for his hover, at the card's top right. */
+.ins-share {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--glass, rgba(255, 255, 255, 0.72));
+  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08)), 0 2px 8px rgba(0, 0, 0, 0.1);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  color: var(--ink, #0c0c0e);
+  cursor: pointer;
+}
+.ins-share:active {
+  transform: scale(0.94);
+}
+.ins-card > .ins-share,
+.ins-profile > .ins-share,
+.ins-notecard > .ins-share {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  opacity: 0;
+}
+.ins-card:hover > .ins-share,
+.ins-profile:hover > .ins-share,
+.ins-notecard:hover > .ins-share,
+.insights .ins-share:focus-visible {
+  opacity: 1;
 }
 
 /* A Your usage card opens in place: the whole row, its chart at the left as
@@ -195,6 +293,10 @@
 .ins-card.ins-opens {
   cursor: pointer;
   outline: none;
+}
+.ins-card.ins-opens:hover,
+.ins-card.ins-opened {
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06)), 0 0 0 1px var(--ins-outline);
 }
 .ins-card.ins-opens:focus-visible {
   box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06)), 0 0 0 2px var(--accent, #3e7bfa);
@@ -208,9 +310,10 @@
   container-type: inline-size;
 }
 .ins-opened .ins-main {
-  flex: 0 1 320px;
+  flex: 0 0 var(--ins-mainw);
+  height: 286px;
 }
-.ins-opened .ins-share {
+.ins-opened > .ins-share {
   display: none;
 }
 @container (max-width: 700px) {
@@ -225,6 +328,9 @@
   flex-direction: column;
   gap: 16px;
   cursor: auto;
+}
+.ins-week .ins-note {
+  margin: 0;
 }
 .ins-day {
   display: flex;
@@ -293,69 +399,6 @@
   color: var(--t3, #9b9ba3);
   font-variant-numeric: tabular-nums;
 }
-.ins-label,
-.ins-status {
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--kt);
-}
-.ins-card.ins-streakcard .ins-label {
-  color: var(--ins-streak);
-}
-.ins-status {
-  margin-left: 4px;
-}
-/* Share waits for his hover. */
-.ins-share {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  opacity: 0;
-}
-.ins-card:hover .ins-share,
-.ins-share:focus-visible {
-  opacity: 1;
-}
-
-.ins-num {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 6px;
-}
-.ins-num b {
-  font-family: var(--ins-serif);
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.ins-unit {
-  font-size: 13px;
-  color: var(--t2, #5f5f67);
-}
-.ins-chip {
-  align-self: flex-start;
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--fill, #f0f0f3);
-  font-size: 12px;
-  line-height: 22px;
-  font-variant-numeric: tabular-nums;
-}
-.ins-note {
-  margin: 0;
-  max-width: 300px;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--t2, #5f5f67);
-}
 
 /* ---- charts ---- */
 
@@ -379,13 +422,6 @@
   fill: var(--ink, #0c0c0e);
   font-weight: 600;
 }
-.ins-nowline {
-  stroke: var(--t3, #9b9ba3);
-  stroke-width: 1;
-}
-.ins-cell0 {
-  fill: var(--fill, #f0f0f3);
-}
 .ins-emptyline {
   fill: none;
   stroke: var(--t3, #9b9ba3);
@@ -393,14 +429,6 @@
   stroke-width: 2;
   stroke-dasharray: 2 6;
   stroke-linecap: round;
-}
-.ins-thisweek {
-  fill: none;
-  stroke: var(--ink, #0c0c0e);
-  stroke-width: 1;
-}
-.ins-gridwrap {
-  min-height: 95px;
 }
 
 /* A dot per day over his usual band, joined by a thin grey line. */
@@ -445,12 +473,15 @@
   fill: var(--lvt);
   font-variant-numeric: tabular-nums;
 }
+/* The week against his usual, beside the number, in the same three colours. */
+.ins-word[class*='ins-lv-'] {
+  color: var(--lvt);
+}
 /* The key: the three colours named, under the chart, while he hovers. */
 .ins-key {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 2px);
   left: 0;
-  margin-top: 1px;
   display: flex;
   gap: 12px;
   font-size: 11px;
@@ -474,105 +505,168 @@
 .ins-card:focus-visible .ins-key {
   visibility: visible;
 }
-.ins-nowchip {
-  position: absolute;
-  top: 0;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--fill, #f0f0f3);
-  font-size: 11px;
-  line-height: 20px;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+
+/* Seven bars of one length, a dot at each day's value. */
+.ins-bar0 {
+  stroke: var(--fill, #f0f0f3);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.ins-bardot {
+  fill: var(--k);
 }
 
-.ins-kinds {
+/* The asks in two parts: answered and handed back. */
+.ins-split {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 6px;
+}
+.ins-splitbar {
+  display: flex;
+  gap: 4px;
+  height: 28px;
+}
+.ins-splitbar span {
+  min-width: 8px;
+  border-radius: 8px;
+}
+.ins-splita {
+  background: var(--ins-answered);
+}
+.ins-splitb {
+  background: var(--ins-handed);
+}
+.ins-split0 {
+  flex: 1;
+  background: var(--fill, #f0f0f3);
+}
+.ins-splitkey {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t2, #5f5f67);
+  font-variant-numeric: tabular-nums;
+}
+.ins-splitkey i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+
+/* Twenty weeks of days: empty, then four shades of one colour. */
+.ins-s0 {
+  fill: var(--fill, #f0f0f3);
+}
+.ins-s1 {
+  fill: color-mix(in srgb, var(--ins-streak) 30%, var(--card, #ffffff));
+}
+.ins-s2 {
+  fill: color-mix(in srgb, var(--ins-streak) 60%, var(--card, #ffffff));
+}
+.ins-s3 {
+  fill: var(--ins-streak);
+}
+.ins-s4 {
+  fill: color-mix(in srgb, var(--ins-streak) 75%, #000000);
+}
+.ins-thisweek {
+  fill: none;
+  stroke: var(--ink, #0c0c0e);
+  stroke-width: 1.5;
+}
+
+/* A word, a bar and a count per kind of work. */
+.ins-kinds {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .ins-kind {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px 64px;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  height: 18px;
+  gap: 10px;
+  height: 16px;
+}
+.ins-kindw {
+  flex: none;
+  width: 64px;
+  font-size: 12px;
+  color: var(--t2, #5f5f67);
 }
 .ins-kindbar {
-  height: 8px;
-  border-radius: 4px;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
   background: var(--fill, #f0f0f3);
   overflow: hidden;
 }
 .ins-kindbar i {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
+  background: var(--ins-kind);
 }
 .ins-kindn {
+  flex: none;
+  width: 28px;
   font-size: 12px;
-  font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.ins-kindw {
-  font-size: 12px;
-  color: var(--t2, #5f5f67);
-}
 
-/* ---- your style ---- */
+/* ---- your style: the profile, then four cards in bold colours ---- */
 
 .ins-style {
-  max-width: 1080px;
-  margin: 0 auto;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.ins-next {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px 12px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--t3, #9b9ba3);
-}
-.ins-next .ins-track {
-  grid-column: 1 / -1;
-  max-width: none;
-}
-.ins-next .ins-track i {
-  background: #8b5cf6;
+  gap: 16px;
 }
 .ins-profile {
-  flex-direction: row;
+  position: relative;
+  display: flex;
   align-items: center;
   gap: 24px;
-  padding: 20px 24px;
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: var(--ins-profile);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
 }
 .ins-profile-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 10px;
 }
 .ins-name {
   margin: 0;
   font-family: var(--ins-serif);
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 400;
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 600;
 }
 .ins-profile.ins-blank .ins-name {
   color: var(--t3, #9b9ba3);
 }
+.ins-profile .ins-note {
+  margin: 0;
+  max-width: 520px;
+  font-size: 15px;
+  line-height: 22px;
+}
 .ins-para {
   margin: 0;
-  max-width: 640px;
+  max-width: 520px;
   font-size: 15px;
   line-height: 22px;
   color: var(--t2, #5f5f67);
@@ -585,7 +679,6 @@
   display: block;
 }
 .ins-more {
-  align-self: flex-start;
   padding: 0;
   border: 0;
   background: none;
@@ -594,11 +687,33 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* A bar that fills to his next insight. */
+.ins-next {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t2, #5f5f67);
+}
+.ins-next .ins-track {
+  flex: 0 1 220px;
+  max-width: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ins-next);
+}
+.ins-next .ins-track i {
+  border-radius: 3px;
+  background: #f59a4a;
+}
 .ins-figure {
-  flex-shrink: 0;
-  width: 264px;
-  height: 180px;
-  margin: -8px -8px -20px 0;
+  flex: none;
+  width: 336px;
+  height: 280px;
+  margin: -12px 0;
 }
 .ins-figure svg {
   display: block;
@@ -619,152 +734,270 @@
     opacity: 0;
   }
 }
-.ins-quote {
+/* A narrow window: a smaller drawing and name, so the words keep their room. */
+@container (max-width: 800px) {
+  .ins-profile {
+    padding: 20px 24px;
+    gap: 16px;
+  }
+  .ins-name {
+    font-size: 34px;
+    line-height: 38px;
+  }
+  .ins-figure {
+    width: 216px;
+    height: 180px;
+  }
+}
+
+.ins-notes {
+  flex: 1 0 auto;
+  max-height: 1000px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 16px;
+}
+@media (min-width: 1180px) {
+  .ins-notes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: 520px;
+  }
+}
+.ins-notecard {
+  position: relative;
+  min-width: 0;
+  min-height: 196px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--nb);
+  color: var(--nf);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px color-mix(in srgb, var(--nb) 28%, transparent);
+}
+.ins-tomato {
+  --nb: #ff5a43;
+  --nf: #ffffff;
+}
+.ins-pine {
+  --nb: #0d4a3e;
+  --nf: #ffffff;
+}
+.ins-tangerine {
+  --nb: #ff9e3d;
+  --nf: #16161e;
+}
+.ins-violet {
+  --nb: #8b5cf6;
+  --nf: #ffffff;
+}
+.ins-notecard {
+  --nbar: color-mix(in srgb, var(--nf) 30%, transparent);
+  --nlit: color-mix(in srgb, var(--nf) 95%, transparent);
+}
+.ins-notecard.ins-tangerine {
+  --nbar: rgba(22, 22, 30, 0.18);
+  --nlit: rgba(22, 22, 30, 0.85);
+}
+.ins-notecard .ins-label {
+  color: inherit;
+  opacity: 0.8;
+}
+.ins-big {
+  margin: 14px 0 2px;
   font-family: var(--ins-serif);
-  font-style: italic;
-  font-size: 28px;
-  line-height: 32px;
+  font-size: 34px;
+  line-height: 38px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.ins-quote.ins-plain {
-  font-style: normal;
+.ins-mini {
+  flex: 1 1 0;
+  min-height: 40px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 16px 0 14px;
+}
+.ins-mini span {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--nbar);
+}
+.ins-mini span.ins-lit {
+  background: var(--nlit);
 }
 .ins-line {
-  margin: 0;
+  margin-top: auto;
   font-size: 13px;
   line-height: 18px;
+  opacity: 0.85;
+}
+.ins-notecard > .ins-share {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: inherit;
+}
+/* With nothing counted yet, a card is plain and says what it will show. */
+.ins-notecard.ins-blank {
+  --nb: var(--card, #ffffff);
+  --nf: var(--ink, #0c0c0e);
+  --nbar: var(--fill, #f0f0f3);
+  box-shadow: var(--pop, 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06));
+}
+.ins-notecard.ins-blank .ins-label {
   color: var(--t2, #5f5f67);
+  opacity: 1;
 }
 
-.ins-foot {
-  margin: 24px 0 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--t3, #9b9ba3);
-}
-
-/* ---- the share sheet ---- */
+/* ---- the share sheet: over the whole window, the sidebar too ---- */
 
 .share-scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 8;
-  background: rgba(12, 12, 14, 0.18);
+  z-index: 900;
+  background: rgba(22, 22, 30, 0.28);
+  -webkit-app-region: no-drag;
   animation: ins-in 100ms ease both;
 }
 .share-sheet {
-  position: absolute;
-  z-index: 9;
+  /* A card's height; the window's own height when that is less. */
+  --share-h: min(540px, calc(100vh - 250px));
+  position: fixed;
+  z-index: 901;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(620px, calc(100% - 48px));
+  width: min(760px, calc(100% - 48px));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 44px 8px 16px;
+  padding: 16px 20px 24px;
   border-radius: 22px;
-  background: var(--glass, rgba(255, 255, 255, 0.72));
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16)), inset 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
+  background: rgba(250, 250, 252, 0.9);
+  -webkit-backdrop-filter: blur(28px);
+  backdrop-filter: blur(28px);
+  box-shadow: var(--float, 0 12px 40px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(12, 12, 14, 0.08));
+  color: var(--ink, #0c0c0e);
+  overflow: hidden;
   outline: none;
+  -webkit-app-region: no-drag;
   animation: ins-in 100ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.share-x {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+.share-head {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  font-size: 15px;
+  font-weight: 600;
 }
-.share-view {
-  width: 100%;
-  overflow: hidden;
-  padding: 4px 0 20px;
+.share-x {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill, #f0f0f3);
+  color: var(--t2, #5f5f67);
+  cursor: pointer;
+}
+.share-x:hover {
+  color: var(--ink, #0c0c0e);
+}
+/* The card in front at full size, its neighbours smaller at the sides. */
+.share-stage {
+  position: relative;
+  align-self: stretch;
+  height: calc(var(--share-h) + 20px);
+  margin-top: 12px;
   touch-action: pan-y;
   cursor: grab;
 }
-.share-view:active {
+.share-stage:active {
   cursor: grabbing;
 }
-.share-track {
-  display: flex;
-  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.share-slide {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: calc(var(--share-h) * 380 / 540);
+  height: var(--share-h);
+  margin-left: calc(var(--share-h) * -190 / 540);
+  transition: transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.share-track.ins-dragging {
+.share-stage.ins-dragging .share-slide {
   transition: none;
 }
-.share-slide {
-  flex: 0 0 100%;
-  box-sizing: border-box;
-  padding: 0 16px;
-}
+.share-picbox,
 .share-pic,
 .share-wait {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 600 / 360;
-  border-radius: 20px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  height: 100%;
 }
+.share-pic,
 .share-wait {
-  opacity: 0.6;
+  border-radius: calc(var(--share-h) * 24 / 540);
+}
+.share-slide.ins-on .share-pic {
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--sh) 40%, transparent), 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 .share-dots {
   display: flex;
-  gap: 2px;
-  margin-top: -8px;
+  gap: 8px;
+  margin-top: 16px;
 }
 .share-dots button {
-  width: 14px;
-  height: 14px;
+  width: 8px;
+  height: 8px;
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink, #0c0c0e) 18%, transparent);
   cursor: pointer;
-  display: grid;
-  place-items: center;
 }
-.share-dots button::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--t3, #9b9ba3);
-  opacity: 0.5;
-}
-.share-dots button.ins-on::after {
+.share-dots button.ins-on {
+  width: 20px;
   background: var(--ink, #0c0c0e);
-  opacity: 1;
 }
 .share-acts {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 20px;
 }
 .share-copy,
 .share-save {
-  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
   border: 0;
   border-radius: 999px;
-  background: var(--ink, #0c0c0e);
-  color: var(--card, #ffffff);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 .share-copy {
-  padding: 0 14px 0 16px;
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--ink, #0c0c0e);
+  color: var(--on-ink, #ffffff);
+}
+.share-copy.ins-done {
+  background: #30a46c;
+  color: #ffffff;
 }
 .share-save {
-  width: 36px;
-  padding: 0;
+  background: var(--fill, #f0f0f3);
+  color: var(--ink, #0c0c0e);
 }
 .share-copy:active,
 .share-save:active {
@@ -774,8 +1007,13 @@
 .share-save:disabled {
   opacity: 0.4;
 }
+/* In the sheet's own foot, so a note moves nothing. */
 .share-note {
-  min-height: 16px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  text-align: center;
   font-size: 12px;
   line-height: 16px;
   color: var(--t2, #5f5f67);
@@ -794,26 +1032,25 @@
 @media (prefers-color-scheme: dark) {
   .insights {
     --ins-band: color-mix(in srgb, var(--ink, #f2f2f5) 7%, transparent);
-    --ins-streak: #34c39a;
     --ins-under: #5b8cff;
     --ins-under-t: #5b8cff;
     --ins-usual-t: #9ece6a;
     --ins-above-t: #ff6f5c;
     --ins-time: #5b8cff;
-    --ins-cost: #14a39a;
+    --ins-cost: #ff9e3d;
+    --ins-kind: #8a96ab;
+    --ins-answered: #e8e8ee;
+    --ins-profile: #221f1a;
+    --ins-next: rgba(255, 255, 255, 0.12);
   }
-  .ins-label,
-  .ins-status {
-    color: var(--k);
-  }
-  .ins-card.ins-streakcard .ins-label {
-    color: var(--ins-streak);
+  .ins-lv-none {
+    --lvt: var(--k);
   }
   .share-scrim {
-    background: rgba(0, 0, 0, 0.4);
+    background: rgba(0, 0, 0, 0.5);
   }
   .share-sheet {
-    box-shadow: inset 0 0 0 0.5px var(--glass-line, rgba(255, 255, 255, 0.1)), 0 8px 24px rgba(0, 0, 0, 0.5);
+    background: rgba(36, 37, 44, 0.9);
   }
 }
 
@@ -824,7 +1061,7 @@
   .fig-box {
     animation: none;
   }
-  .share-track,
+  .share-slide,
   .ins-track i {
     transition: none;
   }
