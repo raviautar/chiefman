@@ -1401,12 +1401,6 @@ export function App() {
   const chiefRests =
     page === 'box' && !newConv && view === 'chat' && draftsReady && !!chiefChat?.loaded && !chiefChat.items.length && asks === 0 && !drillShown && !closing;
 
-  // His first message shows once: its waiting bubble goes as soon as the
-  // box's log holds the message.
-  const heldText = box ? held[box.name] : undefined;
-  const firstHeld =
-    heldText && !((shownPane && chats[shownPane]?.items) || []).some((i) => i.k === 'you' && sameSent(norm(i.t), norm(heldText))) ? heldText : undefined;
-
   // The view switch. Insights (Insights.tsx) lies over it while open.
   if (newConv && draftsReady) {
     const named = newConv.name;
@@ -1477,7 +1471,7 @@ export function App() {
         onRemove={() => removeEnded(box.name)}
         onResume={() => resumeBox(box.name)}
         note={notes[box.name]}
-        waiting={firstHeld}
+        waiting={held[box.name]}
         onOpen={setFull}
         onSend={sendToBox}
         onLost={(t) => giveBack(box.name, undefined, t)}

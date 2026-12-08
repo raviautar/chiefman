@@ -333,7 +333,7 @@ svg {
   gap: 6px;
   min-width: 0;
   font-size: var(--small);
-  color: var(--t3);
+  color: var(--t2);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -764,7 +764,6 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: var(--regular);
-  color: var(--t3);
 }
 /* The track reads as an empty bar at 0%. */
 .u-bar {
