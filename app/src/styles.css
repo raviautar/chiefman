@@ -251,15 +251,45 @@ svg {
   justify-content: flex-end;
 }
 
-/* The logo and its name; the sync sign at the right. */
+/* The logo and its name are the chief's row; the sync sign at the right.
+   Open, it pops as a white card like any open row. */
 .nav-brand {
-  height: 32px;
+  position: relative;
+  height: 44px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 6px;
-  margin-bottom: 10px;
+  padding-right: 10px;
+  margin-bottom: 8px;
+}
+/* The button fills the header; the sync sign lies over its right end. */
+.brand-btn {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 0 0 14px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color var(--quick) ease, box-shadow var(--quick) ease;
+}
+.brand-btn:hover:enabled {
+  background: var(--hover);
+}
+.brand-btn:disabled {
+  cursor: default;
+}
+.nav-brand.on .brand-btn {
+  background: var(--card);
+  box-shadow: var(--pop);
 }
 .logo {
   flex: none;
@@ -275,6 +305,7 @@ svg {
 /* The sync sign: turning while boxes come back, a word for 3 s, or the
    orange count of boxes that ask him. */
 .sync {
+  position: relative;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -290,8 +321,14 @@ svg {
   width: 14px;
   height: 14px;
 }
+/* Its word takes the name's place, beside the logo. */
 .sync.said {
+  margin: 0 auto 0 49px;
   color: var(--t2);
+  pointer-events: none;
+}
+.nav-brand:has(.sync.said) .brand-name {
+  display: none;
 }
 .sync.said svg {
   color: var(--done-text);
@@ -524,8 +561,8 @@ svg {
   transition: none;
 }
 
-/* A box's picture: its icon filled white on a tile in the box's own colour,
-   lit from the top; the chief's gold crown on ink. */
+/* A box's picture: its icon filled white on a round tile in the box's own
+   colour, lit from the top; the chief's gold crown on ink. */
 .av {
   --tile: #5b5b59;
   --tile-deep: color-mix(in srgb, var(--tile) 82%, #000);
@@ -534,7 +571,7 @@ svg {
   width: 32px;
   height: 32px;
   flex: none;
-  border-radius: 9px;
+  border-radius: 50%;
   background: linear-gradient(180deg, color-mix(in srgb, var(--tile) 70%, #fff), var(--tile) 60%, var(--tile-deep));
   box-shadow: var(--av-depth);
   color: #fff;
@@ -544,6 +581,12 @@ svg {
 }
 .av.chief {
   background: linear-gradient(180deg, #4a4d5c, #15161c);
+}
+/* Starting or coming back: turning dots on a plain circle. */
+.av.coming {
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--t2);
 }
 .av-g {
   filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.3));
@@ -574,11 +617,11 @@ svg {
   opacity: 0.45;
   filter: grayscale(1);
 }
-/* Done: a green check at the tile's corner that pops in once. */
+/* Done: a green check at the tile's edge that pops in once. */
 .av-mark {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: -3px;
+  bottom: -3px;
   width: 14px;
   height: 14px;
   border-radius: var(--r-full);
@@ -758,16 +801,12 @@ svg {
   line-height: 22px;
   border-radius: var(--r-full);
   background: color-mix(in srgb, var(--ws) 24%, transparent);
-  font-size: var(--small);
+  font-family: var(--mono);
+  font-size: var(--label);
   color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0;
-  transition: opacity var(--quick) ease;
-}
-.nav-foot:hover .ws {
-  opacity: 1;
 }
 
 /* A quick tick: one of its eight steps each --move. */
@@ -821,14 +860,25 @@ svg {
 .head-name .word {
   -webkit-app-region: drag;
 }
+/* A dot in the state's colour, then its word, right after the name. */
+.head-name .word::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--st, var(--t3));
+  vertical-align: 1px;
+}
 .name-btn {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
   height: 30px;
-  margin-left: -8px;
+  margin: 0 -6px 0 -8px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-control);
@@ -843,29 +893,31 @@ svg {
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-.name-btn .pill-chevron {
-  opacity: 0;
-  transition: opacity var(--quick) ease;
-}
 .name-btn:hover,
 .name-btn.open {
   background: var(--fill);
 }
-.name-btn:hover .pill-chevron,
-.name-btn.open .pill-chevron {
-  opacity: 0.6;
-}
 .name-btn:active {
   background: var(--fill-2);
 }
+/* A name the app made from his message: grey, with a pencil. */
+.name-btn.fresh {
+  color: var(--t3);
+}
 .name-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--talk);
   font-weight: var(--bold);
   color: var(--t3);
   white-space: nowrap;
 }
-.name-new.set {
-  color: var(--ink);
+.name-btn.fresh svg,
+.name-new svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 .pill-chevron {
   margin-left: 4px;
@@ -1191,10 +1243,11 @@ svg {
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: var(--r-key);
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--pop);
   font-size: var(--small);
   font-weight: var(--regular);
   line-height: 16px;
@@ -1215,6 +1268,18 @@ svg {
 .tip.up::after {
   top: auto;
   bottom: calc(100% + 6px);
+}
+/* New box sits at the sidebar's edge: its name shows whole, at its left. */
+.new-btn.tip::after {
+  top: 50%;
+  left: auto;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+.sync-ask.tip::after {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 /* ---- the conversation ---- */
@@ -3098,11 +3163,18 @@ button:disabled {
   }
   .nav-brand {
     height: auto;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+  .brand-btn {
+    position: static;
+    flex: none;
+    width: 48px;
+    height: 48px;
     justify-content: center;
     padding: 0;
-    margin-bottom: 8px;
   }
-  .nav-brand .logo,
   .brand-name,
   .sync {
     display: none;
@@ -3145,6 +3217,7 @@ button:disabled {
     top: 50%;
     bottom: auto;
     left: calc(100% + 8px);
+    right: auto;
     transform: translateY(-50%);
   }
 }

@@ -30,6 +30,30 @@ const NEW_BOX = 'new.box';
 // The new conversation has nothing in it yet.
 const NO_CHAT: ChatState = { items: [], fresh: new Set(), steps: 0, loaded: true };
 
+// A box he just started, until its window is up.
+const NEW_ROW: Box = {
+  id: 'new',
+  name: '',
+  paneId: null,
+  icon: 'doc',
+  color: '',
+  status: 'starting',
+  tab: null,
+  since: null,
+  activity: null,
+  menu: null,
+  cost: null,
+  context: null,
+  model: null,
+  modelName: null,
+  effort: null,
+  remote: false,
+  skills: [],
+  mode: null,
+  switching: null,
+  tokens: null,
+};
+
 const Chevron = () => <Icon name="down" className="pill-chevron" />;
 
 // Below this width the drill-down floats over the chat instead of taking room.
@@ -158,8 +182,8 @@ function panelFor(narrow: boolean) {
 // need: the open card's first words, while it waits on him. left: how long
 // until the plan's limit resets.
 function lineOf(b: Box, need: string | null, left: string | null) {
-  if (b.status === 'starting') return 'Starting…';
-  if (b.status === 'resuming') return 'Coming back…';
+  if (b.status === 'starting') return 'Starting';
+  if (b.status === 'resuming') return 'Coming back';
   if (b.status === 'failed') return "Didn't start";
   if (b.ended || b.status === 'ended') return 'Ended';
   // Compacting, a limit and waiting say their state in the word; the line
@@ -244,6 +268,8 @@ export function App() {
   const [newConv, setNewConv] = useState<{ name?: string } | null>(null);
   const newRef = useRef(newConv);
   newRef.current = newConv;
+  // Names the app made from his first message since it opened.
+  const madeNames = useRef<Set<string>>(new Set());
   // The model and effort the new box starts with; a new key brings his words
   // back into a fresh field.
   const [newPick, setNewPick] = useState({ model: 'claude-opus-5-5', effort: 'xhigh' });
@@ -504,13 +530,16 @@ export function App() {
   }, [boxes]);
 
   // Ended boxes leave the list: Cmd+K finds them by name. The chief always
-  // stays a row, and so does an ended box while he reads it.
+  // stays (the sidebar's header is its row), and an ended box stays a row
+  // while he reads it. The chief is first, then the newest box: a new one
+  // shows at the top.
   const hasText = (name: string) => {
     const d = saved.current[name];
     return !!d && (!!d.text.trim() || d.atts.length > 0 || quotesOf(d.bundle).length > 0);
   };
   const tucked = (b: Box) => !!b.ended && b.name !== 'chief';
-  const listed = boxes.filter((b) => !tucked(b) && !hidden.has(b.name) && !gone.has(b.name));
+  const shown = boxes.filter((b) => !tucked(b) && !hidden.has(b.name) && !gone.has(b.name));
+  const listed = [...shown.filter((b) => b.name === 'chief'), ...shown.filter((b) => b.name !== 'chief').reverse()];
   const endedLine = boxes.filter(tucked);
 
   // A row's state as he sees it: one handed back or seen waits for its
@@ -712,6 +741,7 @@ export function App() {
     if (!newRef.current || newRef.current.name) return !!newRef.current && (newRef.current as { text?: string }).text === text;
     const name = inferName(text, boxes.map((b) => b.name));
     const lk = lookFor(name);
+    madeNames.current.add(name);
     setNewConv((newRef.current = Object.assign({ name }, { text })));
     startBox({ name, icon: lk.icon, color: lk.color, message: text, model: newPick.model, effort: newPick.effort });
     return true;
@@ -1108,6 +1138,8 @@ export function App() {
   }
 
   const live = !!box && !!box.paneId && box.status !== 'off' && box.status !== 'starting' && box.status !== 'resuming' && box.status !== 'failed';
+  // Its name still is the one the app made: it has not replied yet.
+  const fresh = !!box && madeNames.current.has(box.name) && !box.said;
   // Compact keeps the conversation, so it runs at once; Clear and Close ask.
   const boxActions: Action[] =
     box && live
@@ -1195,6 +1227,12 @@ export function App() {
   // A box at its limit says how long until the full limit resets.
   const spent = (planInfo.plan || []).find((l: Limit) => l.pct >= 99.5 && l.resets != null);
   const limitLeft = spent && spent.resets != null ? until(spent.resets, now) : null;
+  // The foot's bars: session and week always (empty when the plan names
+  // none), a model's own limit only once it is nearly spent.
+  const footBars: Limit[] = [
+    ...['session', 'week'].map((label) => (planInfo.plan || []).find((l) => l.label === label) || { label, pct: 0, resets: null }),
+    ...(planInfo.plan || []).filter((l) => l.label !== 'session' && l.label !== 'week' && l.pct >= 80),
+  ];
   // The plan's limits in words, for the model picker.
   const planLines = (planInfo.plan || []).map((l) => `${planLabel(l.label)} ${Math.round(l.pct)}%${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`);
   // A skill the open box cannot run has no button.
@@ -1247,7 +1285,18 @@ export function App() {
     { label: 'Insights', hint: '⌘I', run: () => setPage('insights') },
     { label: 'Settings', hint: '⌘,', run: openSettings },
   ];
-  const hints = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
+  const hints: Record<string, string> = Object.fromEntries(listed.slice(0, 9).map((b, i) => [b.name, `⌘${i + 1}`]));
+
+  const chief = listed.find((b) => b.name === 'chief');
+  const chiefOn = !newConv && page === 'box' && box?.name === 'chief';
+  // The rows: every listed box but the chief. A box he just started shows at
+  // once, at the top; an ended box he reads is last.
+  const newName = newConv?.name;
+  const rows = [
+    ...(newName && !boxes.some((b) => b.name === newName) ? [{ ...NEW_ROW, name: newName }] : []),
+    ...listed.filter((b) => b.name !== 'chief'),
+    ...(box && tucked(box) && !newConv ? [box] : []),
+  ];
 
   // The skill buttons, grey chips inside the message box: things he asks the
   // box, so they sit where he types.
@@ -1348,28 +1397,7 @@ export function App() {
   // The view switch. Insights (Insights.tsx) lies over it while open.
   if (newConv && draftsReady) {
     const named = newConv.name;
-    const pseudo: Box = {
-      id: 'new',
-      name: named || '',
-      paneId: null,
-      icon: 'doc',
-      color: '',
-      status: named ? 'starting' : 'idle',
-      tab: null,
-      since: null,
-      activity: null,
-      menu: null,
-      cost: null,
-      context: null,
-      model: newPick.model,
-      modelName: null,
-      effort: newPick.effort,
-      remote: false,
-      skills: [],
-      mode: null,
-      switching: null,
-      tokens: null,
-    };
+    const pseudo: Box = { ...NEW_ROW, name: named || '', status: named ? 'starting' : 'idle', model: newPick.model, effort: newPick.effort };
     body = (
       <ChatView
         key={'new:' + newSeq}
@@ -1460,9 +1488,24 @@ export function App() {
         <div className="nav-top">
           <GlassButton icon="plus" label="New box" keys="⌘N" className="new-btn" on={!!newConv} onClick={openNew} />
         </div>
-        <div className="nav-brand">
-          <Logo />
-          <span className="brand-name">chiefman</span>
+        {/* The header is the chief's row: a click opens it, and it pops as
+            the white card while it is open. */}
+        <div className={'nav-brand' + (chiefOn ? ' on' : '')}>
+          <button
+            className="brand-btn"
+            disabled={!chief}
+            aria-label="Chief"
+            aria-current={chiefOn || undefined}
+            onClick={() => {
+              hidePeek();
+              goTo('chief');
+            }}
+            onMouseEnter={rail && chief ? (e) => showPeek('chief', e.currentTarget, hints.chief || '') : undefined}
+            onMouseLeave={rail ? hidePeek : undefined}
+          >
+            <Logo size={24} />
+            <span className="brand-name">chiefman</span>
+          </button>
           <SyncSign
             restore={info.restore}
             phase={info.phase}
@@ -1475,14 +1518,14 @@ export function App() {
           />
         </div>
         <div className="nav-list">
-          {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
-            const on = !newConv && page === 'box' && box?.name === b.name;
+          {rows.map((b) => {
+            const on = page === 'box' && (newConv ? b.name === newName : box?.name === b.name);
             const { state, need } = rowOf(b);
             const line = lineOf(b, need, limitLeft);
             const cost = costOf(b);
             const ended = b.status === 'ended' || !!b.ended;
             const off = b.status === 'off' || b.status === 'failed' || ended;
-            const key = i < 9 && !tucked(b) ? `⌘${i + 1}` : '';
+            const key = hints[b.name] || '';
             // Right: hand its ask back, or seen once done. Left: hide it until
             // it asks again, or remove an ended box.
             const right: SwipeSide | null =
@@ -1493,7 +1536,7 @@ export function App() {
                   : null;
             const left: SwipeSide | null = ended
               ? { label: 'Remove', icon: 'trash', color: 'var(--limit)', run: () => removeRow(b) }
-              : b.name !== 'chief'
+              : b.id !== 'new'
                 ? { label: 'Hide', icon: 'hide', color: 'var(--t2)', run: () => hideRow(b) }
                 : null;
             return (
@@ -1502,7 +1545,7 @@ export function App() {
                   className={'row' + (on ? ' on' : '') + (off ? ' off' : '') + stateClass(state)}
                   onClick={() => {
                     hidePeek();
-                    goTo(b.name);
+                    if (b.id !== 'new') goTo(b.name);
                   }}
                   onMouseEnter={rail ? (e) => showPeek(b.name, e.currentTarget, key) : undefined}
                   onMouseLeave={rail ? hidePeek : undefined}
@@ -1535,12 +1578,13 @@ export function App() {
         </div>
         <div style={{ flex: 1 }} />
         <div className="nav-foot">
-        {/* The plan's limits, a thin bar each; how much shows on hover (the
-            time left to its reset too, and in the model picker), and at rest
-            from 80%. */}
+        {/* The plan's session and week, a thin bar each; a model's own limit
+            joins them from 80% (the model picker says it always). How much
+            shows on hover, with the time left to its reset, and at rest from
+            80%. */}
         {planInfo.plan && (
           <div className="usage" role="group" aria-label="Plan usage">
-            {planInfo.plan.map((l) => {
+            {footBars.map((l) => {
               const pct = `${Math.round(l.pct)}%`;
               const said = `${pct}${l.resets != null ? ` · ${until(l.resets, now)} left` : ''}`;
               const high = l.pct >= 80;
@@ -1558,11 +1602,15 @@ export function App() {
           </div>
         )}
         <div className="foot-row">
-          {/* The machine's workspace as a small tag in its own colour, as on
-              the tab bar; it shows on hover of the foot. */}
-          {planInfo.workspace && (
-            <div className="ws" title="Workspace" style={{ '--ws': planInfo.workspace.colour } as CSSProperties}>
-              {planInfo.workspace.name}
+          {/* The folder his boxes work in, as a small tag; in the machine's
+              workspace colour where one is set, as on the tab bar. */}
+          {config?.workdir && (
+            <div
+              className="ws"
+              title={planInfo.workspace ? `Working folder · ${planInfo.workspace.name}` : 'Working folder'}
+              style={planInfo.workspace ? ({ '--ws': planInfo.workspace.colour } as CSSProperties) : undefined}
+            >
+              {config.workdir}
             </div>
           )}
           <div className="foot-btns">
@@ -1583,13 +1631,22 @@ export function App() {
             <>
               <div className="head-name">
                 {newConv ? (
-                  <span className={'name-new' + (newConv.name ? ' set' : '')}>{newConv.name || 'New box'}</span>
+                  <span className="name-new">
+                    {newConv.name || 'New box'}
+                    {newConv.name && <Icon name="pen" />}
+                  </span>
                 ) : box ? (
                   <>
-                    {/* A click opens the box's sheet; a double-click renames. */}
+                    {/* A click opens the box's sheet; a double-click renames.
+                        A name the app just made is grey with a pencil: a
+                        click edits it. */}
                     <button
-                      className={'name-btn' + (more ? ' open' : '')}
-                      onClick={(e) => e.detail < 2 && setMore(!more)}
+                      className={'name-btn' + (more ? ' open' : '') + (fresh ? ' fresh' : '')}
+                      onClick={(e) => {
+                        if (e.detail > 1) return;
+                        if (fresh && live) setOverlay('rename');
+                        else setMore(!more);
+                      }}
                       onDoubleClick={() => {
                         if (!live) return;
                         setMore(false);
@@ -1598,8 +1655,8 @@ export function App() {
                       aria-haspopup="dialog"
                       aria-expanded={more}
                     >
-                      {box.name}
-                      <Chevron />
+                      {box.name === 'chief' ? 'Chief' : box.name}
+                      {fresh && <Icon name="pen" />}
                     </button>
                     {headState && <Word state={headState} since={box.since} left={limitLeft} />}
                     {/* What it cost and how full its context is, always, quiet. */}
@@ -1790,10 +1847,22 @@ function ChiefRest({ boxes, onOpen }: { boxes: { name: string; state: State | nu
   );
 }
 
-// The sign beside the logo. It turns while boxes come back, says "All boxes
-// connected" for 3 s, then goes. While boxes ask him, it is an orange count;
-// a click opens the one that asked first. When the last ask is answered it
-// says "All quiet" for 3 s.
+const CONNECTED = 'All boxes connected';
+
+// The first run (Onboarding.tsx) covers the sidebar until it sets this key.
+const firstRunShows = () => {
+  try {
+    return localStorage.getItem('chiefman.welcomed') !== '1';
+  } catch {
+    return false;
+  }
+};
+
+// The sign beside the logo. It turns while boxes come back, then says "All
+// boxes connected" in the name's place for 3 s (once he has landed, on a
+// first run), then goes. While boxes ask him, it is an orange count; a click
+// opens the one that asked first. When the last ask is answered it says
+// "All quiet" for 3 s.
 function SyncSign({
   restore,
   phase,
@@ -1809,18 +1878,38 @@ function SyncSign({
 }) {
   const restoring = !!restore || phase === 'starting' || phase === 'restoring';
   const [said, setSaid] = useState<string | null>(null);
+  const [owed, setOwed] = useState(false);
   const was = useRef({ restoring, asks });
   useEffect(() => {
     const w = was.current;
-    if (w.restoring && !restoring && phase !== 'error') setSaid('All boxes connected');
+    if (w.restoring && !restoring && phase !== 'error') setOwed(true);
     else if (w.asks > 0 && asks === 0) setSaid('All quiet');
     was.current = { restoring, asks };
   }, [restoring, asks, phase]);
+  useEffect(() => {
+    if (!owed) return;
+    const say = () => {
+      if (firstRunShows()) return false;
+      setOwed(false);
+      setSaid(CONNECTED);
+      return true;
+    };
+    if (say()) return;
+    const t = setInterval(say, 250);
+    return () => clearInterval(t);
+  }, [owed]);
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => setSaid(null), 3000);
     return () => clearTimeout(t);
   }, [said]);
+  if (said && !restoring && (said === CONNECTED || asks === 0))
+    return (
+      <span className="sync said" role="status">
+        <Check snap />
+        {said}
+      </span>
+    );
   if (asks > 0)
     return (
       <button className="sync-ask tip" data-tip={waiting ? `${waiting} needs you` : 'Open the one that asked first'} onClick={onNext}>
@@ -1832,13 +1921,6 @@ function SyncSign({
       <span className="sync" role="status" title={restore ? restore.label : undefined}>
         <Spinner />
         {restore ? `${restore.done} of ${restore.total}` : ''}
-      </span>
-    );
-  if (said)
-    return (
-      <span className="sync said" role="status">
-        <Check snap />
-        {said}
       </span>
     );
   return null;
