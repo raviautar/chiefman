@@ -62,7 +62,9 @@ type Pin = {
   viewport?: { w: number; h: number; dpr: number; ua: string; device: string };
 };
 
-const mine = (el: Element | null) => !!el && !!el.closest('[data-pins]');
+// The pins' own parts, and the app's pin button: a click on that one, lit,
+// turns pin mode off.
+const mine = (el: Element | null) => !!el && !!el.closest('[data-pins], [aria-label^="Feedback pins"]');
 const esc = (s: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s.replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
 const textOf = (el: Element) => (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
 
@@ -123,8 +125,22 @@ function findEl(a: Anchor): Element | null {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Where a pin sits now. Never on the message box: a pin on it hangs just
-// above its top edge.
+// Whether a spot shows: not scrolled out of what holds it, not off the
+// window, and not under the top bar.
+function inView(el: Element, x: number, y: number) {
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.overflowY === 'visible' && s.overflowX === 'visible') continue;
+    const r = p.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+  }
+  const head = document.querySelector('.main > .head');
+  return !head || head.contains(el) || y > head.getBoundingClientRect().bottom;
+}
+
+// Where a pin sits now; null when its spot scrolled away. Never on the
+// message box: a pin on it hangs just above its top edge.
 function spotOf(p: Pin) {
   const a = p.anchor || p.anchors?.[0];
   const el = a && findEl(a);
@@ -133,6 +149,7 @@ function spotOf(p: Pin) {
   if (!r.width && !r.height) return null;
   const x = r.left + a.ox * r.width;
   let y = r.top + a.oy * r.height;
+  if (!inView(el, x, y)) return null;
   const box = document.querySelector('.composer')?.getBoundingClientRect();
   if (box && x > box.left - 12 && x < box.right + 12 && y > box.top - 12 && y < box.bottom + 12) y = box.top - 16;
   return { x: Math.min(Math.max(x, 14), innerWidth - 14), y: Math.min(Math.max(y, 14), innerHeight - 14) };
@@ -175,6 +192,26 @@ const PinIcon = () => (
 
 type Note = { x: number; y: number; what: string; anchor: Anchor } | { x: number; y: number; pin: Pin };
 
+// A note he left half typed, by the box it was started in: it waits there.
+const halfTyped: Record<string, { note: Note; text: string }> = {};
+
+// The room for the bar over the top bar: right of the box's name and state
+// word, left of the buttons at the right. below: just under the top bar.
+function barRoom() {
+  const head = document.querySelector('.main > .head');
+  if (!head) return null;
+  const h = head.getBoundingClientRect();
+  let from = h.left + 12;
+  let to = h.right - 12;
+  for (const el of head.querySelectorAll('.name-btn, .name-new, .head-name > .word')) {
+    const r = el.getBoundingClientRect();
+    if (r.width) from = Math.max(from, r.right + 12);
+  }
+  const right = head.querySelector('.head-right')?.getBoundingClientRect();
+  if (right?.width) to = Math.min(to, right.left - 12);
+  return { from, to, mid: h.left + h.width / 2, below: h.bottom + 6 };
+}
+
 // route: "/" and the open box's name, so a pin comes back with its box.
 export function Feedback({ route, onNavigate }: { route: string; onNavigate: (route: string) => void }) {
   const [where, setWhere] = useState<Where | null>(null);
@@ -190,6 +227,27 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
   noteRef.current = note;
   const listRef = useRef(list);
   listRef.current = list;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // Another box: a half-typed note stays with the box it was started in,
+  // and comes back when he does. It is never kept on the box he went to.
+  const was = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const from = was.current;
+    was.current = route;
+    if (from === route) return;
+    const n = noteRef.current;
+    if (from != null && n && 'anchor' in n && textRef.current.trim()) halfTyped[from] = { note: n, text: textRef.current };
+    const back = halfTyped[route];
+    delete halfTyped[route];
+    if (from == null && !back) return;
+    setNote(back ? back.note : null);
+    setText(back ? back.text : '');
+    setErr('');
+    setList(false);
+  }, [route]);
 
   // Every pin, oldest first: a pin's number is its place in this list.
   const all = useMemo(() => [...pins].sort((a, b) => a.createdAt - b.createdAt), [pins]);
@@ -359,6 +417,17 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
   const noteAt = note ? { left: Math.min(Math.max(note.x + 14, 12), innerWidth - 300), top: Math.min(Math.max(note.y - 18, 52), innerHeight - 200) } : null;
   const next = all.length + 1;
 
+  // The bar never lies on the box's name or its state word: it takes the
+  // room beside them, loses its hint when that is tight, and drops under
+  // the top bar when there is none.
+  const room = barRoom();
+  const wide = room ? room.to - room.from : innerWidth;
+  const slim = wide < 360;
+  const barW = barRef.current?.offsetWidth || (slim ? 180 : 340);
+  const under = wide < barW;
+  const barX = room ? (under ? Math.min(Math.max(room.mid, barW / 2 + 8), innerWidth - barW / 2 - 8) : Math.min(Math.max(room.mid, room.from + barW / 2), room.to - barW / 2)) : innerWidth / 2;
+  const barY = room && under ? room.below : 10;
+
   return createPortal(
     <div className="pins" data-pins="">
       {hover && !note && <div className="pins-hover" style={{ left: hover.left - 3, top: hover.top - 3, width: hover.width + 6, height: hover.height + 6 }} />}
@@ -383,10 +452,10 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       })}
       {note && 'anchor' in note && <span className="pin-dot ghost" style={{ left: note.x, top: note.y }}>{next}</span>}
 
-      <div className="pins-bar" role="toolbar" aria-label="Feedback pins">
-        <span className="pins-say">
+      <div className="pins-bar" ref={barRef} role="toolbar" aria-label="Feedback pins" style={{ left: barX, top: barY }}>
+        <span className="pins-say" title="Click a part to pin a note">
           <PinIcon />
-          Click a part to pin a note
+          {!slim && 'Click a part to pin a note'}
         </span>
         <button className={'pins-btn' + (list ? ' on' : '')} onClick={() => setList(!list)} aria-expanded={list}>
           Pins{open > 0 && <b>{open}</b>}
@@ -397,7 +466,7 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       </div>
 
       {list && (
-        <div className="pins-list" role="list" aria-label="Your pins">
+        <div className="pins-list" role="list" aria-label="Your feedback pins" style={{ left: Math.min(Math.max(barX, 178), innerWidth - 178), top: barY + 44 }}>
           {all.length === 0 && <div className="pins-none">No pins yet. Click any part of the app to leave one.</div>}
           {[...all].reverse().map((p) => (
             <div key={p.id} role="listitem" className={'pins-row' + (p.resolved ? ' done' : '')}>
