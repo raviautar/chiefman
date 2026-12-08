@@ -608,7 +608,8 @@
   padding: 10px 12px 0;
 }
 
-/* ---- above the pill, only while there is something ---- */
+/* ---- above the pill, only while there is something that has no card of
+   its own ---- */
 
 .above-pill {
   width: 100%;
@@ -618,48 +619,6 @@
   align-items: flex-start;
   gap: 8px;
   margin-bottom: 8px;
-}
-.above-pill > .ans-tray {
-  align-self: stretch;
-}
-.ans-tray {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 6px 6px 10px;
-  border-radius: 16px;
-  background: var(--glass, rgba(255, 255, 255, 0.72));
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 0 0 0.5px var(--glass-line, rgba(12, 12, 14, 0.08));
-}
-.ans-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 260px;
-  height: 22px;
-  padding: 0 6px 0 9px;
-  border-radius: 999px;
-  background: var(--fill, #f0f0f3);
-  color: var(--ink, #0c0c0e);
-  font-size: 12px;
-  line-height: 16px;
-}
-.ans-chip svg {
-  width: 12px;
-  height: 12px;
-  color: #4d7c0f;
-}
-.ans-t {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ans-send {
-  min-height: 28px;
 }
 /* His quote replies: one white chip each, as wide as its words: a reply
    arrow, the quote behind a thin rule, his words, a ×. */
@@ -975,9 +934,6 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .ans-chip svg {
-    color: #9ece6a;
-  }
   .composer-wrap {
     --pill-drop: 0 8px 28px rgba(0, 0, 0, 0.35);
   }

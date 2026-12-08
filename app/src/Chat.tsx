@@ -765,18 +765,30 @@ export function ChatView({
   // A box that ended as it started has his words in its field instead.
   const heldText = first && !firstInLog && !unsent && !blocked && (waiting || lingering) ? first.raw : null;
   if (first && first.fresh && (waiting || lingering)) fromTop.current = true;
+  // Sent, the app was told, yet the log never got it: it did not go.
+  const unsentFrom = useRef(Date.now());
   useEffect(() => {
-    if (!lingering || !heldText || !first) return;
-    const t = setTimeout(() => setFirstTick((n) => n + 1), Math.max(0, first.gone! + LINGER - Date.now()) + 50);
+    const f = first;
+    if (!lingering || !heldText || !f) return;
+    const t = setTimeout(() => {
+      if (firsts.get(box.name) !== f || !box.paneId) return setFirstTick((n) => n + 1);
+      firsts.delete(box.name);
+      keepUnsent(box.name, f.raw);
+      unsentFrom.current = f.at - 5000;
+      setUnsent(f.raw);
+    }, Math.max(0, f.gone! + LINGER - Date.now()) + 50);
     return () => clearTimeout(t);
   }, [lingering, heldText]);
-  // A box that takes no message has the unsent one in its field instead.
+  // A box that takes no message has the unsent one in its field instead;
+  // one the log holds after all was sent.
+  const unsentKey = unsent ? sentKey(unsent) : '';
+  const unsentInLog = !!unsent && items.some((i) => i.k === 'you' && !!i.ts && Date.parse(i.ts) >= unsentFrom.current && sentKey(i.t) === unsentKey);
   useEffect(() => {
-    if (!unsent || !blocked) return;
+    if (!unsent || (!blocked && !unsentInLog)) return;
     keepUnsent(box.name, null);
     setUnsent(null);
-    setDraft((d) => [unsent, d].filter(Boolean).join('\n'));
-  }, [unsent, blocked]);
+    if (!unsentInLog) setDraft((d) => [unsent, d].filter(Boolean).join('\n'));
+  }, [unsent, blocked, unsentInLog]);
   async function sendAgain() {
     const text = unsent;
     if (!text || resending) return;
@@ -816,8 +828,6 @@ export function ChatView({
   const liveKeys = liveItem?.asks ? [...liveItem.asks.map((a) => `${liveItem.id}:${a.n}`), ownKey] : [];
   const liveRows = liveItem?.asks && !closed ? askRows(liveItem.id, liveItem.asks, bundle) : [];
   const answers = compose(bundle, liveKeys);
-  // His answers waiting for Send, one chip each, above the pill.
-  const answerChips = liveKeys.map((k) => bundle[k]).filter((e): e is Entry => !!e && !!e.text.trim());
   // The newest reply's offer of a next step, while nothing else waits on him.
   const suggest = (() => {
     if (closed || menu || box.status === 'working' || pending.length || answers || quotes.length || atts.length || draft) return null;
@@ -1276,6 +1286,7 @@ export function ChatView({
     if (f && mine && !blocked && box.paneId) {
       const rest = incoming.text === f.raw ? '' : incoming.text.slice(0, -(f.raw.length + 1));
       keepUnsent(box.name, f.raw);
+      unsentFrom.current = f.at - 5000;
       setUnsent(f.raw);
       setDraft(rest);
       const held = Object.keys(bundle).length > 0;
@@ -1829,7 +1840,7 @@ export function ChatView({
           </div>
         )}
         {/* It did not go: it says so, with the one way to send it again. */}
-        {unsent && !resending && box.paneId && (
+        {unsent && !resending && !unsentInLog && box.paneId && (
           <div className="pending unsent" role="alert">
             <div className="you">
               <YouText text={unsent} attachDir={attachDir} onOpen={onOpen} />
@@ -2093,27 +2104,11 @@ export function ChatView({
           </div>
         )}
         {quick && <QuickSheet list={quickList} onClose={closeQuick} />}
-        {/* Above the pill, only while there is something: his answers, his
-            quote replies, one suggested next message. ✦'s sheet covers it. */}
-        {!quick && !pop && !slash.open && (answerChips.length > 0 || quotes.length > 0 || !!suggest) && (
+        {/* Above the pill, only while there is something that has no card:
+            his quote replies, one suggested next message. His picks show on
+            their card, which has its own Send. ✦'s sheet covers it. */}
+        {!quick && !pop && !slash.open && (quotes.length > 0 || !!suggest) && (
           <div className="above-pill">
-            {answerChips.length > 0 && !menuRow && (
-              <div className="ans-tray" role="group" aria-label="Your answers">
-                {answerChips.map((e, i) => (
-                  <span key={i} className="ans-chip">
-                    <span className="ans-t">{e.n != null ? `${e.n}. ${oneLine(e.text)}` : oneLine(e.text)}</span>
-                    <Check />
-                  </span>
-                ))}
-                <span className="tools-gap" />
-                {/* With his words or quotes too, the pill's arrow sends it all. */}
-                {!arrow && (
-                  <button type="button" className="btn dark ans-send" disabled={blocked || sending} onClick={() => void submit()}>
-                    Send all
-                  </button>
-                )}
-              </div>
-            )}
             <Tray
               quotes={quotes}
               onReply={(k, text) => setBundle((b) => (b[k] ? { ...b, [k]: { ...b[k], text } } : b))}
