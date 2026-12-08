@@ -291,6 +291,18 @@ svg {
   background: var(--card);
   box-shadow: var(--pop);
 }
+.brand-logo {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+/* The chief's state as a dot (.dot) on the logo, while another box is open. */
+.brand-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  outline: 2px solid var(--panel);
+}
 .logo {
   flex: none;
   filter: drop-shadow(0 1px 1.5px rgba(12, 12, 14, 0.18));

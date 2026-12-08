@@ -1289,6 +1289,7 @@ export function App() {
 
   const chief = listed.find((b) => b.name === 'chief');
   const chiefOn = !newConv && page === 'box' && box?.name === 'chief';
+  const chiefState = chief ? rowOf(chief).state : null;
   // The rows: every listed box but the chief. A box he just started shows at
   // once, at the top; an ended box he reads is last.
   const newName = newConv?.name;
@@ -1503,7 +1504,11 @@ export function App() {
             onMouseEnter={rail && chief ? (e) => showPeek('chief', e.currentTarget, hints.chief || '') : undefined}
             onMouseLeave={rail ? hidePeek : undefined}
           >
-            <Logo size={24} />
+            <span className="brand-logo">
+              <Logo size={24} />
+              {/* The chief's own state, while another box is open. */}
+              {chiefState && !chiefOn && <span className={'dot brand-dot' + stateClass(chiefState)} role="img" aria-label={STATE_WORD[chiefState]} />}
+            </span>
             <span className="brand-name">chiefman</span>
           </button>
           <SyncSign
