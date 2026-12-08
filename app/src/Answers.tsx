@@ -132,6 +132,19 @@ export function decided(rows: QRow[]) {
   return { list, tail: list.some((a) => a.text === 'you decide') ? DECIDE_TAIL : '' };
 }
 
+// One fact about a question or a step, for its chip: what the box wrote
+// after " · " ("Ship today? · Typical review: 1 day"), else a PR or a ticket
+// it names. text: its words without that fact.
+export function factIn(raw: string): { text: string; fact?: string } {
+  const dot = raw.lastIndexOf(' · ');
+  const after = dot > 0 ? raw.slice(dot + 3).trim() : '';
+  if (after && after.length <= 48 && !/[?\n]/.test(after)) return { text: raw.slice(0, dot).trim(), fact: after };
+  const pr = /\bPR\s*#?(\d+)/i.exec(raw);
+  if (pr) return { text: raw, fact: `PR ${pr[1]}` };
+  const ticket = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/.exec(raw);
+  return ticket ? { text: raw, fact: ticket[1] } : { text: raw };
+}
+
 // One click answers once: a new card ignores clicks for its first 250 ms, so
 // the second half of a double click that sent the last one cannot answer it.
 export const WAKE = 250;
@@ -161,9 +174,13 @@ export function Field({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Measured with no scroll bar, which would wrap his words a line early.
+    el.style.overflowY = 'hidden';
     el.style.height = '';
-    const most = parseFloat(getComputedStyle(el).lineHeight) * 6 + 16;
-    el.style.height = `${Math.min(el.scrollHeight, most || 124)}px`;
+    const most = parseFloat(getComputedStyle(el).lineHeight) * 6 + 16 || 124;
+    const need = el.scrollHeight;
+    el.style.height = `${Math.min(need, most)}px`;
+    el.style.overflowY = need > most ? 'auto' : 'hidden';
   }, [value]);
   return (
     <textarea
@@ -250,16 +267,18 @@ export function QuestionRow({
     .filter(Boolean)
     .join(' · ');
   const gave = r.done ?? answerText(r.kind, r.picks, r.words);
+  // Its own fact when the caller gives none.
+  const part = fact !== undefined ? { text: r.q, fact } : factIn(r.q);
   return (
     <div className={'q-row' + (now ? ' q-cur' : '') + (solo ? ' q-solo' : '')}>
       {!solo && <span className="q-n">{r.n}</span>}
       <div className="q-main">
         {!solo && (
           <div className="q-q">
-            <Markdown text={r.q} fold={false} />
+            <Markdown text={part.text} fold={false} />
           </div>
         )}
-        {fact && <span className="fact-chip">{fact}</span>}
+        {part.fact && <span className="fact-chip">{part.fact}</span>}
         {!live ? (
           gave && <span className={'q-ans' + (unanswered(r) ? ' skipped' : '')}>{gave}</span>
         ) : choices.length ? (
@@ -363,6 +382,8 @@ export function QuestionCard({
   const label = rows.length > 1 ? 'Questions' : 'Question';
   const cur = on ? currentRow(rows) : undefined;
   const awake = () => Date.now() - born.current >= WAKE;
+  // What a grey line names: the one question's words, or how many.
+  const what = rows.length > 1 ? `${rows.length} questions` : plainText(factIn(rows[0]?.q ?? 'A question').text);
 
   // His words and picks outlive a switch to another box: kept as he sets
   // them, and given back when the card comes again with nothing set. What
@@ -482,7 +503,7 @@ export function QuestionCard({
             <span className="q-lines">
               {rows.map((r) => (
                 <span key={r.key} className="q-line">
-                  {plainText(r.q)} · {r.done || 'skipped'}
+                  {plainText(factIn(r.q).text)} · {r.done || 'skipped'}
                 </span>
               ))}
             </span>
@@ -500,7 +521,7 @@ export function QuestionCard({
           <span className="wcard-icon">
             <Check />
           </span>
-          <span className="wcard-line-t">You decide · handed back to {here || 'the box'}</span>
+          <span className="wcard-line-t">{what} · you decide</span>
         </div>
       </div>
     );
@@ -512,16 +533,13 @@ export function QuestionCard({
           <span className="wcard-icon">
             <KindIcon kind="ask" />
           </span>
-          <span className="wcard-line-t">
-            {rows.length > 1 ? `${rows.length} questions` : plainText(rows[0]?.q ?? 'A question')} · put away
-          </span>
+          <span className="wcard-line-t">{what} · put away</span>
         </button>
       </div>
     );
 
   const buttons: CardButton[] = [];
   if (on && onDecide) buttons.push({ label: 'You decide', quiet: true, onClick: decide, disabled: sending, title: 'It takes its recommended choice, else its own best call, and goes on' });
-  if (on && words != null && onWords) buttons.push({ label: 'In your words', quiet: true, onClick: () => setWriting((w) => !w || !words), title: 'Answer in your own words' });
   if (on && onCancel) buttons.push({ label: 'Cancel', quiet: true, onClick: cancel, title: 'Esc' });
   if (on && onSend) buttons.push({ label: 'Send', right: true, main: ready, dim: !ready, onClick: send, disabled: sending || !ready, title: ready ? 'Enter' : all ? 'Answer each question first, or press You decide' : 'Pick an answer first' });
   const many = rows.length > 1;
@@ -531,7 +549,7 @@ export function QuestionCard({
         className={'qcard' + (on ? '' : ' still') + (solo ? ' qsolo' : '')}
         icon={<KindIcon kind="ask" />}
         label={label}
-        title={title ?? (solo && rows[0] ? <Markdown text={rows[0].q} fold={false} /> : '')}
+        title={title ?? (solo && rows[0] ? <Markdown text={factIn(rows[0].q).text} fold={false} /> : '')}
         state={many ? `${count} of ${rows.length}` : age ? <span className="wcard-time">{age}</span> : undefined}
         tone={many ? 'asks' : undefined}
         hint={on ? '1 to 9 picks, Enter takes the blue one, Esc clears' : undefined}

@@ -4,7 +4,7 @@ import { Card, handBack, offerUndo, putAway, useAlive, type CardButton, type Swi
 import { BoxLinks, Markdown, shortUrl } from './Markdown';
 import { Check, KindIcon, Ring, Spinner } from './icons';
 import { plainText } from './plain';
-import { useAge } from './Answers';
+import { factIn, useAge } from './Answers';
 import { typeFor, typingOf, useTyping, type Job } from './Typer';
 import './blocks.css';
 
@@ -325,8 +325,10 @@ function Turn({ id, steps, did, at, onSend, ...c }: Common & { id: string; steps
   const n = steps.length;
   const count = steps.filter((_s, i) => ticked(i)).length;
   const one = n === 1;
+  // One step: its words, and the fact the box put after " · ", for a chip.
+  const part = one ? factIn(steps[0].text) : null;
   // What the grey line names: the one step, or how many.
-  const what = one ? plainText(steps[0].text) : `${n} steps`;
+  const what = part ? plainText(part.text) : `${n} steps`;
   if (live && handing)
     return (
       <div className="wcard-line still" role="status">
@@ -343,7 +345,7 @@ function Turn({ id, steps, did, at, onSend, ...c }: Common & { id: string; steps
       icon={HAND}
       lineIcon={<Check />}
       label="Your turn"
-      title={one && live ? <Markdown text={steps[0].text} fold={false} /> : 'Your turn'}
+      title={part && live ? <Markdown text={part.text} fold={false} /> : 'Your turn'}
       state={live ? (pending ? `Waits for ${pending.box}` : count && !one ? `${count} of ${n}` : age ? <span className="wcard-time">{age}</span> : undefined) : undefined}
       tone={live && (pending || (count && !one)) ? 'asks' : undefined}
       done={!live}
@@ -360,11 +362,16 @@ function Turn({ id, steps, did, at, onSend, ...c }: Common & { id: string; steps
           : undefined
       }
     >
-      {one && live ? (
-        steps[0].url ? (
-          <a className="bk-open fact-chip" title={steps[0].url} onClick={() => api().openUrl(steps[0].url!)}>
-            {shortUrl(steps[0].url)}
-          </a>
+      {part && live ? (
+        part.fact || steps[0].url ? (
+          <span className="bk-facts">
+            {part.fact && <span className="fact-chip">{part.fact}</span>}
+            {steps[0].url && (
+              <a className="bk-open fact-chip" title={steps[0].url} onClick={() => api().openUrl(steps[0].url!)}>
+                {shortUrl(steps[0].url)}
+              </a>
+            )}
+          </span>
         ) : null
       ) : (
       <ol className="bk-steps">

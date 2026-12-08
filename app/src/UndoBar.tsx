@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import './swipe.css';
 
 // One dark line with Undo, above the message box, for 4 s. The action runs
@@ -70,6 +70,17 @@ export function UndoBar() {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [u]);
+  // While the bar shows, the chat keeps its last line clear of it
+  // (swipe.css), and stays at its foot when it was there.
+  const showing = !!u;
+  useLayoutEffect(() => {
+    if (!showing) return;
+    const chat = document.querySelector('.chat');
+    const atFoot = !!chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+    document.documentElement.classList.add('undo-on');
+    if (chat && atFoot) chat.scrollTop = chat.scrollHeight;
+    return () => document.documentElement.classList.remove('undo-on');
+  }, [showing]);
   if (!u) return null;
   // Centred just above the message box, else at the foot of the window.
   const r = (document.querySelector('.composer-wrap') || document.getElementById('composer'))?.getBoundingClientRect();

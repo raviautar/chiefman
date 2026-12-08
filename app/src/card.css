@@ -944,7 +944,7 @@ aside.drill.dp.float {
   height: 14px;
 }
 .dp-list {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   display: flex;
@@ -1234,6 +1234,21 @@ aside.drill.dp.float .dp-empty {
   display: flex;
   gap: 8px;
   margin-top: 2px;
+}
+
+/* One step's facts on a your-turn card: what the box said about it, and
+   its link. */
+.bk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bk-open.fact-chip {
+  text-decoration: none;
+  font-size: 12px;
+}
+.bk-open.fact-chip:hover {
+  background: var(--fill-2, #e6e6ea);
 }
 
 /* ---- the undo bar's key (UndoBar.tsx) ---- */

@@ -101,6 +101,10 @@
   font-size: 13px;
   animation: undo-in var(--move, 100ms) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* While the bar shows, the chat's last line stays clear of it. */
+html.undo-on .chat {
+  padding-bottom: 60px;
+}
 .undo-text {
   min-width: 0;
   white-space: nowrap;
