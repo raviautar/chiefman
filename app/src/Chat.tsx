@@ -759,10 +759,11 @@ export function ChatView({
     first.gone = undefined;
   } else if (first && first.gone == null) first.gone = first.seen;
   const firstKey = first ? sentKey(first.raw) : '';
-  const firstItem = first ? items.find((i) => i.k === 'you' && (first!.fresh || sentKey(i.t) === firstKey)) : undefined;
+  const firstItem = first ? items.find((i) => i.k === 'you' && sentKey(i.t) === firstKey) ?? (first.fresh ? items.find((i) => i.k === 'you' && !/^[/!]/.test(i.t)) : undefined) : undefined;
   const firstInLog = !!firstItem;
   const lingering = !!first && !waiting && first.gone != null && Date.now() - first.gone < LINGER;
-  const heldText = first && !firstInLog && !unsent && (waiting || lingering) ? first.raw : null;
+  // A box that ended as it started has his words in its field instead.
+  const heldText = first && !firstInLog && !unsent && !blocked && (waiting || lingering) ? first.raw : null;
   if (first && first.fresh && (waiting || lingering)) fromTop.current = true;
   useEffect(() => {
     if (!lingering || !heldText || !first) return;
@@ -1270,9 +1271,10 @@ export function ChatView({
   useEffect(() => {
     if (!incoming) return;
     const f = firsts.get(box.name);
-    if (f && !firstInLog && !blocked && box.paneId && (incoming.text === f.raw || incoming.text.endsWith('\n' + f.raw))) {
+    const mine = !!f && !firstInLog && (incoming.text === f.raw || incoming.text.endsWith('\n' + f.raw));
+    if (mine) firsts.delete(box.name);
+    if (f && mine && !blocked && box.paneId) {
       const rest = incoming.text === f.raw ? '' : incoming.text.slice(0, -(f.raw.length + 1));
-      firsts.delete(box.name);
       keepUnsent(box.name, f.raw);
       setUnsent(f.raw);
       setDraft(rest);
