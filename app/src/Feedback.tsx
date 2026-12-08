@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './icons';
 
-// Feedback pins on the app's own parts. Pin mode is a crosshair: a click on
-// any part opens a small note there, Enter keeps it as a numbered pin, Esc
+// Feedback pins on the app's own parts. Pin mode is a crosshair: the part
+// under it gets a blue frame with its name, a click opens a small note under
+// that part, Enter keeps it as a numbered pin at the part's corner, Esc
 // leaves pin mode. Off by default. The pins are kept by the comments API the
 // app serves on this Mac (electron/review.js), so a terminal reads and
 // answers the same pins: curl "$(cat <state>/review/api)/comments".
@@ -11,7 +13,8 @@ type Where = { api: string; author: string };
 const review = () => (window as unknown as { chiefman: { review(): Promise<Where | null> } }).chiefman.review();
 
 // The switch: one value for the whole page, so the Settings row, Cmd+K and
-// the sidebar's pin button always agree.
+// the sidebar's pin button always agree. With it, how many pins are open,
+// for the badge on that button.
 const KEY = 'chiefman.feedback';
 let pinsOn = (() => {
   try {
@@ -20,6 +23,7 @@ let pinsOn = (() => {
     return false;
   }
 })();
+let openPins = 0;
 const subs = new Set<() => void>();
 export function setFeedback(next: boolean) {
   if (next === pinsOn) return;
@@ -29,14 +33,32 @@ export function setFeedback(next: boolean) {
   } catch {}
   subs.forEach((f) => f());
 }
+function setOpenPins(n: number) {
+  if (n === openPins) return;
+  openPins = n;
+  subs.forEach((f) => f());
+}
 export const toggleFeedback = () => setFeedback(!pinsOn);
 const subscribe = (f: () => void) => {
   subs.add(f);
   return () => subs.delete(f);
 };
+// The count is read once when the app starts, then kept by pin mode.
+let counted = false;
+function countOnce() {
+  if (counted) return;
+  counted = true;
+  review()
+    .then((w) => (w ? fetch(`${w.api}/comments`) : null))
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((d) => Array.isArray(d) && setOpenPins(d.filter((p: Pin) => !p.resolved).length))
+    .catch(() => {});
+}
 export function useFeedbackSwitch() {
   const on = useSyncExternalStore(subscribe, () => pinsOn);
-  return [on, toggleFeedback] as const;
+  const count = useSyncExternalStore(subscribe, () => openPins);
+  useEffect(countOnce, []);
+  return [on, toggleFeedback, count] as const;
 }
 
 // Esc in pin mode is the pins' own: it never also stops a box or answers
@@ -139,43 +161,45 @@ function inView(el: Element, x: number, y: number) {
   return !head || head.contains(el) || y > head.getBoundingClientRect().bottom;
 }
 
-// Where a pin sits now; null when its spot scrolled away. Never on the
-// message box: a pin on it hangs just above its top edge.
+// Where a pin sits now: at the top right corner of its part, just outside
+// it, so it never covers the part's words. Null when the corner scrolled
+// away.
 function spotOf(p: Pin) {
   const a = p.anchor || p.anchors?.[0];
   const el = a && findEl(a);
   if (!a || !el) return null;
   const r = el.getBoundingClientRect();
   if (!r.width && !r.height) return null;
-  const x = r.left + a.ox * r.width;
-  let y = r.top + a.oy * r.height;
-  if (!inView(el, x, y)) return null;
-  const box = document.querySelector('.composer')?.getBoundingClientRect();
-  if (box && x > box.left - 12 && x < box.right + 12 && y > box.top - 12 && y < box.bottom + 12) y = box.top - 16;
-  return { x: Math.min(Math.max(x, 14), innerWidth - 14), y: Math.min(Math.max(y, 14), innerHeight - 14) };
+  if (!inView(el, r.right - 1, r.top + 1)) return null;
+  return { x: r.right + 12 > innerWidth - 14 ? r.right - 12 : r.right + 12, y: Math.max(r.top, 14) };
 }
 
-// What a part is, in his words: "the message box", "the app-test-act row",
-// "“Drill down”", or "this part".
-function plainWhat(el: Element) {
-  if (el.closest('.composer, .composer-wrap')) return 'the message box';
-  const row = el.closest('.nav .row');
-  const name = row?.querySelector('.name')?.textContent?.trim();
-  if (name) return `the ${name} row`;
-  if (el.closest('.nav')) return 'the sidebar';
-  if (el.closest('.drill, .drill-dock')) return 'the drill-down';
-  const own = el.closest('button, [role="button"], a, h1, h2, h3, label') || el;
-  const words = (own.getAttribute('aria-label') || textOf(own)).replace(/^\/\S+\s*/, '');
-  if (words && words.length <= 36 && !/[{}<>=]/.test(words)) return `“${words}”`;
-  if (el.closest('.head')) return 'the top bar';
-  return 'this part';
+// The part of the app a spot belongs to, and its name in a few words:
+// "Timeline line", "Reply", "Message box", "app-test-act row", "“Open”".
+function partOf(t: Element): { el: Element; name: string } {
+  for (let el: Element | null = t; el && el !== document.body; el = el.parentElement) {
+    if (el.matches('.composer-wrap, .composer')) return { el, name: 'Message box' };
+    if (el.matches('.nav .row')) return { el, name: `${el.querySelector('.name')?.textContent?.trim() || 'Box'} row` };
+    if (el.matches('.dp-row, .dp-line, .dp-tray')) return { el, name: 'Drill-down item' };
+    if (el.matches('.tl-row, .turn-row')) return { el, name: 'Timeline line' };
+    if (el.matches('.wcard-line')) return { el, name: 'Grey line' };
+    if (el.matches('button, [role="button"], a, label')) {
+      const words = (el.getAttribute('aria-label') || textOf(el)).replace(/^\/\S+\s*/, '');
+      return { el, name: words && words.length <= 28 && !/[{}<>=]/.test(words) ? `“${words}”` : 'Button' };
+    }
+    if (el.matches('.wcard')) {
+      const label = el.querySelector('.wcard-label')?.textContent?.trim().toLowerCase();
+      return { el, name: label ? `${label.charAt(0).toUpperCase()}${label.slice(1)} card` : 'Card' };
+    }
+    if (el.matches('.you')) return { el, name: 'Your message' };
+    if (el.matches('.say')) return { el, name: 'Reply' };
+    if (el.matches('.head-name')) return { el, name: 'Box name' };
+    if (el.matches('.drill')) return { el, name: 'Drill-down' };
+    if (el.matches('.nav')) return { el, name: 'Sidebar' };
+    if (el.matches('.head')) return { el, name: 'Top bar' };
+  }
+  return { el: t, name: 'This part' };
 }
-
-// "in app-test-act", "in the app".
-const placeOf = (page?: string) => {
-  const name = (page || '/').replace(/^\/+/, '').split(/[?#]/)[0];
-  return name ? `in ${name}` : 'in the app';
-};
 
 const ago = (t: number) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -183,14 +207,8 @@ const ago = (t: number) => {
   return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
 };
 
-const PinIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
-    <circle cx="12" cy="10" r="2.3" />
-  </svg>
-);
-
-type Note = { x: number; y: number; what: string; anchor: Anchor } | { x: number; y: number; pin: Pin };
+// A note being written on a part, or a kept pin's note.
+type Note = { el: Element; what: string; anchor: Anchor } | { pin: Pin };
 
 // A note he left half typed, by the box it was started in: it waits there.
 const halfTyped: Record<string, { note: Note; text: string }> = {};
@@ -213,23 +231,22 @@ function barRoom() {
 }
 
 // route: "/" and the open box's name, so a pin comes back with its box.
-export function Feedback({ route, onNavigate }: { route: string; onNavigate: (route: string) => void }) {
+export function Feedback({ route }: { route: string; onNavigate?: (route: string) => void }) {
   const [where, setWhere] = useState<Where | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
-  const [list, setList] = useState(false);
-  const [hover, setHover] = useState<DOMRect | null>(null);
+  const [hover, setHover] = useState<{ el: Element; name: string } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const noteRef = useRef<Note | null>(null);
   noteRef.current = note;
-  const listRef = useRef(list);
-  listRef.current = list;
   const textRef = useRef(text);
   textRef.current = text;
   const barRef = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const loaded = useRef(false);
 
   // Another box: a half-typed note stays with the box it was started in,
   // and comes back when he does. It is never kept on the box he went to.
@@ -246,20 +263,28 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
     setNote(back ? back.note : null);
     setText(back ? back.text : '');
     setErr('');
-    setList(false);
+    setHover(null);
   }, [route]);
 
   // Every pin, oldest first: a pin's number is its place in this list.
   const all = useMemo(() => [...pins].sort((a, b) => a.createdAt - b.createdAt), [pins]);
   const numberOf = (id: string) => all.findIndex((p) => p.id === id) + 1;
   const here = all.filter((p) => !p.resolved && (p.page || '/') === route);
-  const open = all.filter((p) => !p.resolved).length;
 
   const load = (base: string) =>
     fetch(`${base}/comments`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: Pin[]) => Array.isArray(d) && setPins(d))
+      .then((d: Pin[]) => {
+        if (!Array.isArray(d)) return;
+        loaded.current = true;
+        setPins(d);
+      })
       .catch(() => {});
+
+  // The badge on the sidebar's pin button counts the open pins.
+  useEffect(() => {
+    if (loaded.current) setOpenPins(pins.filter((p) => !p.resolved).length);
+  }, [pins]);
 
   useEffect(() => {
     let live = true;
@@ -300,13 +325,13 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
     };
   }, []);
 
-  // The crosshair: every click on the app opens a note there instead of
-  // doing what it would. Scrolling and the keyboard still work.
+  // The crosshair: every click on the app opens a note on the part under it
+  // instead of doing what it would. Scrolling and the keyboard still work.
   useLayoutEffect(() => {
     busy = true;
     document.documentElement.classList.add('pinning');
-    // Cmd+K and the app's sheets stay usable, and so does any button that
-    // carries data-pins (the sidebar's pin button, which ends pin mode).
+    // Cmd+K and the app's sheets stay usable, and so does the sidebar's pin
+    // button, which ends pin mode.
     const block = (e: Event) => {
       const t = e.target as Element | null;
       if (!t || mine(t) || t.closest('.switcher, .sheet, .scrim, .set-sheet, .set-scrim')) return;
@@ -314,24 +339,18 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       e.stopPropagation();
       if (e.type !== 'click') return;
       const m = e as MouseEvent;
-      if (noteRef.current || listRef.current) {
+      if (noteRef.current) {
         setNote(null);
-        setList(false);
         return;
       }
-      const el = document.elementFromPoint(m.clientX, m.clientY);
-      if (!el || mine(el) || el.tagName === 'HTML') return;
-      const r = el.getBoundingClientRect();
-      const anchor: Anchor = {
-        selector: selectorOf(el),
-        ox: r.width > 0 ? (m.clientX - r.left) / r.width : 0.5,
-        oy: r.height > 0 ? (m.clientY - r.top) / r.height : 0.5,
-        element: infoOf(el),
-      };
+      const at = document.elementFromPoint(m.clientX, m.clientY);
+      if (!at || mine(at) || at.tagName === 'HTML') return;
+      const part = partOf(at);
       setText('');
       setErr('');
       setHover(null);
-      setNote({ x: m.clientX, y: m.clientY, what: plainWhat(el), anchor });
+      // The pin goes to the part's top right corner.
+      setNote({ el: part.el, what: part.name, anchor: { selector: selectorOf(part.el), ox: 1, oy: 0, element: infoOf(part.el) } });
     };
     let raf = 0;
     const move = (e: MouseEvent) => {
@@ -339,7 +358,7 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       raf = requestAnimationFrame(() => {
         const t = e.target as Element | null;
         if (!t || mine(t) || noteRef.current || t.tagName === 'HTML' || t === document.body) return setHover(null);
-        setHover(t.getBoundingClientRect());
+        setHover(partOf(t));
       });
     };
     const kinds = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu', 'auxclick'];
@@ -354,16 +373,15 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
     };
   }, []);
 
-  // Esc closes the note or the list, then leaves pin mode.
+  // Esc closes the note, then leaves pin mode.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // Cmd+K or a sheet of the app's own, open over the pins, closes first.
-      if (!noteRef.current && !listRef.current && document.querySelector('.switcher, .sheet, .set-sheet')) return;
+      if (!noteRef.current && document.querySelector('.switcher, .sheet, .set-sheet')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (noteRef.current) setNote(null);
-      else if (listRef.current) setList(false);
       else setFeedback(false);
     };
     window.addEventListener('keydown', key, true);
@@ -376,15 +394,25 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
     return () => clearTimeout(t);
   }, [flash]);
 
+  // The note's one line grows as his words wrap.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = '';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [text, note]);
+
   async function keep() {
     if (!where || !note || !('anchor' in note)) return;
     const words = text.trim();
     if (!words) return;
+    const el = note.el.isConnected ? note.el : findEl(note.anchor);
+    const r = el?.getBoundingClientRect();
     const pin: Pin = {
       id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
       text: words,
-      x: (note.x / innerWidth) * 100,
-      y: (note.y / innerHeight) * 100,
+      x: ((r ? r.right : innerWidth / 2) / innerWidth) * 100,
+      y: ((r ? r.top : innerHeight / 2) / innerHeight) * 100,
       createdAt: Date.now(),
       author: where.author,
       page: route,
@@ -392,8 +420,9 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
       anchors: [note.anchor],
       viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent, device: 'Mac' },
     };
-    const r = await fetch(`${where.api}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pin) }).catch(() => null);
-    if (!r || !r.ok) return setErr('Not kept. Try Enter again.');
+    const res = await fetch(`${where.api}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pin) }).catch(() => null);
+    if (!res || !res.ok) return setErr('Not kept. Try Enter again.');
+    loaded.current = true;
     setPins((l) => [...l, pin]);
     setNote(null);
     setText('');
@@ -407,97 +436,75 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
     await fetch(`${where.api}/comments/${encodeURIComponent(p.id)}`, { method: 'DELETE' }).catch(() => null);
   }
 
-  // A pin in the list: its box opens, and the pin pops once.
-  function show(p: Pin) {
-    setList(false);
-    if ((p.page || '/') !== route) onNavigate(p.page || '/');
-    setFlash(p.id);
-  }
-
-  const noteAt = note ? { left: Math.min(Math.max(note.x + 14, 12), innerWidth - 300), top: Math.min(Math.max(note.y - 18, 52), innerHeight - 200) } : null;
   const next = all.length + 1;
 
+  // The part with the blue frame and its name: the one under the crosshair,
+  // or the one the open note is on.
+  const partEl = note && 'anchor' in note ? (note.el.isConnected ? note.el : findEl(note.anchor)) : !note && hover?.el.isConnected ? hover.el : null;
+  const partName = note && 'anchor' in note ? note.what : hover?.name ?? '';
+  const frame = partEl?.getBoundingClientRect();
+
+  // A new note opens under its part; over it when there is no room under.
+  // A kept pin's note opens under the pin.
+  const pinAt = note && 'pin' in note ? spotOf(note.pin) : null;
+  let noteAt: { left: number; top?: number; bottom?: number } | null = null;
+  if (note && 'anchor' in note) {
+    const left = Math.min(Math.max((frame ? frame.left : innerWidth / 2 - 150) + 6, 12), innerWidth - 312);
+    if (!frame) noteAt = { left, top: 56 };
+    else if (frame.bottom + 128 <= innerHeight) noteAt = { left, top: frame.bottom + 8 };
+    else if (frame.top - 128 >= 48) noteAt = { left, bottom: innerHeight - frame.top + 8 };
+    else noteAt = { left, top: Math.min(Math.max(frame.top + 32, 56), innerHeight - 136) };
+  } else if (note) {
+    const x = pinAt ? pinAt.x : innerWidth / 2;
+    const y = pinAt ? pinAt.y : 56;
+    noteAt = { left: Math.min(Math.max(x - 24, 12), innerWidth - 312), top: Math.min(y + 18, innerHeight - 200) };
+  }
+
   // The bar never lies on the box's name or its state word: it takes the
-  // room beside them, loses its hint when that is tight, and drops under
+  // room beside them, loses its words when that is tight, and drops under
   // the top bar when there is none.
   const room = barRoom();
   const wide = room ? room.to - room.from : innerWidth;
-  const slim = wide < 360;
-  const barW = barRef.current?.offsetWidth || (slim ? 180 : 340);
+  const slim = wide < 300;
+  const barW = barRef.current?.offsetWidth || (slim ? 110 : 280);
   const under = wide < barW;
   const barX = room ? (under ? Math.min(Math.max(room.mid, barW / 2 + 8), innerWidth - barW / 2 - 8) : Math.min(Math.max(room.mid, room.from + barW / 2), room.to - barW / 2)) : innerWidth / 2;
   const barY = room && under ? room.below : 10;
 
   return createPortal(
     <div className="pins" data-pins="">
-      {hover && !note && <div className="pins-hover" style={{ left: hover.left - 3, top: hover.top - 3, width: hover.width + 6, height: hover.height + 6 }} />}
+      {frame && (
+        <div className="pins-hover" style={{ left: frame.left - 5, top: frame.top - 4, width: frame.width + 10, height: frame.height + 8 }}>
+          <span className={'pins-hover-name' + (frame.top < 76 ? ' in' : '')}>{partName}</span>
+        </div>
+      )}
       {here.map((p) => {
         const at = spotOf(p);
         if (!at) return null;
         const n = numberOf(p.id);
         return (
-          <button
-            key={p.id}
-            className={'pin-dot' + (flash === p.id ? ' pop' : '')}
-            style={{ left: at.x, top: at.y }}
-            aria-label={`Pin ${n}: ${p.text}`}
-            onClick={() => {
-              setList(false);
-              setNote({ x: at.x, y: at.y, pin: p });
-            }}
-          >
+          <button key={p.id} className={'pin-dot' + (flash === p.id ? ' pop' : '')} style={{ left: at.x, top: at.y }} aria-label={`Pin ${n}: ${p.text}`} onClick={() => setNote({ pin: p })}>
             {n}
           </button>
         );
       })}
-      {note && 'anchor' in note && <span className="pin-dot ghost" style={{ left: note.x, top: note.y }}>{next}</span>}
 
-      <div className="pins-bar" ref={barRef} role="toolbar" aria-label="Feedback pins" style={{ left: barX, top: barY }}>
-        <span className="pins-say" title="Click a part to pin a note">
-          <PinIcon />
-          {!slim && 'Click a part to pin a note'}
-        </span>
-        <button className={'pins-btn' + (list ? ' on' : '')} onClick={() => setList(!list)} aria-expanded={list}>
-          Pins{open > 0 && <b>{open}</b>}
-        </button>
-        <button className="pins-btn" onClick={() => setFeedback(false)} title="Esc">
-          Done
-        </button>
-      </div>
-
-      {list && (
-        <div className="pins-list" role="list" aria-label="Your feedback pins" style={{ left: Math.min(Math.max(barX, 178), innerWidth - 178), top: barY + 44 }}>
-          {all.length === 0 && <div className="pins-none">No pins yet. Click any part of the app to leave one.</div>}
-          {[...all].reverse().map((p) => (
-            <div key={p.id} role="listitem" className={'pins-row' + (p.resolved ? ' done' : '')}>
-              <button className="pins-row-main" onClick={() => show(p)}>
-                <span className="pin-num">{p.resolved ? '✓' : numberOf(p.id)}</span>
-                <span className="pins-row-txt">
-                  <span className="pins-row-text">{p.text}</span>
-                  <span className="pins-row-sub">
-                    {p.resolved ? 'Done · ' : ''}
-                    {placeOf(p.page)} · {ago(p.createdAt)}
-                    {p.replies?.length ? ` · ${p.replies.length} ${p.replies.length === 1 ? 'answer' : 'answers'}` : ''}
-                  </span>
-                </span>
-              </button>
-              <button className="pins-x" aria-label="Delete this pin" onClick={() => remove(p)}>
-                ×
-              </button>
-            </div>
-          ))}
+      {!note && (
+        <div className="pins-bar" ref={barRef} role="status" aria-label="Feedback pins" style={{ left: barX, top: barY }} title="Click any part to pin a note. Esc leaves.">
+          <Icon name="pin" />
+          {!slim && <span>Click any part to pin a note</span>}
+          <kbd className="pins-key">esc</kbd>
+          <span>leaves</span>
         </div>
       )}
 
       {note && noteAt && 'anchor' in note && (
-        <div className="pin-note" style={noteAt} role="dialog" aria-label="New pin">
-          <div className="pin-note-head">
-            <span className="pin-num">{next}</span>
-            On {note.what}
-          </div>
+        <div className="pin-note" style={noteAt} role="dialog" aria-label={`New pin ${next} on ${note.what}`}>
+          <span className="pin-note-el">{note.what}</span>
           <textarea
+            ref={field}
             autoFocus
-            rows={3}
+            rows={1}
             value={text}
             placeholder="What should change here?"
             onChange={(e) => {
@@ -511,17 +518,16 @@ export function Feedback({ route, onNavigate }: { route: string; onNavigate: (ro
               }
             }}
           />
-          <div className="pin-note-foot">{err || 'Enter keeps it · Esc closes'}</div>
+          <div className="pin-note-foot">{err || 'Enter keeps it · esc cancels'}</div>
         </div>
       )}
 
       {note && noteAt && 'pin' in note && (
         <div className="pin-note" style={noteAt} role="dialog" aria-label={`Pin ${numberOf(note.pin.id)}`}>
-          <div className="pin-note-head">
-            <span className="pin-num">{numberOf(note.pin.id)}</span>
-            {note.pin.author ? `${note.pin.author.split(' ')[0]} · ` : ''}
+          <span className="pin-note-el">
+            Pin {numberOf(note.pin.id)} · {note.pin.author ? `${note.pin.author.split(' ')[0]} · ` : ''}
             {ago(note.pin.createdAt)}
-          </div>
+          </span>
           <div className="pin-note-text">{note.pin.text}</div>
           {(note.pin.replies || []).map((r) => (
             <div key={r.id} className="pin-note-reply">
