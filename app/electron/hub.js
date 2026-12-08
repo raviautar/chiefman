@@ -164,6 +164,7 @@ class Hub {
     this.remoteAsk = new Map();
     this.remoteNext = new Map();
     this.remoteBusy = new Set();
+    this.testOff = new Set();
     this.keeper = new DefaultKeeper(path.join(cfg.claudeHome, 'settings.json'), this.log);
     this.timers = [];
     this.soonTimers = {};
@@ -866,7 +867,12 @@ class Hub {
       if (!c || !c.pid || this.remoteBusy.has(c.pid)) continue;
       const on = !!c.bridge;
       if (on) this.remoteNext.set(c.pid, Infinity);
-      const want = this.remoteOff.has(c.pid) ? 'off' : 'on';
+      // A test copy turns off, once, a box that connected all the same.
+      if (this.cfg.test && on && !this.remoteAsk.has(c.pid) && !this.testOff.has(c.pid)) {
+        this.testOff.add(c.pid);
+        this.remoteAsk.set(c.pid, { want: 'off', at: Date.now(), tries: 0, last: 0 });
+      }
+      const want = this.cfg.test || this.remoteOff.has(c.pid) ? 'off' : 'on';
       const ask = this.remoteAsk.get(c.pid);
       if (ask && (ask.want !== want || (ask.want === 'on') === on)) {
         this.remoteAsk.delete(c.pid);
@@ -981,7 +987,7 @@ class Hub {
     const u = this.usage.get(box.windowId);
     if (u) u.name = name;
     await run(['rename-window', '-t', box.windowId, name]);
-    if (box.claude) await this.sendText(paneId, `/rename ${name}`, { app: true });
+    if (box.claude) await this.sendText(paneId, `/rename ${this.sessionName(name)}`, { app: true });
     this.log('rename', { from: box.name, to: name });
     await this.scan();
     return { ok: true, name };
@@ -1890,6 +1896,11 @@ class Hub {
 
   // ---- starting boxes ----------------------------------------------------
 
+  // The name a box's Claude session gets. A test copy never uses a real box's name.
+  sessionName(name) {
+    return this.cfg.test ? `test-${name}` : name;
+  }
+
   claudeCmd(resume, model, effort) {
     const m = FLAG_RE.test(model || '') ? model : this.cfg.model;
     const e = FLAG_RE.test(effort || '') ? effort : this.cfg.effort;
@@ -2028,7 +2039,7 @@ class Hub {
     }
     if (!ready) return { ok: false, reason: `${name} did not start in time. Open Terminal to see why.`, paneId, ...keep };
     await this.promptEmpty(paneId, 5000);
-    await this.deliverChecked(paneId, `/rename ${name}`).catch(() => false);
+    await this.deliverChecked(paneId, `/rename ${this.sessionName(name)}`).catch(() => false);
     const first = await this.sendFirst(paneId, name, message, seen.asked);
     this.log('box started', { name });
     await this.scan();
@@ -2098,7 +2109,7 @@ class Hub {
       cwd: this.cfg.workdir,
       sessionId: null,
       state: 'resuming',
-      after: (p) => this.deliver(p, '/rename chief'),
+      after: (p) => this.deliver(p, `/rename ${this.sessionName('chief')}`),
     });
     this.restoreRun = { names: ['chief'], label: 'Starting your chief' };
   }

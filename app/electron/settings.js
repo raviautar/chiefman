@@ -18,6 +18,8 @@ const MODES = {
 // The flags hub.claudeCmd puts on every Claude the app starts.
 function startFlags(cfg) {
   const mode = MODES[cfg.newMode] || MODES.bypass;
+  // The setting in his own Claude settings would connect it without the flag.
+  if (cfg.test) return `${mode} --settings '{"remoteControlAtStartup":false}'`;
   return cfg.newRemote === false ? mode : `${mode} --remote-control`;
 }
 

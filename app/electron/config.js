@@ -49,5 +49,8 @@ module.exports = {
   claudeHome: path.join(home, '.claude'),
   devUrl: process.env.CHIEFMAN_DEV_URL || '',
   devHook: process.env.CHIEFMAN_DEV_HOOK || '',
+  // A test copy: its boxes stay out of the account's session list and off the
+  // names of real boxes.
+  test: process.env.CHIEFMAN_TEST === '1' || !!process.env.CHIEFMAN_STATE_DIR,
   home,
 };
