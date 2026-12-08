@@ -67,18 +67,41 @@ function answerWords(raw) {
 // else the first sentence that is not only "Say ...", links gone, brackets
 // that hold the answer words gone, at most about 110 characters. The context
 // before the question shows on hover.
-function shortLine(raw) {
-  let s = stripMarks(raw)
+function lineParts(raw) {
+  const s = stripMarks(raw)
     .replace(/\s*\((?=[^)]*[“"])[^)]*\)/g, '')
     .replace(/https?:\/\/\S+/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
   const parts = sentences(s);
-  let pick = parts.find((p) => /\?["”]?$/.test(p) && !/^say\b/i.test(p)) || parts[0] || s;
-  if (parts.length > 1 && /^say\b/i.test(pick)) pick = parts[1];
-  pick = pick.replace(/[:\s]+$/, '').trim();
+  let at = parts.findIndex((p) => /\?["”]?$/.test(p) && !/^say\b/i.test(p));
+  if (at < 0) at = parts.length > 1 && /^say\b/i.test(parts[0]) ? 1 : 0;
+  let pick = (parts[at] || s).replace(/[:\s]+$/, '').trim();
   if (pick.length > 110) pick = pick.slice(0, 107).replace(/\s+\S*$/, '') + '…';
-  return pick;
+  // What it says around the question, without the words to answer with.
+  const ctx = parts.filter((p, i) => i !== at && !/^(say|reply|answer|pick|choose)\b/i.test(p)).join(' ');
+  return { text: pick, ctx };
+}
+const shortLine = (raw) => lineParts(raw).text;
+
+// The boxes an item names, written as code or in bold: its one fact.
+function namesIn(raw) {
+  const out = [];
+  for (const m of String(raw).matchAll(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g)) {
+    const w = (m[1] || m[2]).trim();
+    if (w.length <= 32 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(w)) out.push(w);
+  }
+  return [...new Set(out)].slice(0, 2);
+}
+
+// One item of a list, from its raw (markdown) line.
+function itemOf(n, raw, words, now) {
+  const { text, ctx } = lineParts(raw);
+  const x = { n, text, full: stripMarks(raw).trim(), words, now };
+  if (ctx) x.ctx = ctx;
+  const boxes = namesIn(raw);
+  if (boxes.length) x.boxes = boxes;
+  return x;
 }
 
 // Two shapes. The chiefman shape opens with "Needs you: <n>" and numbers only
@@ -108,8 +131,11 @@ function parseList(text) {
       const words = quotes(raw)
         .map((q) => q.text)
         .filter((w) => w.split(/\s+/).length <= 6 && !/https?:/.test(w));
-      items.push({ n: Number(m[1]), text: shortLine(raw), full: stripMarks(raw).trim(), words: [...new Set(words)].slice(0, 4), now });
+      items.push(itemOf(Number(m[1]), raw, [...new Set(words)].slice(0, 4), now));
     }
+    // What the chief wrote above the list: the summary's headline.
+    const lead = sentences(stripMarks(lines.slice(0, head).join(' ')).replace(/\s{2,}/g, ' ').trim())[0];
+    if (lead && lead.length <= 140) items.lead = lead;
     items.alsoLine = also;
     items.also = also || items.filter((x) => !x.now).map((x) => x.text).join(' · ') || null;
     return items;
@@ -133,7 +159,7 @@ function parseList(text) {
     }
     if (!items.length && n !== 1) continue;
     const raw = m[2];
-    items.push({ n, text: shortLine(raw), full: stripMarks(raw).trim(), words: answerWords(raw), now: !rest });
+    items.push(itemOf(n, raw, answerWords(raw), !rest));
   }
   return parts && items.length ? items : null;
 }
@@ -141,8 +167,8 @@ function parseList(text) {
 // A questions block alone, with no list around it: each question an item.
 function askList(asks) {
   const items = asks.map((a) => {
-    const q = stripMarks(String(a.q || '')).trim();
-    const x = { n: a.n, text: shortLine(q) || q, full: q, words: [], now: true };
+    const x = itemOf(a.n, String(a.q || ''), [], true);
+    if (!x.text) x.text = x.full;
     if (a.kind !== 'words' && a.kind !== 'text') x.ask = { kind: a.kind, options: a.options };
     return x;
   });
@@ -302,6 +328,10 @@ function newestDrill(items) {
     total: last.now.length,
     rest: open.filter((x) => !x.now).length,
     also: last.list.also || null,
+    // For the list's card in the chat: the chief's line above it, and what
+    // each item that needed him says, answered or not.
+    lead: last.list.lead || null,
+    asked: last.now.map((x) => ({ n: x.n, text: x.text, ...(x.ctx ? { ctx: x.ctx } : {}) })),
     said,
     cards,
     folds: drillFolds(items, lists),
