@@ -661,29 +661,7 @@ class Hub {
     if (changed) {
       this.recordState();
       this.emitBoxes();
-      this.autoName();
     } else if (moved) this.emitBoxes();
-  }
-
-  // A box the app named from his first message takes the name its reply
-  // gives in a title block, once. A reply with no title names it by its main
-  // words once that first turn ends. A box he named or renamed keeps its name.
-  autoName() {
-    for (const b of this.boxes) {
-      const saved = this.state.boxes.find((s) => s.name === b.name);
-      if (!saved || !saved.auto || !b.paneId || b.name === 'chief') continue;
-      const u = this.usage.get(b.windowId);
-      let title = u && u.cur && u.cur.title;
-      if (!title && (!u || !u.cur || !u.cur.said || this.working.has(b.paneId))) continue;
-      delete saved.auto;
-      this.store.save(this.state);
-      if (!title) title = replyName(firstReply(u.cur.file));
-      if (!title) continue;
-      let name = title;
-      for (let i = 2; name !== b.name && this.nameTaken(name); i++) name = `${title.slice(0, 28)}-${i}`;
-      if (name === b.name) continue;
-      this.rename(b.paneId, name).then((r) => this.log('named by its reply', { from: b.name, to: name, ok: !!(r && r.ok) }));
-    }
   }
 
   carry(b) {
@@ -991,8 +969,6 @@ class Hub {
     const saved = this.state.boxes.find((b) => b.name === box.name);
     if (saved) {
       saved.name = name;
-      // A name he gave is never changed by the app.
-      delete saved.auto;
       this.store.save(this.state);
     }
     const u = this.usage.get(box.windowId);
@@ -1150,7 +1126,6 @@ class Hub {
         costCarry: Math.round((carry != null ? carry : Number(old.costCarry) || 0) * 10000) / 10000,
       };
       if (!entry.sessionId && old.pending) entry.pending = true;
-      if (old.auto) entry.auto = true;
       return entry;
     });
     const remoteOff = this.boxes.filter((b) => b.claude && this.remoteOff.has(b.claude.pid)).map((b) => b.claude.pid);
@@ -1243,7 +1218,6 @@ class Hub {
           // the reply before it.
           if (u && u.cur) await u.cur.poll().catch(() => false);
           changed = true;
-          this.soon('autoname', 1500, () => this.autoName());
         }
         // While it works, its log is read as often as its screen: the row's
         // step is the one its chat shows.
@@ -2072,9 +2046,7 @@ class Hub {
     this.starting.add(final);
     this.endWhy.delete(final);
     try {
-      // A name the app made from his first message; its first reply may give a better one.
-      const auto = !resume && spec.auto === true;
-      const r = await this.startBox(final, icon, color, message, model, effort, resume, auto);
+      const r = await this.startBox(final, icon, color, message, model, effort, resume);
       return { ...r, name: final, ...(final !== name ? { renamed: name } : {}) };
     } finally {
       this.starting.delete(final);
@@ -2097,11 +2069,11 @@ class Hub {
     return gone ? { name: gone.name, live: false } : null;
   }
 
-  async startBox(name, icon, color, message, model, effort, resume, auto) {
+  async startBox(name, icon, color, message, model, effort, resume) {
     if (resume) this.removed = this.removed.filter((e) => e.id !== resume);
     const record = {
       name, icon, color, sessionId: resume || null, cwd: this.cfg.workdir, model, effort,
-      createdAt: new Date().toISOString(), pending: true, ...(auto ? { auto: true } : {}),
+      createdAt: new Date().toISOString(), pending: true,
     };
     this.state.boxes = this.state.boxes.filter((b) => b.name !== name).concat(record);
     this.store.save(this.state);
@@ -2589,96 +2561,6 @@ class Hub {
     scored.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     return scored.slice(0, 30).map((x) => x[2]);
   }
-}
-
-// What a session's first reply said: the main chain's words between his
-// first message and his next. The turn's last words are its answer; all of
-// them when that answer is too short to name anything.
-function firstReply(file) {
-  let text = '';
-  try {
-    const fd = fs.openSync(file, 'r');
-    try {
-      const buf = Buffer.alloc(4 * 1024 * 1024);
-      text = buf.toString('utf8', 0, fs.readSync(fd, buf, 0, buf.length, 0));
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return '';
-  }
-  const said = [];
-  let asked = false;
-  for (const line of text.split('\n')) {
-    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
-    let d;
-    try {
-      d = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!d || d.isSidechain || d.isMeta || !d.message) continue;
-    const c = d.message.content;
-    if (d.type === 'user') {
-      const parts = Array.isArray(c) && !c.some((x) => x && x.type === 'tool_result') ? c.filter((x) => x && x.type === 'text').map((x) => x.text).join('\n') : '';
-      const prompt = typeof c === 'string' ? c : parts;
-      if (!prompt.trim() || /^\s*</.test(prompt)) continue;
-      if (asked) break;
-      asked = true;
-    } else if (d.type === 'assistant' && asked && Array.isArray(c)) {
-      const t = c
-        .filter((x) => x && x.type === 'text' && typeof x.text === 'string')
-        .map((x) => x.text)
-        .join('\n')
-        .trim();
-      if (t) said.push(t);
-    }
-  }
-  const last = said[said.length - 1] || '';
-  return replyName(last) ? last : said.join('\n');
-}
-
-// Words that name nothing in a reply.
-const REPLY_STOP = new Set(
-  `the and but for nor yet with without from into onto over under about above below after before while because since until via per
-this that these those there here then than what which who whom whose when where why how its our ours your yours you they them their
-his her him she was were are been being has have had having does did doing done can could would should will shall may might must
-not all any each every some more most other such only own same very too also just even still really well now new one two three
-yes okay sure thanks thank great good fine let lets got get gets make makes made want need like look see use using used way thing things
-something anything nothing everything else exactly first last next back time box chief reply replies answer answers question questions
-pick picks recommended keep step steps turn type typed below above sentence line lines word words short simple quick`.split(/\s+/),
-);
-
-// Two or three of a reply's main words, lower case with dashes: those it
-// says most, in the order it says them.
-function replyName(text) {
-  const plain = String(text || '')
-    .replace(/```[\s\S]*?(```|$)/g, ' ')
-    .replace(/`[^`\n]*`/g, ' ')
-    .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/\S*[/\\@]\S*/g, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/’/g, "'");
-  const seen = new Map();
-  for (const w of plain.match(/[a-z][a-z0-9']*[a-z0-9]/g) || []) {
-    if (w.length < 3 || w.length > 14 || w.includes("'") || REPLY_STOP.has(w)) continue;
-    const s = seen.get(w);
-    if (s) s.n++;
-    else seen.set(w, { n: 1, at: seen.size });
-  }
-  const top = [...seen.entries()]
-    .sort((a, b) => b[1].n - a[1].n || a[1].at - b[1].at)
-    .slice(0, 3)
-    .sort((a, b) => a[1].at - b[1].at)
-    .map(([w]) => w);
-  if (top.length < 2) return null;
-  let pick = top.join('-');
-  if (pick.length > 24) pick = top.slice(0, 2).join('-');
-  pick = pick.slice(0, 28).replace(/-+$/, '');
-  return NAME_RE.test(pick) && pick !== 'chief' ? pick : null;
 }
 
 // A folder under the home folder starts with ~.

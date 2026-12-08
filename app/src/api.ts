@@ -396,9 +396,6 @@ export interface BoxSpec {
   model: string;
   effort: string;
   resume?: string;
-  // The app made the name from his first message: the box's first reply may
-  // name it better, once (a title block).
-  auto?: boolean;
 }
 
 // The longest message the app sends (the hub checks it too).

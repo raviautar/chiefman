@@ -559,7 +559,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [hasBoxes]);
 
-  // A box renamed by its own first reply stays the one he looks at.
+  // A box renamed outside the app stays the one he looks at.
   const selPane = useRef<string | null>(null);
   const renamed = selected && !boxes.some((b) => b.name === selected) ? boxes.find((b) => b.paneId && b.paneId === selPane.current) : undefined;
   const box = useMemo(
@@ -713,7 +713,7 @@ export function App() {
     const name = inferName(text, boxes.map((b) => b.name));
     const lk = lookFor(name);
     setNewConv((newRef.current = Object.assign({ name }, { text })));
-    startBox({ name, icon: lk.icon, color: lk.color, message: text, model: newPick.model, effort: newPick.effort, auto: true });
+    startBox({ name, icon: lk.icon, color: lk.color, message: text, model: newPick.model, effort: newPick.effort });
     return true;
   }
 
