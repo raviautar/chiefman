@@ -221,7 +221,7 @@ function barRoom() {
   const h = head.getBoundingClientRect();
   let from = h.left + 12;
   let to = h.right - 12;
-  for (const el of head.querySelectorAll('.name-btn, .name-new, .head-name > .word')) {
+  for (const el of head.querySelectorAll('.name-btn, .name-new, .head-name > .word, .head-meter')) {
     const r = el.getBoundingClientRect();
     if (r.width) from = Math.max(from, r.right + 12);
   }
