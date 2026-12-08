@@ -1901,6 +1901,11 @@ class Hub {
     return this.cfg.test ? `test-${name}` : name;
   }
 
+  // A session a test copy brings back may still carry a real box's name.
+  testRename(name) {
+    return this.cfg.test ? (p) => this.deliver(p, `/rename ${this.sessionName(name)}`) : undefined;
+  }
+
   claudeCmd(resume, model, effort) {
     const m = FLAG_RE.test(model || '') ? model : this.cfg.model;
     const e = FLAG_RE.test(effort || '') ? effort : this.cfg.effort;
@@ -2092,7 +2097,7 @@ class Hub {
       const cmd = this.claudeCmd(s.b.sessionId, s.b.model, s.b.effort);
       await run(['send-keys', '-t', s.paneId, '-l', '--', cmd]);
       await run(['send-keys', '-t', s.paneId, 'Enter']);
-      this.resuming.set(s.b.name, { paneId: s.paneId, cmd, cwd: s.b.cwd || this.cfg.workdir, sessionId: s.b.sessionId, state: 'resuming' });
+      this.resuming.set(s.b.name, { paneId: s.paneId, cmd, cwd: s.b.cwd || this.cfg.workdir, sessionId: s.b.sessionId, state: 'resuming', after: this.testRename(s.b.name) });
     }
     this.restoreRun = { names: started.map((s) => s.b.name), label: 'Bringing your boxes back' };
   }
@@ -2253,7 +2258,7 @@ class Hub {
         this.store.save(this.state);
         ({ paneId } = await this.newWindow(name, false, cwd));
       }
-      this.resuming.set(name, { paneId, cmd, cwd, sessionId: saved.sessionId, state: 'resuming' });
+      this.resuming.set(name, { paneId, cmd, cwd, sessionId: saved.sessionId, state: 'resuming', after: this.testRename(name) });
       await this.scan();
       await sleep(900);
       await run(['send-keys', '-t', paneId, '-l', '--', cmd]);
