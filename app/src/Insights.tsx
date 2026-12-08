@@ -145,12 +145,12 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const dayHours = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))}m` : `${h < 10 ? Math.round(h * 10) / 10 : Math.round(h)}h`);
 const dayMoney = (c: number) => (c >= 1000 ? `$${(c / 1000).toFixed(1)}k` : c >= 1 ? `$${Math.round(c)}` : `$${c.toFixed(2)}`);
 const span = (min: number) => (min < 1 ? '<1m' : min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`);
-const at = (ms: number) => {
+const timeOf = (ms: number) => {
   const d = new Date(ms);
   const h = d.getHours();
   return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 };
-const spellText = ([a, b]: [number, number]) => (at(a) === at(b) ? at(a) : `${at(a)} – ${at(b)}`);
+const spellText = ([a, b]: [number, number]) => (timeOf(a) === timeOf(b) ? timeOf(a) : `${timeOf(a)} – ${timeOf(b)}`);
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const SPAN = 112;
@@ -289,7 +289,6 @@ function Tile({
       tabIndex={opens ? 0 : undefined}
       role={opens ? 'button' : undefined}
       aria-expanded={opens ? !!open : undefined}
-      aria-label={opens ? `${label}: the week, day by day` : undefined}
       onClick={
         opens
           ? (e) => {
