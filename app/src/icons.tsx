@@ -32,8 +32,7 @@ const MARK: Record<string, string> = {
   terminal: 'M6 4.5h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z M7.5 9.5l3 2.5-3 2.5 M12.5 15h4',
   chat: ICON.bubble,
   ask: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4 M12 17h.01',
-  phone: 'M7.6 2.5h4.8a2.6 2.6 0 0 1 2.6 2.6v13.8a2.6 2.6 0 0 1-2.6 2.6H7.6A2.6 2.6 0 0 1 5 18.9V5.1a2.6 2.6 0 0 1 2.6-2.6z M9 18.3h2',
-  waves: 'M18.2 8.6a4.6 4.6 0 0 1 0 6.8 M20.9 6.2a8.2 8.2 0 0 1 0 11.6',
+  waves: 'M12 10.9a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0-2.2z M15.2 8.8a4.5 4.5 0 0 1 0 6.4 M8.8 8.8a4.5 4.5 0 0 0 0 6.4 M18 6a8.5 8.5 0 0 1 0 12 M6 6a8.5 8.5 0 0 0 0 12',
   cross: 'M3 3l18 18',
   steps: 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   out: 'M7 17L17 7 M9 7h8v8',
@@ -51,7 +50,7 @@ const MARK: Record<string, string> = {
   skip: 'M5 6l7 6-7 6z M14 6v12 M19 6v12',
   sparkle: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',
   insights: 'M4 20V10 M10 20V4 M16 20v-7 M21 20H3',
-  pin: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z',
+  pin: 'M8 3.5h8 M9.5 3.5v5.8L7 13.5h10l-2.5-4.2V3.5 M12 13.5V21',
   gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z',
   share: 'M12 15V3.5 M7.5 8L12 3.5 16.5 8 M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12',
   undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
@@ -217,14 +216,16 @@ export function StateMark({ box }: { box: Box }) {
 export function Avatar({ box }: { box: Box }) {
   const chief = box.name === 'chief';
   const tile = !chief && box.color ? ({ '--tile': box.color } as CSSProperties) : undefined;
+  // Starting or coming back: turning dots on a plain circle.
+  const coming = (box.status === 'starting' || box.status === 'resuming') && !box.tab;
   return (
     <span
-      className={'av' + (chief ? ' chief' : '') + (isGone(box) ? ' gone' : '') + (box.tab === 'asks' ? ' av-asks' : '')}
+      className={'av' + (chief ? ' chief' : '') + (coming ? ' coming' : '') + (isGone(box) ? ' gone' : '') + (box.tab === 'asks' ? ' av-asks' : '')}
       style={tile}
       role="img"
       aria-label={saidOf(box)}
     >
-      {box.status === 'resuming' && !box.tab ? <Spinner /> : chief ? <Crown /> : <Glyph icon={box.icon} />}
+      {coming ? <Spinner /> : chief ? <Crown /> : <Glyph icon={box.icon} />}
       {box.tab === 'done' && (
         <span className="av-mark" aria-hidden="true">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
@@ -278,12 +279,12 @@ export function Arrow() {
   return <Svg d={MARK.up} />;
 }
 
-// Remote Control: a phone, with waves while it is on, crossed out when off.
+// Remote Control: waves around a dot, crossed out when it is off.
 export function Phone({ on }: { on: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={W} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={MARK.phone} />
-      <path d={on ? MARK.waves : MARK.cross} />
+      <path d={MARK.waves} />
+      {!on && <path d={MARK.cross} />}
     </svg>
   );
 }
