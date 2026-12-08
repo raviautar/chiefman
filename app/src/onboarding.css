@@ -483,13 +483,15 @@
 
 /* The main column of a new box, top to bottom: the bar, room above (the
    chat, which is empty), the scene, the message box, and a little more room
-   below, 1 to 1.18. */
+   below, 1 to 1.18. The room above is worked out from the message box at
+   rest (430 is the bar, the scene and that box), so a longer message or his
+   protocols take from the room below and the scene stays where it is. */
 .main:has(> .nb-scene:not(.empty)) > .head {
   order: -4;
 }
 .main:has(> .nb-scene:not(.empty)) > .chat {
   order: -3;
-  flex: 1 1 0;
+  flex: 0 1 calc((100% - 430px) / 2.18);
   padding: 0;
   overflow: hidden;
 }
@@ -500,7 +502,7 @@
   padding-top: 0;
 }
 .nb-below {
-  flex: 1.18 1 0;
+  flex: 1 1 0;
   min-height: 0;
 }
 /* 600 wide at most, like his protocols under it; the model chip shows at

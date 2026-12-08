@@ -72,6 +72,24 @@
   white-space: nowrap;
 }
 
+/* In the chat, under the newest reply: the number and the headline in the
+   heavier serif, the status word in the card's colour like its label. */
+.made-note .coach-n,
+.made-note .coach-head {
+  font-weight: 600;
+}
+.made-note .coach-status {
+  color: color-mix(in srgb, var(--kc, #5b5fe6) 72%, var(--ink, #0c0c0e));
+}
+.made-note .coach-status.good {
+  color: #4d7c0f;
+}
+@media (prefers-color-scheme: dark) {
+  .made-note .coach-status.good {
+    color: #9ece6a;
+  }
+}
+
 /* The share icon on the card's head. */
 .made-share-open {
   width: 28px;

@@ -14,6 +14,7 @@ import { LiveDock } from './Live';
 import { PermCard, permOptions, PlanCard } from './Approve';
 import { feedbackBusy } from './Feedback';
 import { ContextCard, contextOf, QuickSheet, Spark, StopButton, useSlash, type Quick } from './Commands';
+import { MadeCard } from './Made';
 import './chat.css';
 
 export interface ChatState {
@@ -1627,6 +1628,7 @@ export function ChatView({
             </div>
           );
         })()))}
+        {!working && !menu && !pending.length && <MadeCard box={box} items={items} asked={asked} />}
         {/* His first message until it is sent: under a start-up question, and
             while the box comes up after his answer. What he sends after it
             waits below it. */}

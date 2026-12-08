@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
-import { useEffect, useRef, useState } from 'react';
-import type { Item, Turn } from './api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Box, Item, Turn } from './api';
+import type { askState } from './Chat';
 import { Card } from './Card';
 import { FileRow, LinkRow, Section, took } from './Turn';
 import { Icon, KindIcon } from './icons';
@@ -730,6 +732,89 @@ export function MadeSheet({ name, paneId, made, onJump, onClose }: { name: strin
         </Card>
       </div>
       {sharing && <ShareMade made={m} onClose={() => setSharing(false)} />}
+    </>
+  );
+}
+
+// ---- in the chat: what the newest turn made ----
+
+const his = (i: Item) => i.k === 'you' || (i.k === 'work' && i.id.startsWith('u:'));
+
+// The newest finished turn, from after his message to its line of facts,
+// when nothing of his came after it, it made something, and its reply
+// leaves nothing for him to answer or wait on.
+function lastTurn(items: Item[]) {
+  let end = items.length - 1;
+  while (end >= 0 && !(items[end].k === 'work' && items[end].turn)) {
+    if (his(items[end])) return null;
+    end--;
+  }
+  if (end < 0) return null;
+  let from = end;
+  while (from > 0 && !his(items[from - 1])) from--;
+  const turn = items.slice(from, end + 1);
+  const made = turn.some((i) => i.turn && (i.turn.files.length || i.turn.outside.length || i.turn.git.some((g) => g.kind === 'commit' || g.kind === 'pr' || g.kind in STATE)));
+  return made && !turn.some((i) => i.k === 'box' && (asksHim(i) || waitsOn(i))) ? turn : null;
+}
+
+const ago = (t: number) => {
+  const m = Math.floor((Date.now() - t) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
+};
+
+// Under the newest reply once the box is done: what that turn made, in the
+// coach form (its number with its word, a headline in words, a line only
+// for what those leave out). Open shows all the box made. His next message
+// takes it away; a box that asks him or waits shows none.
+export function MadeCard({ box, items, asked }: { box: Box; items: Item[]; asked: ReturnType<typeof askState> }) {
+  const [open, setOpen] = useState(false);
+  const [, setTick] = useState(0);
+  const turn = useMemo(() => lastTurn(items), [items]);
+  const m = useMemo(() => (turn ? madeOf(turn, []) : null), [turn]);
+  const shown = !!m && (!box.tab || box.tab === 'done');
+  const at = turn ? tsOf(turn[turn.length - 1]) : 0;
+  useEffect(() => {
+    if (!shown) return;
+    const t = setInterval(() => setTick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, [shown, at]);
+  if (!shown || !m) return null;
+  const c = coach(m);
+  const main = document.querySelector('.main');
+  const all = () => {
+    const ids = [...(asked.live ? [asked.live] : []), ...Object.keys(asked.closed).filter((id) => asked.closed[id].how === 'skipped')];
+    return madeOf(items, ids.flatMap((id) => (items.find((i) => i.id === id)?.asks || []).map((a) => ({ id, q: a.q }))));
+  };
+  return (
+    <>
+      <Card className="made-card made-note rise" icon={<KindIcon kind="made" />} title="" state={at ? ago(at) : undefined} buttons={[{ label: 'Open', main: true, onClick: () => setOpen(true) }]} fixed>
+        <div className="coach">
+          {c.num > 0 && (
+            <div className="coach-num">
+              <span className="coach-n">{c.num}</span>
+              <span className="coach-word">{c.word}</span>
+              <span className={'coach-status' + (c.merged ? ' good' : '')}>{c.status}</span>
+            </div>
+          )}
+          <div className="coach-head">{c.headline}</div>
+          {c.say && <p className="coach-say cut">{c.say}</p>}
+        </div>
+      </Card>
+      {open &&
+        main &&
+        createPortal(
+          <MadeSheet
+            name={box.name}
+            paneId={box.paneId ?? box.lastPane ?? null}
+            made={all()}
+            onJump={(id) => {
+              setOpen(false);
+              setTimeout(() => window.dispatchEvent(new CustomEvent('cm-jump', { detail: id })), 60);
+            }}
+            onClose={() => setOpen(false)}
+          />,
+          main,
+        )}
     </>
   );
 }
