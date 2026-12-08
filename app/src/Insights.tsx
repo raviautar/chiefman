@@ -9,8 +9,8 @@ import './insights.css';
 // Mac from the boxes' own logs (electron/insights.js). It takes the chat's
 // place; the sidebar stays. Two tabs: Your usage, six cards each with one
 // number and one chart, each opening in place into the week day by day; Your
-// style, his profile and four cards in bold colours. A card shares as a bold
-// image card; cost and box names never do.
+// style, his profile and four cards in bold colours. Every card shares as a
+// bold image card; a box's name never goes on one.
 
 type Day = { w: number; c: number; a: number; d: number; m: number; b: number };
 // One box's work on one day: minutes worked, cost, and each working spell
@@ -139,6 +139,8 @@ const sum = (list: Day[], k: keyof Day) => list.reduce((t, d) => t + d[k], 0);
 const hours = (h: number) => (h < 10 ? (Math.round(h * 10) / 10).toString() : Math.round(h).toString());
 const money = (c: number) => (c < 10 ? `$${c.toFixed(2)}` : `$${Math.round(c).toLocaleString('en-US')}`);
 const clock = (h: number) => (h === 0 ? '12 am' : h === 12 ? '12 pm' : h < 12 ? `${h} am` : `${h - 12} pm`);
+// A space no line breaks at: "10 pm" stays whole on a card.
+const TIE = String.fromCharCode(160);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 // A day's number over its dot: hours, or minutes under six of them.
 const dayHours = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))}m` : `${h < 10 ? Math.round(h * 10) / 10 : Math.round(h)}h`);
@@ -207,7 +209,7 @@ function derive(data: InsightsData | null) {
   return {
     empty,
     letters,
-    hours: { now: h[27], level: levelOf(h[27], bandOf(h)), days: week.map((d) => d.w), dayBand: dayBand('w') },
+    hours: { now: h[27], level: levelOf(h[27], bandOf(h)), days: week.map((d) => d.w), dayBand: dayBand('w'), month: sum(last28, 'w') },
     cost: { now: c[27], level: levelOf(c[27], bandOf(c)), days: week.map((d) => d.c), dayBand: dayBand('c') },
     asks: { now: a7, handed: d7, decided: a7 > 0 ? Math.round((d7 / a7) * 100) : null },
     boxes: { now: data?.boxes7 ?? 0, values: week.map((d) => d.b) },
@@ -412,9 +414,15 @@ function Para({ text }: { text: string }) {
   const [all, setAll] = useState(false);
   const [long, setLong] = useState(false);
   const ref = useRef<HTMLParagraphElement>(null);
+  // A narrower window may cut what a wide one showed whole.
   useEffect(() => {
     const el = ref.current;
-    if (el) setLong(el.scrollHeight > el.clientHeight + 2);
+    if (!el) return;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const seen = new ResizeObserver(check);
+    seen.observe(el);
+    return () => seen.disconnect();
   }, [text]);
   return (
     <>
@@ -496,6 +504,9 @@ function Page() {
 
   const m = useMemo(() => derive(data), [data]);
   const shares = useMemo(() => shareSet(data, m), [data, m]);
+  // The sheet opens on its first card: the one with the number he clicked.
+  // The others follow in their own order.
+  const set = useMemo(() => (share ? [...shares.filter((s) => s.id === share), ...shares.filter((s) => s.id !== share)] : shares), [shares, share]);
   const openShare = (id: string) => setShare(id);
   const busy = !!counting && !data;
   const empty = m.empty && !busy;
@@ -533,9 +544,7 @@ function Page() {
           Counted on this Mac from your boxes' own logs. Nothing leaves the laptop.
         </p>
       </div>
-      {share && shares.length > 0 && (
-        <ShareSheet set={shares} start={shares.findIndex((s) => s.id === share)} name={`chiefman-${data?.today ?? 'insight'}`} onClose={() => setShare(null)} />
-      )}
+      {share && set.length > 0 && <ShareSheet set={set} name={`chiefman-${data?.today ?? 'insight'}`} onClose={() => setShare(null)} />}
     </div>
   );
 }
@@ -608,7 +617,6 @@ function Usage({ m, empty, note, head, onShare }: { m: Derived; empty: boolean; 
         >
           <SplitBar answered={m.asks.now - m.asks.handed} handed={m.asks.handed} empty={empty} />
         </Tile>
-        {/* No share: cost never goes on a share card. */}
         <Tile
           label="Cost this week"
           colour={C.cost}
@@ -617,6 +625,7 @@ function Usage({ m, empty, note, head, onShare }: { m: Derived; empty: boolean; 
           level={m.cost.level}
           empty={empty}
           note={note('What your boxes cost each day, from their own logs.')}
+          onShare={() => onShare('cost')}
           {...card('cost')}
         >
           <DotChart values={m.cost.days} labels={m.letters} band={m.cost.dayBand} format={dayMoney} empty={empty} />
@@ -697,12 +706,14 @@ function NoteCard({
 
 const FIGURE = figureSvg();
 const times = (n: number) => `${n} ${plural(n, 'time', 'times')} so far`;
-// The most of a list last, so its bar closes the row.
-const rising = (list: [string, number][]) =>
-  list
+// Eight bars, the most of a list last, so its bar closes the row.
+const rising = (list: [string, number][]) => {
+  const top = list
     .slice(0, 8)
     .map(([, n]) => n)
     .reverse();
+  return [...new Array(8 - top.length).fill(0), ...top];
+};
 
 function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m: Derived; empty: boolean; note: (s: string) => string; onShare: (id: string) => void }) {
   const p = data?.profile;
@@ -741,7 +752,7 @@ function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m
           big={words[0] && `“${words[0][0]}”`}
           line={words[0] && times(words[0][1])}
           bars={rising(words)}
-          lit={Math.min(8, words.length) - 1}
+          lit={7}
           empty={empty || !words[0]}
           note={note('The words you send your boxes most.')}
           onShare={() => onShare('words')}
@@ -752,7 +763,7 @@ function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m
           big={skills[0] && skillName(skills[0][0])}
           line={skills[0] && times(skills[0][1])}
           bars={rising(skills)}
-          lit={Math.min(8, skills.length) - 1}
+          lit={7}
           empty={empty || !skills[0]}
           note={note('The skill your boxes run most for you.')}
           onShare={words[0] ? () => onShare('words') : undefined}
@@ -760,7 +771,7 @@ function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m
         <NoteCard
           label="Peak time"
           tone="tangerine"
-          big={peak ? `${DAY_NAMES[peak.dow]}, ${clock(peak.hour)}` : undefined}
+          big={peak ? `${DAY_NAMES[peak.dow]}, ${clock(peak.hour).replace(' ', TIE)}` : undefined}
           line="when your boxes hear from you most"
           bars={peak?.near || []}
           lit={5}
@@ -768,7 +779,7 @@ function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m
           note={note('When your boxes hear from you most.')}
           onShare={() => onShare('peak')}
         />
-        {/* No share: box names never go on a share card. */}
+        {/* Its name shows here, on his own screen; its share card has none. */}
         <NoteCard
           label="Busiest box"
           tone="violet"
@@ -778,13 +789,14 @@ function Style({ data, m, empty, note, onShare }: { data: InsightsData | null; m
           lit={weeks.indexOf(Math.max(...weeks))}
           empty={empty || !busiest}
           note={note('The box that worked the most hours, once boxes run.')}
+          onShare={() => onShare('busiest')}
         />
       </div>
     </div>
   );
 }
 
-// ---- the share set: one bold card per insight, never a box name or a cost ----
+// ---- the share set: one bold card per insight, never a box name ----
 
 function shareSet(data: InsightsData | null, m: Derived): Share[] {
   if (!data || m.empty) return [];
@@ -839,7 +851,7 @@ function shareSet(data: InsightsData | null, m: Derived): Share[] {
     id: 'streak',
     title: 'My streak',
     label: 'My streak',
-    bg: '#8b5cf6',
+    bg: '#3e7bfa',
     big: `${m.streak.now} ${plural(m.streak.now, 'day', 'days')}`,
     sub: 'in a row with my boxes',
     pairs: [
@@ -847,15 +859,41 @@ function shareSet(data: InsightsData | null, m: Derived): Share[] {
       [String(m.streak.month), 'days in four weeks'],
     ],
   });
+  if (m.cost.now > 0)
+    out.push({
+      id: 'cost',
+      title: 'What my week cost',
+      label: 'What my week cost',
+      bg: '#ff9e3d',
+      ink: true,
+      big: money(m.cost.now),
+      sub: 'for a week of work by my boxes',
+      pairs: [...(m.hours.now >= 0.1 ? ([[money(m.cost.now / m.hours.now), 'an hour of work']] as [string, string][]) : []), [money(m.cost.now / 7), 'a day']],
+    });
   if (kinds.length)
     out.push({
       id: 'kinds',
       title: 'What my boxes did',
       label: 'What my boxes did',
-      bg: '#3e7bfa',
+      bg: '#0d4a3e',
       big: `${m.kinds.total} ${plural(m.kinds.total, 'job', 'jobs')}`,
       sub: 'in four weeks',
       pairs: kinds.slice(0, 3).map((k) => [String(k.n), k.word]),
     });
+  // The busiest box by its hours alone: its name stays on his own screen.
+  const busy = data.busiest;
+  if (busy && busy.hours > 0) {
+    const best = Math.max(0, ...(busy.weeks || []));
+    const part = m.hours.month > 0 ? Math.min(100, Math.round((busy.hours / m.hours.month) * 100)) : 0;
+    out.push({
+      id: 'busiest',
+      title: 'My busiest box',
+      label: 'My busiest box',
+      bg: '#8b5cf6',
+      big: `${hours(busy.hours)} h`,
+      sub: 'one box worked this much in four weeks',
+      pairs: [...(part > 0 ? ([[`${part}%`, 'of all the work']] as [string, string][]) : []), ...(best > 0 ? ([[`${hours(best)} h`, 'in its best week']] as [string, string][]) : [])],
+    });
+  }
   return out;
 }

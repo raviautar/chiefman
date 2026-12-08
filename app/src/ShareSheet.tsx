@@ -7,7 +7,7 @@ import { escOnTop } from './Insights';
 // each, the one in front full size and its neighbours behind it at the
 // sides, swiped with dots. Each card is drawn on a canvas and shown as that
 // canvas, so the picture he copies or saves is exactly the card he sees.
-// Box names and cost never go on a card.
+// Box names never go on a card.
 
 export type Share = {
   id: string;
@@ -210,8 +210,9 @@ function Pic({ c, label }: { c: HTMLCanvasElement; label: string }) {
   return <div className="share-picbox" ref={ref} />;
 }
 
-export function ShareSheet({ set, start, name, onClose }: { set: Share[]; start: number; name: string; onClose: () => void }) {
-  const [pos, setPos] = useState(start);
+// It opens on the first card of the set.
+export function ShareSheet({ set, name, onClose }: { set: Share[]; name: string; onClose: () => void }) {
+  const [pos, setPos] = useState(0);
   const [cards, setCards] = useState<HTMLCanvasElement[]>([]);
   // How far a drag has moved the row, in cards.
   const [drag, setDrag] = useState(0);
@@ -253,13 +254,13 @@ export function ShareSheet({ set, start, name, onClose }: { set: Share[]; start:
   const onWheel = (e: React.WheelEvent) => {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     const w = wheel.current;
-    const now = Date.now();
-    if (now < w.until) return;
+    const t = Date.now();
+    if (t < w.until) return;
     w.sum += e.deltaX;
     if (Math.abs(w.sum) > 40) {
       go(now.current.at + (w.sum > 0 ? 1 : -1));
       w.sum = 0;
-      w.until = now + 380;
+      w.until = t + 380;
     }
   };
 
