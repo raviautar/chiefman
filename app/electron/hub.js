@@ -8,6 +8,7 @@ const { State } = require('./state');
 const { mask } = require('./mask');
 const { promptState, parseActivity, parseMenu, parseMode, promptText, strip, SEND_ALL, parseShells, planAbove, promptShown } = require('./screen');
 const { Live, askWords } = require('./live');
+const { doing } = require('./steps');
 const { DefaultKeeper } = require('./defaults');
 const { Usage, modelName } = require('./usage');
 const { readPlan, readWorkspace } = require('./plan');
@@ -536,12 +537,13 @@ class Hub {
     return { live: lv.summary(from, shells), todo: lv.todo(from), last: lv.last };
   }
 
-  // The step its turn is on now, in the timeline's words ("Read App.tsx").
+  // The step its turn is on now, as its chat's live line says it
+  // ("Reading App.tsx").
   stepOf(b) {
     const u = this.usage.get(b.windowId);
     const t = b.claude && u && u.live && u.live.turn;
     const s = t && t.steps[t.steps.length - 1];
-    return (s && s.say) || null;
+    return (s && s.say && doing(s.say)) || null;
   }
 
   // The long form of what runs, for the card he opened.
@@ -571,7 +573,7 @@ class Hub {
         ...lv,
         since: this.working.get(b.paneId) || null,
         activity: this.working.has(b.paneId) ? sc.activity || null : null,
-        step: this.working.has(b.paneId) ? this.stepOf(b) : null,
+        step: this.working.has(b.paneId) ? sc.step || null : null,
         menu: sc.menu || null,
         panel: !!(b.claude && sc.panel),
         mode: (b.claude && sc.mode) || null,
@@ -1225,6 +1227,7 @@ class Hub {
         }
         const tail = text.split('\n').filter((l) => l.trim()).slice(-25);
         const w = tail.some((l) => /[(·].*esc to interrupt/.test(l));
+        const u = this.usage.get(b.windowId);
         if (w && !this.working.has(b.paneId)) {
           this.working.set(b.paneId, Date.now());
           this.restAt.delete(b.paneId);
@@ -1236,9 +1239,15 @@ class Hub {
           // seconds later, so the screen wins at once.
           if (!parseMenu(text)) this.restAt.set(b.paneId, Date.now());
           this.markDone(b.paneId);
+          // Its reply is in the log by now, so the row says that one, never
+          // the reply before it.
+          if (u && u.cur) await u.cur.poll().catch(() => false);
           changed = true;
           this.soon('autoname', 1500, () => this.autoName());
         }
+        // While it works, its log is read as often as its screen: the row's
+        // step is the one its chat shows.
+        if (w && u && u.live && (await u.live.poll().catch(() => false))) changed = true;
         let menu = parseMenu(text);
         // Stopped in the pane itself, while its window's flag still says
         // working: Claude's "Interrupted" line, or no spinner for 3 s under
@@ -1259,6 +1268,7 @@ class Hub {
         if (menu && (menu.perm || menu.plan)) await this.askedBy(b, menu, text);
         const sc = {
           activity: w ? mask(parseActivity(text) || '') || null : null,
+          step: w ? this.stepOf(b) : null,
           menu: menu && this.maskMenu(menu),
           mode: parseMode(text),
           shells: parseShells(text),

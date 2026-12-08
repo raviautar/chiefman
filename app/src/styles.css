@@ -431,14 +431,29 @@ svg {
   background: var(--fill);
   color: var(--t2);
 }
-.row .pv {
+.row .bot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin-top: 2px;
+}
+.row .pv {
+  flex: 1;
+  min-width: 0;
   font-size: var(--small);
   line-height: 16px;
   color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* How long a working row's turn has run, at the right of its line. */
+.row-time {
+  flex: none;
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--st-text, var(--t2));
+  font-variant-numeric: tabular-nums;
 }
 .row.off .name,
 .row.off .pv {
@@ -857,8 +872,8 @@ svg {
   opacity: 0.7;
 }
 
-/* What the box cost and how full its context is: on hover of its name. */
-/* The open box's context ring and cost, at rest beside its name, quiet. */
+/* The open box's context ring and cost, at rest beside its name, quiet;
+   both in words on hover. */
 .head-meter {
   display: inline-flex;
   align-items: center;
@@ -869,6 +884,7 @@ svg {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   cursor: default;
+  -webkit-app-region: no-drag;
 }
 .head-meter .ring-ctx {
   --ring: var(--t3);

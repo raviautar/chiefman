@@ -66,20 +66,33 @@ function took(ms: number) {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-// A state in words, in its colour: "Working · 3s", ticking while it works;
-// "At limit · 2h left". An idle box has no word.
-function Word({ state, since, left }: { state: State; since?: number | null; left?: string | null }) {
+// How long ago a time was, redrawn as it moves on: each second in the first
+// minute, then every 15 s. Empty with no time.
+function useAge(since?: number | null) {
   const [, tick] = useState(0);
   useEffect(() => {
-    if (state !== 'working' || !since) return;
+    if (!since) return;
     const age = Date.now() - since;
     const t = setTimeout(() => tick((n) => n + 1), age < 60000 ? 1000 - (age % 1000) : 15000);
     return () => clearTimeout(t);
   });
+  return since ? took(Date.now() - since) : '';
+}
+
+// A state in words, in its colour. A row's word stands alone; the top bar's
+// adds how long ("Working · 3s", ticking; "At limit · 2h left"). An idle box
+// has no word.
+function Word({ state, since, left }: { state: State; since?: number | null; left?: string | null }) {
+  const age = useAge(state === 'working' ? since : null);
   let w = STATE_WORD[state];
-  if (state === 'working' && since) w += ` · ${took(Date.now() - since)}`;
+  if (age) w += ` · ${age}`;
   if (state === 'limit' && left) w += ` · ${left} left`;
   return <span className={'word st st-' + state}>{w}</span>;
+}
+
+// How long a working row's turn has run, at the right of its line.
+function Since({ since }: { since: number }) {
+  return <span className="row-time">{useAge(since)}</span>;
 }
 
 // The names of rows he swiped away until they ask again.
@@ -141,16 +154,17 @@ function panelFor(narrow: boolean) {
 
 // The quiet line under a box's name in the sidebar: what it asks, what
 // stops it ("Limit · …", "Waiting · …", "Compacting"), what it left
-// running, or the last line it said; its state word says it works, and for
-// how long. need: the open card's first words, while it waits on him.
-function lineOf(b: Box, need: string | null) {
+// running, the step it is on while it works, or the last line it said.
+// need: the open card's first words, while it waits on him. left: how long
+// until the plan's limit resets.
+function lineOf(b: Box, need: string | null, left: string | null) {
   if (b.status === 'starting') return 'Starting…';
   if (b.status === 'resuming') return 'Coming back…';
   if (b.status === 'failed') return "Didn't start";
   if (b.ended || b.status === 'ended') return 'Ended';
   // Compacting, a limit and waiting say their state in the word; the line
-  // says why.
-  const why = b.tab === 'compacting' ? null : b.tab === 'limit' ? b.wait || null : stateLine(b);
+  // says why, or when a limit ends.
+  const why = b.tab === 'compacting' ? null : b.tab === 'limit' ? b.wait || (left ? `Back in ${left}` : null) : stateLine(b);
   const stops = why && b.tab === 'waiting' ? why.replace(/^Waiting( · |: | on )/, (_m, sep: string) => (sep === ' on ' ? 'On ' : '')) : why;
   if (b.menu?.perm) return `Asks to ${b.menu.perm.say.charAt(0).toLowerCase()}${b.menu.perm.say.slice(1)}`;
   if (b.menu && b.menu.plan !== undefined) return 'Asks to approve its plan';
@@ -158,7 +172,7 @@ function lineOf(b: Box, need: string | null) {
   if (need && b.tab !== 'limit') return plainText(need);
   if (stops) return stops;
   // While it works: the step it is on, never its last reply.
-  if (b.status === 'working') return b.step || (b.live ? runText(b.live) : 'Thinking');
+  if (b.status === 'working' && b.tab !== 'compacting') return b.step || (b.live ? runText(b.live) : 'Thinking');
   if (b.tab === 'working' && b.live) return runText(b.live);
   return plainText(b.said?.line || '');
 }
@@ -1464,7 +1478,7 @@ export function App() {
           {(box && tucked(box) && !newConv ? [...listed, box] : listed).map((b, i) => {
             const on = !newConv && page === 'box' && box?.name === b.name;
             const { state, need } = rowOf(b);
-            const line = lineOf(b, need);
+            const line = lineOf(b, need, limitLeft);
             const cost = costOf(b);
             const ended = b.status === 'ended' || !!b.ended;
             const off = b.status === 'off' || b.status === 'failed' || ended;
@@ -1498,7 +1512,7 @@ export function App() {
                   <span className="txt">
                     <span className="top">
                       <span className="name">{b.name}</span>
-                      {state && <Word state={state} since={b.since} left={limitLeft} />}
+                      {state && <Word state={state} />}
                       {/* What it cost and its key, on hover. */}
                       {(cost || key) && (
                         <span className="row-more">
@@ -1507,7 +1521,12 @@ export function App() {
                         </span>
                       )}
                     </span>
-                    {line && <span className="pv">{line}</span>}
+                    {line && (
+                      <span className="bot">
+                        <span className="pv">{line}</span>
+                        {state === 'working' && b.since && <Since since={b.since} />}
+                      </span>
+                    )}
                   </span>
                 </button>
               </Swipe>
