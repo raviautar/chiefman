@@ -77,9 +77,10 @@ function useMedia(q: string) {
 const YOU_DECIDE = 'You decide: take the option you think best, and go on.';
 
 // A sent message and its copy in the log, both through norm. Claude may keep
-// a long message its own way past its start, so a long one matches by its
-// first 200 characters.
-const sameSent = (a: string, b: string) => a.slice(0, 200) === b.slice(0, 200);
+// a long message its own way (its line breaks, its end), so the two match by
+// their first 200 characters that are not spaces.
+const start = (s: string) => s.slice(0, 800).replace(/\s+/g, '').slice(0, 200);
+const sameSent = (a: string, b: string) => start(a) === start(b);
 
 // How long it has worked: 3s, 4m, 1h 5m.
 function took(ms: number) {
