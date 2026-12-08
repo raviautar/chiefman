@@ -200,7 +200,8 @@ export function StreakGrid({ levels, today, empty }: { levels: number[]; today: 
   const top = 8;
   const tall = 7 * step - 4;
   const wide = cols * step - 4;
-  // A month's name stands under its first week, where there is room for it.
+  // A month's name stands under its first week, clear of "This week". The
+  // grid's first month gives way when the next one starts right beside it.
   const marks: { x: number; word: string }[] = [];
   let month = -1;
   for (let c = 0; c < cols; c++) {
@@ -208,8 +209,9 @@ export function StreakGrid({ levels, today, empty }: { levels: number[]; today: 
     if (monday.getMonth() === month) continue;
     month = monday.getMonth();
     const x = c * step;
+    if (x > wide - 84) continue;
     const last = marks[marks.length - 1];
-    if (x > wide - 96 || (last && x - last.x < 32)) continue;
+    if (last && x - last.x < 32) marks.pop();
     marks.push({ x, word: MONTH[month] });
   }
   return (

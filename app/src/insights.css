@@ -467,11 +467,16 @@
   fill: var(--lv);
   fill-opacity: 0.25;
 }
+/* A number keeps a rim of the card's colour, so the line never runs through it. */
 .ins-dotn {
   font-size: 11px;
   font-weight: 600;
   fill: var(--lvt);
   font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--card, #ffffff);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 /* The week against his usual, beside the number, in the same three colours. */
 .ins-word[class*='ins-lv-'] {
