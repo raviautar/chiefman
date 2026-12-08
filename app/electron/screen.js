@@ -246,7 +246,7 @@ function parseMenu(screen) {
   // "Type something" until he types there.
   const boxes = options.filter((o) => o.box);
   // A plan's approval takes his words in "Tell Claude what to change".
-  const free = menu.multi && menu.button ? boxes[boxes.length - 1] : options.find((o) => /^type something\.?$/i.test(o.label) || (menu.plan && /^tell claude what to change\b/i.test(o.label)));
+  const free = menu.multi && menu.button ? boxes[boxes.length - 1] : options.find((o) => /^type something(?: else)?\.?$/i.test(o.label) || (menu.plan && /^tell claude what to change\b/i.test(o.label)));
   const order = menu.order || options.map((o) => o.n);
   const tabs = menu.first != null ? tabsAbove(lines, menu.first) : null;
   const perm = !menu.plan && menu.first != null && /^do you want to\b/i.test(menu.question || '') ? askedAbove(lines, menu.first) : null;
